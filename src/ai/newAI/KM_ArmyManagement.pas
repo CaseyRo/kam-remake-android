@@ -355,6 +355,7 @@ type
       Group := gHands[fOwner].UnitGroups[K];
       if (Group = nil)
         OR Group.IsDead
+        OR IsSiegeGroup(Group) // They only go along, see OrderAttack
         //OR not Group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder])
         OR ((aMobilizationCoef < 1) and (Group.Count < MIN_TROOPS_IN_GROUP)) then
         Continue;
@@ -468,6 +469,15 @@ type
 
     fAttackNew.AddGroups(aAG.GroupArr);
     //fAttackNew.AddGroups( fDefence.ReleaseAllGroups );
+
+    // Siege machines go along with the soldiers
+    if (aAG.Count > 0) then
+      for K := 0 to gHands[fOwner].UnitGroups.Count - 1 do
+        if IsSiegeGroup(gHands[fOwner].UnitGroups[K]) then
+        begin
+          fDefence.ReleaseGroup(gHands[fOwner].UnitGroups[K]);
+          fAttackNew.AddGroup(gHands[fOwner].UnitGroups[K]);
+        end;
   end;
 const
   MIN_DEF_RATIO = 1.2;

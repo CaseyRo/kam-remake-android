@@ -104,7 +104,7 @@ uses
   {$IFDEF DEBUG_Supervisor}
     KM_RenderAux,
   {$ENDIF}
-  KM_AIFields, KM_CommonUtils, KM_AIParameters,
+  KM_AIFields, KM_AITypes, KM_CommonUtils, KM_AIParameters,
   KM_ResTypes;
 
 type
@@ -700,11 +700,51 @@ end;
 
 procedure TKMSupervisor.UpdateAttacks(aTeam: Byte; aTick: Cardinal);
 
+  // Siege machines shoot at a watchtower or an important house in reach, or else at enemies in range
+  // If there is nothing to shoot at, then they keep up with the soldiers. Without any soldiers they go home
+  procedure OrderMachines(aMachines: pTKMGroupCounterWeight; const aHouses: TKMHouseArray; aWithSoldiers: Boolean);
+  const
+    REACH = 20;
+  var
+    K: Integer;
+    G: TKMUnitGroup;
+    Target: TKMHouse;
+    U: TKMUnit;
+  begin
+    G := aMachines.Group;
+    if not aWithSoldiers then
+    begin
+      gHands[G.Owner].AI.ArmyManagement.AttackNew.ReleaseGroup(G); // Frees CG
+      aMachines.CG := nil;
+      Exit;
+    end;
+
+    Target := gHands.GetClosestHouse(G.Position, G.Owner, atEnemy, [htWatchTower]);
+    if (Target <> nil) and (Target.GetDistance(G.Position) > REACH) then
+      Target := nil;
+    if (Target = nil) then
+      for K := 0 to Length(aHouses) - 1 do
+        if (aHouses[K].GetDistance(G.Position) <= REACH)
+          and ((Target = nil) OR (aHouses[K].GetDistance(G.Position) < Target.GetDistance(G.Position))) then
+          Target := aHouses[K];
+    if (Target <> nil) then
+    begin
+      aMachines.CG.TargetHouse := Target;
+      Exit;
+    end;
+
+    U := gTerrain.UnitsHitTestWithinRad(G.Position, G.GetAliveMember.GetFightMinRange, G.FightMaxRange, G.Owner, atEnemy, dirNA, False);
+    if (U is TKMUnitWarrior) then
+      aMachines.CG.TargetGroup := TKMUnitWarrior(U).Group
+    else
+      aMachines.CG.TargetPosition := aMachines.TargetPosition;
+  end;
+
   procedure EvaluateEnemy(aAttack: Boolean; aIdx: Word);
   var
     K, Cnt: Integer;
     EG: TKMUnitGroupArray;
-    pGCWA: pTKMGroupCounterWeightArray;
+    pGCWA, Machines: pTKMGroupCounterWeightArray;
     H: TKMHouseArray;
   begin
     // Copy allied groups (they will be edited)
@@ -717,6 +757,16 @@ procedure TKMSupervisor.UpdateAttacks(aTeam: Byte; aTick: Cardinal);
       if (Cnt = fArmyVector.CCT[aIdx].CounterWeight.CGCount) then
         break;
     end;
+    // Siege machines get other orders than the soldiers
+    SetLength(Machines, 0);
+    for K := High(pGCWA) downto 0 do
+      if IsSiegeGroup(pGCWA[K].Group) then
+      begin
+        SetLength(Machines, Length(Machines) + 1);
+        Machines[High(Machines)] := pGCWA[K];
+        pGCWA[K] := pGCWA[High(pGCWA)];
+        SetLength(pGCWA, Length(pGCWA) - 1);
+      end;
     // Set orders to attack
     with fArmyVector.CCT[aIdx].Cluster^ do
     begin
@@ -738,6 +788,8 @@ procedure TKMSupervisor.UpdateAttacks(aTeam: Byte; aTick: Cardinal);
           H[Cnt] := fArmyVector.Enemy.Houses[ Houses[K] ];
           Inc(Cnt);
         end;
+      for K := 0 to High(Machines) do
+        OrderMachines(Machines[K], H, Length(pGCWA) > 0);
       AttackCluster(aAttack, aIdx, pGCWA, EG, H);
     end;
     // Set orders to move
