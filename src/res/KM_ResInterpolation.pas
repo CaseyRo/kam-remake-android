@@ -47,6 +47,7 @@ uses
 procedure TKMResInterpolation.LoadFromFile(const FileName: string);
 var
   S: TKMemoryStreamBinary;
+  UT: TKMUnitType;
 begin
   if not FileExists(FileName) then Exit;
 
@@ -55,7 +56,10 @@ begin
     S.LoadFromFile(FileName);
 
     S.CheckMarker('UnitAction');
-    S.Read(fUnitActions, SizeOf(fUnitActions));
+    // The file has no siege machines. They stay empty, which makes UnitAction return the original sprite
+    for UT := UNIT_MIN to UNIT_MAX do
+      if not (UT in UNITS_SIEGE) then
+        S.Read(fUnitActions[UT], SizeOf(fUnitActions[UT]));
 
     S.CheckMarker('SerfCarry ');
     S.Read(fSerfCarry, SizeOf(fSerfCarry));

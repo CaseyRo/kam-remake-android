@@ -212,7 +212,7 @@ begin
                             if valid then
                             begin
                               SetOwner(loc.X,loc.Y);
-                              RevealCircle(P[1]+1, P[2]+1, gRes.Units[UNIT_OLD_ID_TO_TYPE[P[0]]].Sight);
+                              RevealCircle(P[1]+1, P[2]+1, gRes.Units[UNIT_ID_TO_TYPE[P[0]]].Sight);
                             end;
                           end;
 

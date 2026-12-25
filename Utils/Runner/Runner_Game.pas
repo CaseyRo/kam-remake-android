@@ -484,7 +484,8 @@ const
     1, 3, 6, 3+4, // utMilitia     utAxeFighter   utSwordFighter utBowman
     5+4, 3, 5, 4, // utCrossbowman utLanceCarrier utPikeman      utScout
     7, 6,         // utKnight      utBarbarian
-    2, 2+4, 6, 3  // utRebel       utRogue        utWarrior      utVagabond
+    2, 2+4, 6, 3, // utRebel       utRogue        utWarrior      utVagabond
+    10, 10        // utCatapult    utBallista
     );
 var
   K, UnitKilledCnt, UnitSurvivedCnt, UnitSurvivedEnemyCnt: Integer;
@@ -757,7 +758,8 @@ const
       1,   2, 3, 2+2, // utMilitia      utAxeFighter    utSwordFighter  utBowman
     3+2,   2, 3, 2+1, // utCrossbowman  utLanceCarrier, utPikeman       utScout
     3+1,   3,         // utKnight       utBarbarian
-      1, 1+2, 3, 1+1  // utRebel        utRogue         utWarrior       utVagabond
+      1, 1+2, 3, 1+1, // utRebel        utRogue         utWarrior       utVagabond
+     10, 10           // utCatapult     utBallista
     );
 var
   PL, K, survivedAlly, survivedEnemy: Integer;

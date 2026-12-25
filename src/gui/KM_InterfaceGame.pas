@@ -141,10 +141,11 @@ const
   TownHall_Order: array [0..4] of TKMUnitType = (
     utRebel, utRogue, utVagabond, utBarbarian, utWarrior);
 
-  Soldiers_Order: array[0..13] of TKMUnitType = (
+  Soldiers_Order: array[0..WARRIORS_CNT - 1] of TKMUnitType = (
     utMilitia, utAxeFighter, utSwordFighter, utBowman, utCrossbowman,
     utLanceCarrier, utPikeman, utScout, utKnight,
-    utRebel, utRogue, utVagabond, utBarbarian, utWarrior);
+    utRebel, utRogue, utVagabond, utBarbarian, utWarrior,
+    utCatapult, utBallista);
 
   // Stats get stacked by UI logic (so that on taller screens they all were
   // in nice pairs, and would stack up only on short screens)

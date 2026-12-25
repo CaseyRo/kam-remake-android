@@ -624,7 +624,7 @@ type
     utKnight,       utBarbarian,
 
     utRebel,        utRogue,        utWarrior,       utVagabond,
-    //utCatapult,   utBallista,
+    utCatapult,     utBallista,
 
     utWolf,         utFish,         utWatersnake,    utSeastar,
     utCrab,         utWaterflower,  utWaterleaf,     utDuck);
@@ -637,13 +637,13 @@ const
   CITIZEN_MIN = utSerf;
   CITIZEN_MAX = utRecruit;
   WARRIOR_MIN = utMilitia;
-  WARRIOR_MAX = utVagabond;
+  WARRIOR_MAX = utBallista;
   WARRIOR_EQUIPABLE_BARRACKS_MIN = utMilitia; //Available from barracks
   WARRIOR_EQUIPABLE_BARRACKS_MAX = utKnight;
   WARRIOR_EQUIPABLE_TH_MIN = utBarbarian; //Available from Townhall
   WARRIOR_EQUIPABLE_TH_MAX = utVagabond;
   HUMANS_MIN = utSerf;
-  HUMANS_MAX = utVagabond;
+  HUMANS_MAX = utBallista;
   ANIMAL_MIN = utWolf;
   ANIMAL_MAX = utDuck;
 
@@ -654,6 +654,7 @@ const
   UNITS_HUMAN = [HUMANS_MIN..HUMANS_MAX];
 
   WARRIORS_IRON = [utSwordFighter, utCrossbowman, utPikeman, utKnight];
+  UNITS_SIEGE = [utCatapult, utBallista]; // Machines without a crew, built in the siege workshop
 
   CITIZENS_CNT = Integer(CITIZEN_MAX) - Integer(CITIZEN_MIN) + 1;
   WARRIORS_CNT = Integer(WARRIOR_MAX) - Integer(WARRIOR_MIN) + 1;
@@ -693,8 +694,9 @@ const
     gtAntiHorse,        // utRebel
     gtRanged,           // utRogue
     gtMelee,            // utWarrior
-    gtMounted           // utVagabond
-    {gtRanged,gtRanged, //utCatapult, utBallista,}
+    gtMounted,          // utVagabond
+    // Siege machines
+    gtRanged, gtRanged  // utCatapult, utBallista
     );
 
   //AI's prefences for training troops

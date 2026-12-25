@@ -136,6 +136,7 @@ const
     [uaWalk, uaWork, uaSpec, uaDie, uaWalkArm], // utRogue
     [uaWalk, uaWork, uaSpec, uaDie, uaWalkArm], // utWarrior
     [uaWalk, uaWork, uaDie, uaWalkArm],         // utVagabond
+    [], [],                                     // utCatapult, utBallista (not in interp.dat)
     [uaWalk],                                   // utWolf
     [uaWalk..uaWork1],                          // utFish (1..5 fish per unit)
     [uaWalk], [uaWalk], [uaWalk], [uaWalk], [uaWalk], [uaWalk] // Animals
@@ -1111,6 +1112,7 @@ begin
 
   startPos := fOutputStream.Position;
   for u := UNIT_MIN to UNIT_MAX do
+    if not (u in UNITS_SIEGE) then // interp.dat has no siege machines, see TKMResInterpolation.LoadFromFile
     for act := UNIT_ACT_MIN to UNIT_ACT_MAX do
       for dir := dirN to dirNW do
         try
@@ -1121,7 +1123,7 @@ begin
             LogError(TRttiEnumerationType.GetName(u) + ' - ' + UNIT_ACT_STR[act] + ' - ' + TRttiEnumerationType.GetName(dir) + ' - ' + E.Message);
         end;
   Memo1.Lines.Append('//PicOffset to ' + IntToStr(fPicOffset));
-  Assert(SizeOf(TKMUnitActionInterp) = fOutputStream.Position - startPos);
+  Assert(SizeOf(TKMUnitActionInterp) div (Ord(UNIT_MAX) - Ord(UNIT_MIN) + 1) * (Ord(UNIT_MAX) - Ord(UNIT_MIN) + 1 - 2) = fOutputStream.Position - startPos);
 
   Memo1.Lines.Append('//fOutputStream.Position = '+IntToStr(fOutputStream.Position));
 end;

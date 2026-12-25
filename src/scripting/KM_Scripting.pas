@@ -411,6 +411,7 @@ begin
       'utRecruit, utMilitia, utAxeFighter, utSwordFighter, utBowman, ' +
       'utCrossbowman, utLanceCarrier, utPikeman, utScout, utKnight, ' +
       'utBarbarian, utRebel, utRogue, utWarrior, utVagabond, ' +
+      'utCatapult, utBallista, ' +
       'utWolf, utFish, utWatersnake, utSeastar, utCrab, ' +
       'utWaterflower, utWaterleaf, utDuck)');
     Sender.AddTypeS('TKMWareType', '(wtNone, wtTrunk, wtStone, wtTimber, wtIronOre, ' +

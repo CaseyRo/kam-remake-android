@@ -22,7 +22,8 @@ type
     cwtMilitia,     cwtAxeFighter,   cwtSwordFighter, cwtBowman,
     cwtCrossbowman, cwtLanceCarrier, cwtPikeman,      cwtScout,
     cwtKnight,      cwtBarbarian,
-    cwtRebel,       cwtRogue,        cwtWarrior,      cwtVagabond);
+    cwtRebel,       cwtRogue,        cwtWarrior,      cwtVagabond,
+    cwtCatapult,    cwtBallista);
 
   // Chart army type class
   TKMChartWarrior = class
@@ -231,7 +232,7 @@ begin
   fType := aType;
   case aType of
     cwtAll:                   fUnitType := utAny;
-    cwtMilitia..cwtVagabond:  fUnitType := TKMUnitType(Ord(utMilitia) + Ord(aType) - Ord(cwtMilitia));
+    cwtMilitia..cwtBallista:  fUnitType := TKMUnitType(Ord(utMilitia) + Ord(aType) - Ord(cwtMilitia));
   end;
 end;
 
