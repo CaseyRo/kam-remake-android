@@ -21,6 +21,10 @@ missions; computer opponents use them fully; ships in one TestFlight build toget
   Now in `KM_UnitWarrior.pas`: range 4 to 10.99 tiles like the archers; one shot every 59 to 64 ticks (29 to 34 to aim, 30 for the animation).
   The shot leaves on the frame where the picture loses it: 19 for the catapult, 9 for the ballista.
 - The workshop takes orders like a weapon workshop (`WareOrder` 1 = catapult, 2 = ballista) and has a rally flag like the Town Hall.
+  One machine is 84 seconds of work for the carpenter (`houses.dat`: 80 seconds here, 31 to 40 in the weapon workshops and smithies).
+  Nothing is started while the wares are being taken out of the house.
+- While it has orders, the workshop competes for scarce timber and iron like an empty house, however much it already has
+  (`IsCollectingForMachine` in `KM_HandLogistics.pas`). Otherwise busy smithies get all the iron and no machine is ever finished.
 
 ## Where it is available
 
@@ -50,6 +54,14 @@ Everywhere else the game must play tick for tick as before: same random numbers,
 - Free Pascal 3.2.2 (no inline variables, no `System.` unit names) and Delphi 11 syntax both.
 - Every random number that can change the game uses KaMRandom, and only when siege weapons are involved.
 - Save format: machines, workshop orders and projectiles in flight are saved; `KM_Revision.inc` goes to 16466.
+
+## Interface
+
+- The button in the build menu is only there where the workshop is available; elsewhere the menu looks as before. The statistics also show the
+  workshop to a player who owns one without being allowed to build it, because some missions have one on the map.
+- The page of such a workshop stays as it was: wares, no orders.
+- The map editor always offers the workshop and both machines. It can block or grant the house and block each machine.
+- The workshop and both machines share one small picture, the wheel (gui 324). The game data has no others.
 
 ## Computer opponents
 
