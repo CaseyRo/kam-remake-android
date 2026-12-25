@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the Mac self-test in parallel, each mode in its own process and data folder (FPC locks every file it opens).
-#   ios/selftest_mac.sh <out dir> [mode]...    no mode: every campaign and the single maps (194 items, about 2 minutes)
-#   ios/selftest_mac.sh <out dir> long         the same 194 items with 6000 ticks each (about 5 minutes)
+#   ios/selftest_mac.sh <out dir> [mode]...    no mode: every campaign and the single maps (194 items) and the siege tests, about 2 minutes
+#   ios/selftest_mac.sh <out dir> long         the same 194 items with 6000 ticks each, about 5 minutes
 #   KAM_MOD="mods/friendly/Modding graphics"   also loads that mod;  KAM_JOBS=4  processes at a time
 # Items that are in android/pascal/selftest_base.txt must end as they did there: that is the game before the siege weapons.
 # Exit code 0 only when every mode finished without a failure or such a change. Build first with ios/build_mactest.sh.
@@ -12,7 +12,7 @@ BASE="$IOS_DIR/../android/pascal/selftest_base.txt"
 OUT="${1:?usage: selftest_mac.sh <out dir> [mode]...}"; shift
 ALL=("campaign aed" "campaign oer" "campaign ofl" "campaign sus" "campaign tbk" "campaign tck" "campaign vas" "campaign tha" \
   "campaign hfv" "campaign tpr" "campaign tsk" maps/ tutorials/)
-[ $# -gt 0 ] || set -- "${ALL[@]/#/only:}"
+[ $# -gt 0 ] || set -- "${ALL[@]/#/only:}" siege
 [ "$*" != long ] || set -- "${ALL[@]/#/long:}"
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 export APP OUT IOS_DIR; export MOD="${KAM_MOD:+$(cd "$KAM_MOD" && pwd)}"
@@ -23,7 +23,7 @@ one() {
   (cd "$IOS_DIR/build/darwin" && HOME="$d/home" CFFIXED_USER_HOME="$d/home" ./mactest "$d" "$1" 100000 > "$d/out.log" 2>&1); r=$?
   res="$(grep -h 'KAMTEST DONE' "$d/Logs/selftest.txt" 2>/dev/null || echo 'NO RESULT')"
   echo "$1 | exit $r | $res"
-  grep -h "KAMTEST FAIL" "$d/Logs/selftest.txt" 2>/dev/null
+  grep -hE "KAMTEST (FAIL|OK .* siege )" "$d/Logs/selftest.txt" 2>/dev/null
   grep -q "OpenAL could not" "$d/out.log" && echo "$1 | WARNING: ran without sound"
   [ $r = 0 ] && [[ "$res" == *"failed=0"* && "$res" != *"passed=0 "* ]] # passed=0: the mode matched nothing
 }
@@ -36,11 +36,12 @@ for m in "$@"; do cat "$OUT/$(echo "$m" | tr -c 'a-zA-Z0-9\n' _)/Logs/selftest.t
 [ -f "$BASE" ] || exit $r
 # Missions that have siege weapons now may play differently
 awk -F'|' -v siege='^campaign (TPR mission 13|TSK mission (1[1-9]|20))$' '
+  { sub(/\r$/, "") } # Git may check the file out with CRLF
   NR == FNR { base[$1 FS $2] = $3; next }
   ($1 FS $2) in base {
     n++
     if (base[$1 FS $2] == $3) next
     if ($1 ~ siege) { s++; next }
     d++; print "CHANGED " $1 " after " $2 " ticks: " base[$1 FS $2] " -> " $3 }
-  END { printf "compared with the game before siege weapons: %d items, %d changed, %d changed in missions with siege weapons\n", n, d, s; exit (d > 0) }
+  END { if (n) printf "compared with the game before siege weapons: %d items, %d changed, %d changed in missions with siege weapons\n", n, d, s; exit (d > 0) }
   ' "$BASE" "$OUT/states.txt" && exit $r
