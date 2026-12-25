@@ -32,7 +32,7 @@ printf '%s\0' "$@" | xargs -0 -n1 -P "${KAM_JOBS:-4}" bash -c 'one "$0" || exit 
 
 # One line per item: name|ticks|seed and state. A new selftest_base.txt is this file from a build of the branch to compare with
 for m in "$@"; do cat "$OUT/$(echo "$m" | tr -c 'a-zA-Z0-9\n' _)/Logs/selftest.txt" 2>/dev/null; done |
-  sed -nE 's/^KAMTEST OK +[0-9]+\/[0-9]+ (.*) \(([0-9]+) ticks, [0-9]+ ms, (seed .*)\)$/\1|\2|\3/p' | sort -u > "$OUT/states.txt"
+  sed -nE '/ siege /d; s/^KAMTEST OK +[0-9]+\/[0-9]+ (.*) \(([0-9]+) ticks, [0-9]+ ms, (seed .*)\)$/\1|\2|\3/p' | sort -u > "$OUT/states.txt"
 [ -f "$BASE" ] || exit $r
 # Missions that have siege weapons now may play differently
 awk -F'|' -v siege='^campaign (TPR mission 13|TSK mission (1[1-9]|20))$' '

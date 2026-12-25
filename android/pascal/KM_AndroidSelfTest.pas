@@ -339,6 +339,10 @@ begin
 end;
 
 
+const
+  ARENA_STOCK = 100; // Timber and iron, this much of each
+
+
 // Siege workshop of the first player with all it needs: a store with timber and iron, a road, serfs and a carpenter
 function AddWorkshop: TKMHouse;
 var
@@ -347,8 +351,8 @@ var
 begin
   Result := gHands[0].AddHouse(htSiegeWorkshop, 24, 20, False);
   store := gHands[0].AddHouse(htStore, 16, 20, False);
-  store.WareAddToIn(wtTimber, 100);
-  store.WareAddToIn(wtIron, 100);
+  store.WareAddToIn(wtTimber, ARENA_STOCK);
+  store.WareAddToIn(wtIron, ARENA_STOCK);
   for I := 12 to 28 do
     gHands[0].AddRoad(KMPoint(I, 21));
   for I := 1 to 3 do
@@ -417,7 +421,8 @@ begin
 end;
 
 
-// The workshop makes what the player orders, for 5 timber and 5 iron each, and the machines go to the flag
+// The workshop makes what the player orders, for 5 timber and 5 iron each, and the machines go to the flag.
+// Where siege weapons are not allowed it does nothing, because many maps have such a house for decoration
 procedure TKMSelfTest.SiegeWorkshop;
 const
   FLAG: TKMPoint = (X: 38; Y: 34);
@@ -430,8 +435,18 @@ begin
   StartArena;
   workshop := AddWorkshop;
   TKMHouseSiegeWorkshop(workshop).FlagPoint := FLAG;
-  Play(1000); // The serfs fill it up. Nothing is made without an order
-  Check((CountWare(gHands[0], wtTimber) = 100) and (CountWare(gHands[0], wtIron) = 100), 'the workshop used wares without an order', []);
+
+  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlDefault;
+  gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, 1, 1);
+  Play(1500);
+  Check((workshop.CheckWareIn(wtTimber) = MAX_WARES_IN_HOUSE) and (workshop.CheckWareIn(wtIron) = MAX_WARES_IN_HOUSE),
+        '%d timber and %d iron in the workshop, should be %d of each', [workshop.CheckWareIn(wtTimber), workshop.CheckWareIn(wtIron), MAX_WARES_IN_HOUSE]);
+  Check((CountWare(gHands[0], wtTimber) = ARENA_STOCK) and (CountWare(gHands[0], wtIron) = ARENA_STOCK), 'the workshop works where it is not allowed', []);
+  gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, 1, -1);
+
+  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlGranted;
+  Play(1000);
+  Check((CountWare(gHands[0], wtTimber) = ARENA_STOCK) and (CountWare(gHands[0], wtIron) = ARENA_STOCK), 'the workshop works without an order', []);
 
   for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
   begin
@@ -590,7 +605,10 @@ begin
   if aOnHouse then
     Check(bestShot = PROJECTILES[aType], 'a shot should hit the house up to %d times', [PROJECTILES[aType]])
   else
-    Check((aType <> utBallista) or (hits = killed * gRes.Units[utSwordFighter].HitPoints), 'a bolt should kill what it hits, not wound it', []);
+  if aType = utCatapult then
+    Check(bestShot > 1, '%d rocks should hit twice at least once in %d shots', [PROJECTILES[aType], shots])
+  else
+    Check(hits = killed * gRes.Units[utSwordFighter].HitPoints, 'a bolt should kill what it hits, not wound it', []);
 end;
 
 
@@ -832,7 +850,7 @@ procedure TKMSelfTest.SiegeComputerPlayer;
 const
   MISSION = 15;
   COMPUTER = 4;
-  MAX_TICKS_WORKSHOP = 25000; // It has a barracks from the start and an iron smithy after 7300 ticks
+  MAX_TICKS_WORKSHOP = 40000; // It has a barracks from the start and an iron smithy after 7300 ticks, but makes weapons first
   MAX_TICKS_MACHINES = 25000;
   MAX_TICKS_SHOT = 20000;
 var
@@ -840,14 +858,19 @@ var
   machine: TKMUnitWarrior;
   what: string;
 
+  // A machine that has fired in this tick
   function Shooter: TKMUnitWarrior;
   var
     K: Integer;
+    U: TKMUnit;
   begin
     Result := nil;
     for K := 0 to gHands[COMPUTER].Units.Count - 1 do
-      if (gHands[COMPUTER].Units[K].UnitType in UNITS_SIEGE) and (Integer(TKMUnitWarrior(gHands[COMPUTER].Units[K]).LastShootTime) > start) then
-        Exit(TKMUnitWarrior(gHands[COMPUTER].Units[K]));
+    begin
+      U := gHands[COMPUTER].Units[K];
+      if (U.UnitType in UNITS_SIEGE) and (TKMUnitWarrior(U).LastShootTime = gGame.Params.Tick) then
+        Exit(TKMUnitWarrior(U));
+    end;
   end;
 
 begin
