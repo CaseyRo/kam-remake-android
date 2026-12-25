@@ -1,14 +1,19 @@
 #!/bin/bash
 # Runs the Mac self-test in parallel, each mode in its own process and data folder (FPC locks every file it opens).
 #   ios/selftest_mac.sh <out dir> [mode]...    no mode: every campaign and the single maps (194 items, about 2 minutes)
+#   ios/selftest_mac.sh <out dir> long         the same 194 items with 6000 ticks each (about 5 minutes)
 #   KAM_MOD="mods/friendly/Modding graphics"   also loads that mod;  KAM_JOBS=4  processes at a time
-# Exit code 0 only when every mode finished without a failure. Build first with ios/build_mactest.sh.
+# Items that are in android/pascal/selftest_base.txt must end as they did there: that is the game before the siege weapons.
+# Exit code 0 only when every mode finished without a failure or such a change. Build first with ios/build_mactest.sh.
 set -uo pipefail
 IOS_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP="${KAM_DATA:-${KAM_TOOLCHAIN:-$IOS_DIR/../toolchain}/kamres/app}"
+BASE="$IOS_DIR/../android/pascal/selftest_base.txt"
 OUT="${1:?usage: selftest_mac.sh <out dir> [mode]...}"; shift
-[ $# -gt 0 ] || set -- "only:campaign aed" "only:campaign oer" "only:campaign ofl" "only:campaign sus" "only:campaign tbk" \
-  "only:campaign tck" "only:campaign vas" "only:campaign tha" "only:campaign hfv" "only:campaign tpr" "only:campaign tsk" maps
+ALL=("campaign aed" "campaign oer" "campaign ofl" "campaign sus" "campaign tbk" "campaign tck" "campaign vas" "campaign tha" \
+  "campaign hfv" "campaign tpr" "campaign tsk" maps/ tutorials/)
+[ $# -gt 0 ] || set -- "${ALL[@]/#/only:}"
+[ "$*" != long ] || set -- "${ALL[@]/#/long:}"
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 export APP OUT IOS_DIR; export MOD="${KAM_MOD:+$(cd "$KAM_MOD" && pwd)}"
 one() {
@@ -23,4 +28,19 @@ one() {
   [ $r = 0 ] && [[ "$res" == *"failed=0"* && "$res" != *"passed=0 "* ]] # passed=0: the mode matched nothing
 }
 export -f one
-printf '%s\0' "$@" | xargs -0 -n1 -P "${KAM_JOBS:-4}" bash -c 'one "$0" || exit 1'
+printf '%s\0' "$@" | xargs -0 -n1 -P "${KAM_JOBS:-4}" bash -c 'one "$0" || exit 1'; r=$?
+
+# One line per item: name|ticks|seed and state. A new selftest_base.txt is this file from a build of the branch to compare with
+for m in "$@"; do cat "$OUT/$(echo "$m" | tr -c 'a-zA-Z0-9\n' _)/Logs/selftest.txt" 2>/dev/null; done |
+  sed -nE 's/^KAMTEST OK +[0-9]+\/[0-9]+ (.*) \(([0-9]+) ticks, [0-9]+ ms, (seed .*)\)$/\1|\2|\3/p' | sort -u > "$OUT/states.txt"
+[ -f "$BASE" ] || exit $r
+# Missions that have siege weapons now may play differently
+awk -F'|' -v siege='^campaign (TPR mission 13|TSK mission (1[1-9]|20))$' '
+  NR == FNR { base[$1 FS $2] = $3; next }
+  ($1 FS $2) in base {
+    n++
+    if (base[$1 FS $2] == $3) next
+    if ($1 ~ siege) { s++; next }
+    d++; print "CHANGED " $1 " after " $2 " ticks: " base[$1 FS $2] " -> " $3 }
+  END { printf "compared with the game before siege weapons: %d items, %d changed, %d changed in missions with siege weapons\n", n, d, s; exit (d > 0) }
+  ' "$BASE" "$OUT/states.txt" && exit $r

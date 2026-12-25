@@ -8,6 +8,7 @@ unit KM_AndroidSelfTest;
 //   maps           - every single player map and tutorial
 //   all            - campaigns-all + maps
 //   only:<text>    - items of 'all' whose name contains <text> (e.g. only:Isles of Sydrian)
+//   long:<text>    - the same with 6000 ticks per item, enough for the computer players to build, train and attack
 interface
 
 procedure SelfTestStart(const aMode: string);
@@ -17,12 +18,14 @@ procedure SelfTestFrame;
 
 implementation
 uses
-  Classes, SysUtils, StrUtils, Math,
-  KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonUtils,
+  Classes, SysUtils, StrUtils, Math, TypInfo, KromUtils,
+  KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonClasses, KM_CommonUtils,
+  KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection, KM_ResTypes,
   KMAndroidHost, KMAndroidLog;
 
 const
   TICKS_PER_ITEM = 200;   // 20 s of game time at normal speed: mission start, AI and scripts run
+  TICKS_PER_LONG_ITEM = 6000;
   TICKS_PER_FRAME = 20;   // fast forward, but still render every frame
   MAX_ITEM_TIME_MS = 120000;
 
@@ -45,6 +48,7 @@ type
     fState: TKMTestState;
     fItems: array of TKMTestItem;
     fIndex: Integer;
+    fTicksPerItem: Integer;
     fTicksDone: Integer;
     fItemStart: QWord;
     fLastProgress: QWord;
@@ -99,13 +103,73 @@ begin
 end;
 
 
+// Checksum of the game in progress: random numbers, units and their health, houses and their stock.
+// Types go in by name, because a new unit type renumbers the ones after it and two builds should stay comparable
+function GameChecksum: Cardinal;
+var
+  state: TKMemoryStreamBinary;
+
+  procedure AddUnits(aUnits: TKMUnitsCollection);
+  var
+    I: Integer;
+  begin
+    for I := 0 to aUnits.Count - 1 do
+    begin
+      state.WriteANSI(GetEnumName(TypeInfo(TKMUnitType), Ord(aUnits[I].UnitType)));
+      state.Write(aUnits[I].UID);
+      state.Write(aUnits[I].PositionF);
+      state.Write(aUnits[I].CurrentHitPoints);
+      state.Write(aUnits[I].Condition);
+    end;
+  end;
+
+  procedure AddHouses(aHouses: TKMHousesCollection);
+  var
+    I: Integer;
+    W: TKMWareType;
+  begin
+    for I := 0 to aHouses.Count - 1 do
+    begin
+      state.WriteANSI(GetEnumName(TypeInfo(TKMHouseType), Ord(aHouses[I].HouseType)));
+      state.Write(aHouses[I].UID);
+      state.Write(aHouses[I].Position);
+      state.Write(aHouses[I].BuildingProgress);
+      state.Write(aHouses[I].GetHealth);
+      for W := WARE_MIN to WARE_MAX do
+      begin
+        state.Write(aHouses[I].CheckWareIn(W));
+        state.Write(aHouses[I].CheckWareOut(W));
+      end;
+    end;
+  end;
+
+var
+  I: Integer;
+begin
+  state := TKMemoryStreamBinary.Create;
+  try
+    state.Write(GetKaMSeed);
+    AddUnits(gHands.PlayerAnimals.Units);
+    for I := 0 to gHands.Count - 1 do
+    begin
+      AddUnits(gHands[I].Units);
+      AddHouses(gHands[I].Houses);
+    end;
+    Result := Adler32CRC(state);
+  finally
+    state.Free;
+  end;
+end;
+
+
 { TKMSelfTest }
 constructor TKMSelfTest.Create(const aMode: string);
 begin
   inherited Create;
   fMode := LowerCase(aMode);
+  fTicksPerItem := IfThen(StartsStr('long:', fMode), TICKS_PER_LONG_ITEM, TICKS_PER_ITEM);
   fResults := TStringList.Create;
-  // Same game on every run: compare 'seed' in the results of two builds to see if a change altered the simulation
+  // Same game on every run: compare 'seed' and 'state' in the results of two builds to see if a change altered the simulation
   CUSTOM_SEED_VALUE := 1;
   DBG_SIMPLE_TICK_RATE := True; // DoGameTick is one tick, however long the mission took to load
   fState := tsScanCampaigns;
@@ -187,10 +251,17 @@ end;
 
 
 procedure TKMSelfTest.FinishItem(aOk: Boolean; const aReason: string);
+var
+  checksum: Cardinal;
 begin
+  checksum := 0;
   try
     if gGame <> nil then
+    begin
+      if aOk then
+        checksum := GameChecksum;
       gGameApp.StopGame(grSilent);
+    end;
   except
     on E: Exception do
     begin
@@ -202,7 +273,8 @@ begin
   if aOk then
   begin
     Inc(fPassed);
-    Report(Format('KAMTEST OK   %d/%d %s (%d ticks, %d ms, seed %d)', [fIndex + 1, Length(fItems), fItems[fIndex].Name, fTicksDone, GetTickCount64 - fItemStart, GetKaMSeed]));
+    Report(Format('KAMTEST OK   %d/%d %s (%d ticks, %d ms, seed %d, state %.8x)',
+                  [fIndex + 1, Length(fItems), fItems[fIndex].Name, fTicksDone, GetTickCount64 - fItemStart, GetKaMSeed, checksum]));
   end else
   begin
     Inc(fFailed);
@@ -231,7 +303,7 @@ begin
           AddMapItems('Tutorials');
           AddMapItems('Maps');
         end;
-        if Copy(fMode, 1, 5) = 'only:' then
+        if StartsStr('only:', fMode) or StartsStr('long:', fMode) then
         begin
           AddCampaignItems(True);
           AddMapItems('Tutorials');
@@ -299,7 +371,7 @@ begin
           begin
             gGameApp.DoGameTick;
             Inc(fTicksDone);
-            if (gGame = nil) or (fTicksDone >= TICKS_PER_ITEM) then Break;
+            if (gGame = nil) or (fTicksDone >= fTicksPerItem) then Break;
           end;
           if gGame <> nil then
             gGame.IsPaused := True;
@@ -308,7 +380,7 @@ begin
             fLastProgress := GetTickCount64;
             ALog(Format('KAMTEST progress %s: %d ticks in %d ms', [fItems[fIndex].Name, fTicksDone, GetTickCount64 - fItemStart]));
           end;
-          if fTicksDone >= TICKS_PER_ITEM then
+          if fTicksDone >= fTicksPerItem then
             FinishItem(True, '')
           else
           if GetTickCount64 - fItemStart > MAX_ITEM_TIME_MS then
