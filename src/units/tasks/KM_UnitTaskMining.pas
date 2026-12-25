@@ -25,6 +25,7 @@ type
     function WalkShouldAbandon: Boolean; override;
     constructor Load(LoadStream: TKMemoryStream); override;
     function GetActivityText: UnicodeString;
+    function GetWorkProgress: Single;
     property WorkPlan: TKMUnitWorkPlan read fWorkPlan;
     function Execute: TKMTaskResult; override;
     function CouldBeCancelled: Boolean; override;
@@ -34,7 +35,7 @@ type
 
 implementation
 uses
-  KM_Houses, KM_HouseWoodcutters, KM_HouseSwineStable,
+  KM_Houses, KM_HouseWoodcutters, KM_HouseSwineStable, KM_HouseSiegeWorkshop,
   KM_HandsCollection, KM_HandTypes, KM_HandEntity,
   KM_Resource, KM_ResMapElements, KM_ResTexts,
   KM_Hand, KM_ResUnits, KM_ScriptingEvents, KM_Terrain;
@@ -132,6 +133,23 @@ begin
     gsWoodCutterPlant: Result := gResTexts[TX_UNIT_TASK_PLANT_TREE];
     else                Result := 'Unknown';
   end;
+end;
+
+
+// How much of the work inside the house is done, from 0 to 1
+function TKMTaskMining.GetWorkProgress: Single;
+var
+  I, done, total: Integer;
+begin
+  done := fUnit.Home.WorkAnimStep; // Restarts with every act
+  total := 0;
+  for I := 0 to WorkPlan.ActCount - 1 do
+  begin
+    if I < fPhase2 then
+      Inc(done, WorkPlan.HouseAct[I].TimeToWork);
+    Inc(total, WorkPlan.HouseAct[I].TimeToWork);
+  end;
+  Result := EnsureRange(done / Max(total, 1), 0, 1);
 end;
 
 
@@ -419,6 +437,10 @@ begin
               gScriptEvents.ProcWareProduced(fUnit.Home, WorkPlan.Product1, WorkPlan.ProdCount1);
               gScriptEvents.ProcWareProduced(fUnit.Home, WorkPlan.Product2, WorkPlan.ProdCount2);
             end;
+
+            // A machine is a unit and not a ware, so the plan has no product for it
+            if Home is TKMHouseSiegeWorkshop then
+              TKMHouseSiegeWorkshop(Home).ReleaseMachine(TKMHouseSiegeWorkshop(Home).MachineInWork);
 
             Home.SetState(hstIdle);
             SetActionLockedStay(WorkPlan.AfterWorkIdle-1, uaWalk);
