@@ -592,6 +592,9 @@ begin
     begin
       //If player is human and this is the first warrior in the group, send it to the rally point
       H := HousesHitTest(aWarrior.Position.X, aWarrior.Position.Y-1);
+      //The door of the Siege workshop is in its corner. A machine that had to step out to the left has no house above it
+      if (H = nil) and (aWarrior.UnitType in UNITS_SIEGE) then
+        H := HousesHitTest(aWarrior.Position.X+1, aWarrior.Position.Y-1);
       if (H is TKMHouseWFlagPoint) then
       begin
         HWFP := TKMHouseWFlagPoint(H);
