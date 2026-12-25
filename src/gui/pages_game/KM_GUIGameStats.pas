@@ -17,6 +17,7 @@ type
     fSetViewportEvent: TPointFEvent;
     procedure House_Stat_Clicked(Sender: TObject);
     procedure ResetUIDs;
+    procedure ShowSiegeWorkshop(aShow: Boolean);
   protected
     Panel_Stats: TKMPanel;
       Panel_StatBlock: array [0..STATS_LINES_CNT-1] of TKMPanel;
@@ -44,12 +45,13 @@ uses
   KM_Hand, KM_Pics, KM_Points,
   KM_ResTypes, KM_ResTheme;
 
-
-{ TKMGUIGameStats }
-constructor TKMGUIGameStats.Create(aParent: TKMPanel; aOnShowStats: TNotifyEvent; aSetViewportEvent: TPointFEvent);
 const
   HOUSE_W = 30;
   UNIT_W = 26;
+
+
+{ TKMGUIGameStats }
+constructor TKMGUIGameStats.Create(aParent: TKMPanel; aOnShowStats: TNotifyEvent; aSetViewportEvent: TPointFEvent);
 var
   I, K: Integer;
   HT: TKMHouseType;
@@ -166,6 +168,25 @@ begin
 end;
 
 
+// Without siege weapons the row of the carpenters looks as if there was no Siege workshop
+procedure TKMGUIGameStats.ShowSiegeWorkshop(aShow: Boolean);
+var
+  dx: Integer;
+begin
+  if aShow = Stat_HousePic[htSiegeWorkshop].IsSetVisible then Exit;
+
+  Stat_HousePic[htSiegeWorkshop].Visible := aShow;
+  Stat_HouseQty[htSiegeWorkshop].Visible := aShow;
+  Stat_HouseWip[htSiegeWorkshop].Visible := aShow;
+
+  dx := IfThen(aShow, HOUSE_W, -HOUSE_W);
+  Stat_UnitPic[utCarpenter].Left := Stat_UnitPic[utCarpenter].Left + dx;
+  Stat_UnitQty[utCarpenter].Left := Stat_UnitQty[utCarpenter].Left + dx;
+  Stat_UnitWip[utCarpenter].Left := Stat_UnitWip[utCarpenter].Left + dx;
+  Stat_UnitPic[utCarpenter].Parent.Width := Stat_UnitPic[utCarpenter].Parent.Width + dx;
+end;
+
+
 procedure TKMGUIGameStats.UpdateState;
 var
   I, K: Integer;
@@ -174,6 +195,8 @@ var
   qty, wipQty, hTotalConstrOpenedQty: Integer;
   doHighlight: Boolean;
 begin
+  ShowSiegeWorkshop(gMySpectator.Hand.Locks.SiegeAllowed or (gMySpectator.Hand.Stats.GetHouseTotal(htSiegeWorkshop) > 0));
+
   //Update display values
   for I := 0 to High(StatPlan) do
   begin

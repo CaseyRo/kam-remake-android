@@ -104,14 +104,14 @@ const
   // All shortcuts are in English and are the same for all languages to avoid
   // naming collisions and confusion in discussions
 
-  GUI_HOUSE_COUNT = 28;   // Number of KaM houses to show in GUI
+  GUI_HOUSE_COUNT = 29;   // Number of KaM houses to show in GUI
   GUIHouseOrder: array [1..GUI_HOUSE_COUNT] of TKMHouseType = (
     htSchool, htInn, htQuarry, htWoodcutters, htSawmill,
     htFarm, htMill, htBakery, htSwine, htButchers,
     htVineyard, htGoldMine, htCoalMine, htMetallurgists, htWeaponWorkshop,
     htTannery, htArmorWorkshop, htStables, htIronMine, htIronSmithy,
     htWeaponSmithy, htArmorSmithy, htBarracks, htStore, htWatchTower,
-    htFishermans, htMarket, htTownHall);
+    htFishermans, htMarket, htTownHall, htSiegeWorkshop);
 
   // Template for how resources are shown in Barracks
   BARRACKS_RES_COUNT = 11;
@@ -163,19 +163,20 @@ const
     (HouseType: (htMetallurgists, htIronSmithy, htNone, htNone);        UnitType: (utMetallurgist, utNone)),
     (HouseType: (htArmorSmithy, htWeaponSmithy, htNone, htNone);        UnitType: (utSmith, utNone)),
     (HouseType: (htCoalMine, htIronMine, htGoldMine, htNone);           UnitType: (utMiner, utNone)),
-    (HouseType: (htSawmill, htWeaponWorkshop, htArmorWorkshop, htNone); UnitType: (utCarpenter, utNone)),
+    (HouseType: (htSawmill, htWeaponWorkshop, htArmorWorkshop, htSiegeWorkshop); UnitType: (utCarpenter, utNone)),
     (HouseType: (htBarracks, htTownHall, htWatchTower, htNone);         UnitType: (utRecruit, utNone)),
     (HouseType: (htStore, htSchool, htInn, htMarket);                   UnitType: (utSerf, utBuilder))
     );
 
-  MapEd_Order: array [0..13] of TKMUnitType = (
-    utMilitia, utAxeFighter, utSwordFighter, utBowman, utCrossbowman,
-    utLanceCarrier, utPikeman, utScout, utKnight, utBarbarian,
+  // Rows of 6
+  MapEd_Order: array [0..15] of TKMUnitType = (
+    utMilitia, utAxeFighter, utSwordFighter, utBowman, utCrossbowman, utCatapult,
+    utLanceCarrier, utPikeman, utScout, utKnight, utBarbarian, utBallista,
     utRebel, utRogue, utWarrior, utVagabond);
 
-  MapEd_Icon: array [0..13] of Word = (
-    61, 62, 63, 64, 65,
-    66, 67, 68, 69, 70,
+  MapEd_Icon: array [0..15] of Word = (
+    61, 62, 63, 64, 65, 324,
+    66, 67, 68, 69, 70, 324,
     79, 80, 81, 82);
 
   Animal_Order: array [0..7] of TKMUnitType = (

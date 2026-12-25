@@ -978,10 +978,9 @@ begin
   aStrings.Append('Name;Planned;PlanRemoved;Started;Ended;Initial;Built;SelfDestruct;Lost;ClosedATM;Destroyed');
 
   for HT := HOUSE_MIN to HOUSE_MAX do
-    if HT <> htSiegeWorkshop then
-      with Houses[HT] do
-        aStrings.Append(Format('%s;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;', [gRes.Houses[HT].HouseName,
-          Planned, PlanRemoved, Started, Ended, Initial, Built, SelfDestruct, Lost, Closed, Destroyed]));
+    with Houses[HT] do
+      aStrings.Append(Format('%s;%d;%d;%d;%d;%d;%d;%d;%d;%d;%d;', [gRes.Houses[HT].HouseName,
+        Planned, PlanRemoved, Started, Ended, Initial, Built, SelfDestruct, Lost, Closed, Destroyed]));
 end;
 
 

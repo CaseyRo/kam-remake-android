@@ -17,7 +17,7 @@ type
     Panel_Units: TKMPanel;
       Button_UnitCancel: TKMButtonFlat;
       Button_Citizen: array [0..13] of TKMButtonFlat;
-      Button_Warriors: array [0..13] of TKMButtonFlat;
+      Button_Warriors: array [0..15] of TKMButtonFlat;
       Button_Animals: array [0..7] of TKMButtonFlat;
       NumEd_WarrCount, NumEd_WarrColumns: TKMNumericEdit;  //number of units in group + number of rows
       NumEd_FishCount: TKMNumericEdit;
@@ -77,7 +77,7 @@ begin
 
   for I := 0 to High(Button_Warriors) do
   begin
-    Button_Warriors[I] := TKMButtonFlat.Create(Panel_Units, 9 + (I mod 5)*37,lineY+(I div 5)*37,33,33, MapEd_Icon[I], rxGui);
+    Button_Warriors[I] := TKMButtonFlat.Create(Panel_Units, 9 + (I mod 6)*37,lineY+(I div 6)*37,33,33, MapEd_Icon[I], rxGui);
     Button_Warriors[I].Hint := gRes.Units[MapEd_Order[I]].GUIName;
     Button_Warriors[I].Tag := Byte(MapEd_Order[I]); //Returns unit ID
     Button_Warriors[I].OnClick := Town_UnitChange;
