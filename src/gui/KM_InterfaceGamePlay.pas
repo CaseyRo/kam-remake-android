@@ -1420,12 +1420,12 @@ begin
     Label_MessageText := TKMLabel.Create(Panel_Message, 47, 58, 432, 112, '', fntAntiqua, taLeft);
     Label_MessageText.WordWrap := True;
 
-    Button_MessageGoTo := TKMButton.Create(Panel_Message, 490, 74, 100, 24, gResTexts[TX_MSG_GOTO], bsGame);
+    Button_MessageGoTo := TKMButton.Create(Panel_Message, 482, 74, 100, 24, gResTexts[TX_MSG_GOTO], bsGame);
     Button_MessageGoTo.Font := fntAntiqua;
     Button_MessageGoTo.Hint := gResTexts[TX_MSG_GOTO_HINT];
     Button_MessageGoTo.OnClick := Message_GoTo;
 
-    Button_MessageDelete := TKMButton.Create(Panel_Message, 490, 104, 100, 24, gResTexts[TX_MSG_DELETE], bsGame);
+    Button_MessageDelete := TKMButton.Create(Panel_Message, 482, 104, 100, 24, gResTexts[TX_MSG_DELETE], bsGame);
     Button_MessageDelete.Font := fntAntiqua;
     Button_MessageDelete.Hint := gResTexts[TX_MSG_DELETE_HINT];
     Button_MessageDelete.OnClick := Message_DeleteClick;
