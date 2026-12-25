@@ -43,6 +43,8 @@ App icon: put a 1024 x 1024 `icon-1024.png` into `ios/host/Assets.xcassets/AppIc
 - `cd ios/build/darwin && ./mactest <data dir> "only:campaign tpr" 100000` runs the self-test on the Mac; `maps` runs the
   single maps. Campaigns can run side by side, each with its own data folder: FPC locks every file it opens. Check that
   the log has no "OpenAL could not be initialized": without sound the test skips the script sounds.
+- The self-test starts every mission with the same random seed and only counts its own ticks, so it plays the same game every time. Each result
+  line ends with the seed after the last tick: equal in two builds means that the change between them did not alter that mission.
 - `ios/selftest_mac.sh <out dir>` runs all of it in parallel; `ios/play_mac.sh <dir> start`, then `"tap X Y" "shot name"`,
   plays and photographs the game.
 - `KAM_STDIN=1 ./mactest <data dir>` takes `tap X Y`, `right X Y`, `key VK` and `shot FILE.ppm` from stdin;

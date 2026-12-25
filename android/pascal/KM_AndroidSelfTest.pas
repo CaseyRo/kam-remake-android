@@ -105,6 +105,9 @@ begin
   inherited Create;
   fMode := LowerCase(aMode);
   fResults := TStringList.Create;
+  // Same game on every run: compare 'seed' in the results of two builds to see if a change altered the simulation
+  CUSTOM_SEED_VALUE := 1;
+  DBG_SIMPLE_TICK_RATE := True; // DoGameTick is one tick, however long the mission took to load
   fState := tsScanCampaigns;
   Report('KAMTEST BEGIN mode=' + fMode);
   // Rescan campaigns and wait for the scanner thread
@@ -199,7 +202,7 @@ begin
   if aOk then
   begin
     Inc(fPassed);
-    Report(Format('KAMTEST OK   %d/%d %s (%d ticks, %d ms)', [fIndex + 1, Length(fItems), fItems[fIndex].Name, fTicksDone, GetTickCount64 - fItemStart]));
+    Report(Format('KAMTEST OK   %d/%d %s (%d ticks, %d ms, seed %d)', [fIndex + 1, Length(fItems), fItems[fIndex].Name, fTicksDone, GetTickCount64 - fItemStart, GetKaMSeed]));
   end else
   begin
     Inc(fFailed);
@@ -271,7 +274,10 @@ begin
           if gGame = nil then
             FinishItem(False, 'game was not created' + IfThen(fError <> '', ': ' + fError, ''))
           else
+          begin
+            gGame.IsPaused := True; // Only the test makes ticks, not the clock
             fState := tsRunning;
+          end;
         except
           on E: Exception do
             FinishItem(False, E.ClassName + ': ' + E.Message);
@@ -295,6 +301,8 @@ begin
             Inc(fTicksDone);
             if (gGame = nil) or (fTicksDone >= TICKS_PER_ITEM) then Break;
           end;
+          if gGame <> nil then
+            gGame.IsPaused := True;
           if GetTickCount64 - fLastProgress > 5000 then
           begin
             fLastProgress := GetTickCount64;
