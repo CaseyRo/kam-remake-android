@@ -784,9 +784,9 @@ begin
   for I := 0 to fDefencePositions.Count - 1 do
   begin
     soldiers := fDefencePositions[I].CurrentGroup;
-    if (soldiers = nil) or soldiers.IsDead then Continue;
-
     spot := fDefencePositions[I].Position;
+    if (soldiers = nil) or soldiers.IsDead or (spot.Dir = dirNA) then Continue;
+
     spot.Loc := KMGetPointInDir(spot.Loc, KMAddDirection(spot.Dir, 4), (soldiers.Count - 1) div soldiers.UnitsPerRow + 2);
     dist := KMLengthSqr(spot.Loc, aGroup.Position) + BACK_LINE_HANDICAP * Ord(fDefencePositions[I].DefenceType = dtBackLine);
     if (dist < best)
@@ -901,7 +901,11 @@ begin
     else
     begin
       home := group;
-      if hasCamp and ((group.Order = goAttackHouse) or group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder])) then
+      //Do not repeat the order when they are there: if one of the places is taken, they would never come to rest
+      if hasCamp
+      and ((group.Order = goAttackHouse)
+           or (group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder])
+               and ((group.UnitsPerRow <> group.Count) or (group.Position.GetLengthDiag(camp.Loc) > 3)))) then
       begin
         group.UnitsPerRow := group.Count;
         group.OrderWalk(camp.Loc, True, wtokAIGotoDefencePos, camp.Dir);
