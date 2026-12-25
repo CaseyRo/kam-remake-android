@@ -61,6 +61,13 @@ A cap on machines per player keeps it playable; it is a named constant, listed h
 In the seven building missions of TSK 11 to 20 (11, 12, 14, 15, 16, 18, 20) 24 of the 25 computer players have `!SET_AI_NO_BUILD`: they own
 finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15.
 
+## Checks
+
+`ios/selftest_mac.sh <out dir> siege` plays every rule above in small games and prints what it measured: production and cost, the way to the
+flag, damage over time, a soldier next to a machine, hunger, a save in the middle of everything, where siege weapons are available, TPR 13,
+and the computer player of TSK 15. The usual test (194 items) also fails when a player has siege weapons in the wrong mission, and when a
+mission without them no longer ends like before this change, after 200 ticks or, with `long`, after 6000.
+
 ## Reference
 
 cmowla's siege mod for Remake r15482 (AGPL like the Remake; the author invites forks). Ideas and numbers may be used, with credit; no wholesale copies:
