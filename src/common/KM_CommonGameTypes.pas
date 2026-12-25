@@ -3,7 +3,7 @@ unit KM_CommonGameTypes;
 interface
 
 type
-  TKMProjectileType = (ptArrow, ptBolt, ptSlingRock, ptTowerRock); {ptBallistaRock, }
+  TKMProjectileType = (ptArrow, ptBolt, ptSlingRock, ptTowerRock, ptBallistaBolt, ptCatapultRock);
   
 implementation
 

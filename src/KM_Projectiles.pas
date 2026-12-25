@@ -65,14 +65,15 @@ uses
 
 
 const
-  PROJECTILE_LAUNCH_SOUND: array[TKMProjectileType] of TKMSoundEffectOriginal = (sfxBowShoot, sfxCrossbowShoot, sfxNone, sfxRockThrow);
-  PROJECTILE_HIT_SOUND:   array[TKMProjectileType] of TKMSoundEffectOriginal = (sfxArrowHit, sfxArrowHit, sfxArrowHit, sfxNone);
-  PROJECTILE_SPEED: array[TKMProjectileType] of Single = (0.75, 0.75, 0.6, 0.8);
-  PROJECTILE_ARC: array[TKMProjectileType,1..2] of Single = ((1.6, 0.5), (1.4, 0.4), (2.5, 1), (1.2, 0.2)); //Arc curve and random fraction
-  PROJECTILE_JITTER: array[TKMProjectileType] of Single = (0.26, 0.29, 0.26, 0.2); //Fixed Jitter added every time
-  PROJECTILE_JITTER_HOUSE: array[TKMProjectileType] of Single = (0.6, 0.6, 0.6, 0); //Fixed Jitter added every time
+  PROJECTILE_LAUNCH_SOUND: array[TKMProjectileType] of TKMSoundEffectOriginal = (sfxBowShoot, sfxCrossbowShoot, sfxNone, sfxRockThrow, sfxBalistaShoot, sfxCatapultShoot);
+  PROJECTILE_HIT_SOUND:   array[TKMProjectileType] of TKMSoundEffectOriginal = (sfxArrowHit, sfxArrowHit, sfxArrowHit, sfxNone, sfxSiegeBuildingSmash, sfxSiegeBuildingSmash);
+  PROJECTILE_SPEED: array[TKMProjectileType] of Single = (0.75, 0.75, 0.6, 0.8, 0.75, 0.75);
+  PROJECTILE_ARC: array[TKMProjectileType,1..2] of Single = ((1.6, 0.5), (1.4, 0.4), (2.5, 1), (1.2, 0.2), (0, 0), (2.5, 1)); //Arc curve and random fraction
+  PROJECTILE_JITTER: array[TKMProjectileType] of Single = (0.26, 0.29, 0.26, 0.2, 0, 1); //Fixed Jitter added every time
+  PROJECTILE_JITTER_HOUSE: array[TKMProjectileType] of Single = (0.6, 0.6, 0.6, 0, 0, 1); //Fixed Jitter added every time
   // Jitter added according to target's speed (moving target harder to hit) Note: Walking = 0.1, so the added jitter is 0.1*X
-  PROJECTILE_PREDICT_JITTER: array[TKMProjectileType] of Single = (2, 2, 2, 3);
+  PROJECTILE_PREDICT_JITTER: array[TKMProjectileType] of Single = (2, 2, 2, 3, 3, 2);
+  PROJECTILE_HOUSE_DAMAGE: array[TKMProjectileType] of Byte = (1, 1, 1, 0, 6, 4);
 
 
 { TKMProjectiles }
@@ -221,26 +222,26 @@ const
   // TowerRock position is a bit different for reasons said below
   // Recruit stands in entrance, Tower middleline is X-0.75
   OFFSET_X: array [TKMDirection] of array [TKMProjectileType] of Single =
-    ((0.5, 0.5, 0.5, -0.25),  // dirNA
-     (0.5, 0.5, 0.7, -0.25),  // dirN
-     (1.0, 0.5, 0.7, -0.25),  // dirNE
-     (0.7, 0.5, 0.7, -0.25),  // dirE
-     (0.7, 0.5, 0.7, -0.25),  // dirSE
-     (0.4, 0.4, 0.3, -0.25),  // dirS
-     (0.4, 0.4, 0.5, -0.25),  // dirSW
-     (0.4, 0.4, 0.5, -0.25),  // dirW
-     (0.3, 0.5, 0.5, -0.25)); // dirNW
+    ((0.5, 0.5, 0.5, -0.25, 0.5,  0.5),  // dirNA
+     (0.5, 0.5, 0.7, -0.25, 0.5,  0.5),  // dirN
+     (1.0, 0.5, 0.7, -0.25, 0.85, 0.5),  // dirNE
+     (0.7, 0.5, 0.7, -0.25, 0.73, 0.5),  // dirE
+     (0.7, 0.5, 0.7, -0.25, 0.5,  0.5),  // dirSE
+     (0.4, 0.4, 0.3, -0.25, 0.4,  0.5),  // dirS
+     (0.4, 0.4, 0.5, -0.25, 0.65, 0.5),  // dirSW
+     (0.4, 0.4, 0.5, -0.25, 0.4,  0.5),  // dirW
+     (0.3, 0.5, 0.5, -0.25, 0.5,  0.5)); // dirNW
   // Add towers height
   OFFSET_Y: array [TKMDirection] of array [TKMProjectileType] of Single =
-    ((0.2, 0.2, 0.2, -0.2),  // dirNA
-     (0.2, 0.2, 0.2, -0.2),  // dirN
-     (0.0, 0.6, 0.5, -0.2),  // dirNE
-     (0.3, 0.35,0.3, -0.2),  // dirE
-     (0.5, 0.4, 0.5, -0.2),  // dirSE
-     (0.3, 0.2, 0.4, -0.2),  // dirS
-     (0.4, 0.4, 0.2, -0.2),  // dirSW
-     (0.2, 0.3, 0.3, -0.2),  // dirW
-     (0.1, 0.3, 0.3, -0.2)); // dirNW
+    ((0.2, 0.2, 0.2, -0.2, 0.2,  0.2),  // dirNA
+     (0.2, 0.2, 0.2, -0.2, 0.2,  0.2),  // dirN
+     (0.0, 0.6, 0.5, -0.2, 0.84, 0.6),  // dirNE
+     (0.3, 0.35,0.3, -0.2, 0.96, 0.35), // dirE
+     (0.5, 0.4, 0.5, -0.2, 0.55, 0.4),  // dirSE
+     (0.3, 0.2, 0.4, -0.2, 0.2,  0.2),  // dirS
+     (0.4, 0.4, 0.2, -0.2, 0.65, 0.4),  // dirSW
+     (0.2, 0.3, 0.3, -0.2, 0.84, 0.3),  // dirW
+     (0.1, 0.3, 0.3, -0.2, 1.1,  0.3)); // dirNW
 var
   I: Integer;
 begin
@@ -309,6 +310,8 @@ begin
             case fType of
               ptArrow,
               ptSlingRock,
+              ptBallistaBolt,
+              ptCatapultRock,
               ptBolt:      if (U <> nil) and not U.IsDeadOrDying and U.Visible and not (U is TKMUnitAnimal)
                             //Can't hit units past max range because that's unintuitive/confusing to player
                             and (KMLengthSqr(fShotFrom, U.PositionF) <= Sqr(fMaxLength)) then
@@ -317,7 +320,14 @@ begin
                               if fType = ptArrow then Damage := gRes.Units[utBowman].Attack;
                               if fType = ptBolt then Damage := gRes.Units[utCrossbowman].Attack;
                               if fType = ptSlingRock then Damage := gRes.Units[utRogue].Attack;
+                              if fType = ptCatapultRock then Damage := gRes.Units[utCatapult].Attack;
                               Damage := Round(Damage / Math.max(gRes.Units[U.UnitType].GetDefenceVsProjectiles(fType = ptBolt), 1)); //Max is not needed, but animals have 0 defence
+                              if fType = ptBallistaBolt then
+                              begin
+                                if FRIENDLY_FIRE or (gHands.CheckAlliance(fOwner.Owner, U.Owner) = atEnemy) then
+                                  U.HitPointsDecrease(U.HitPointsMax, fOwner); //Instant death
+                              end
+                              else
                               if (FRIENDLY_FIRE or (gHands.CheckAlliance(fOwner.Owner, U.Owner)= atEnemy))
                               and (Damage >= KaMRandom(101{$IFDEF DBG_RNG_SPY}, 'TKMProjectiles.UpdateState'{$ENDIF})) then
                                 U.HitPointsDecrease(1, fOwner);
@@ -328,7 +338,7 @@ begin
                               if (H <> nil)
                               and (FRIENDLY_FIRE or (gHands.CheckAlliance(fOwner.Owner, H.Owner)= atEnemy))
                               then
-                                H.AddDamage(1, fOwner);
+                                H.AddDamage(PROJECTILE_HOUSE_DAMAGE[fType], fOwner);
                             end;
               ptTowerRock: if (U <> nil) and not U.IsDeadOrDying and U.Visible
                             and not (U is TKMUnitAnimal)
@@ -382,7 +392,7 @@ begin
       P := KMLerp(fItems[I].fScreenStart, fItems[I].fScreenEnd, mixValue);
       pTileBased := KMLerp(fItems[I].fShotFrom, fItems[I].fTarget, mixValue);
       case fItems[I].fType of
-        ptArrow, ptSlingRock, ptBolt:
+        ptArrow, ptSlingRock, ptBolt, ptBallistaBolt, ptCatapultRock:
           begin
             mixArc := sin(mixValue*pi);   // 0 >> 1 >> 0 Parabola
             //Looks better moved up, launches from the bow not feet and lands in target's body

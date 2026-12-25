@@ -134,7 +134,9 @@ begin
               case UnitType of
                 utCrossbowman: gSoundPlayer.Play(sfxCrossbowDraw, PositionF); //Aiming
                 utBowman:     gSoundPlayer.Play(sfxBowDraw,      PositionF); //Aiming
-                utRogue:  ;
+                utRogue,
+                utCatapult,
+                utBallista:    ; //They have no aiming sound
                 else           raise Exception.Create('Unknown shooter');
               end;
             end
