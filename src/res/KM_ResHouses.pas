@@ -674,9 +674,10 @@ end;
 function TKMHouseSpec.FlagPointTexId: Word;
 begin
   case fHouseType of
-    htBarracks:     Result := 249;
-    htTownHall:     Result := 249;
-    htWoodcutters:  Result := 660;
+    htBarracks:       Result := 249;
+    htTownHall:       Result := 249;
+    htSiegeWorkshop:  Result := 249;
+    htWoodcutters:    Result := 660;
   else
     Result := 0; // Has no such thing
   end;

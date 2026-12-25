@@ -298,7 +298,7 @@ type
 
     function CheckWareIn(aWare: TKMWareType): Word; virtual;
     function CheckWareOut(aWare: TKMWareType): Word; virtual;
-    function PickOrder: Byte;
+    function PickOrder: Byte; virtual;
     function CheckResToBuild: Boolean;
     function GetMaxInWare: Word;
     procedure WareAddToIn(aWare: TKMWareType; aCount: Integer = 1; aFromStaticScript: Boolean = False); virtual; //override for School and etc..

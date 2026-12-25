@@ -192,6 +192,7 @@ uses
   KM_HouseMarket,
   KM_Houses,
   KM_HouseSchool,
+  KM_HouseSiegeWorkshop,
   KM_HouseStore,
   KM_HouseSwineStable,
   KM_HouseTownHall,

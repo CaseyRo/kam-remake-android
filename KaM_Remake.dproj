@@ -406,6 +406,7 @@
         <DCCReference Include="src\houses\KM_HouseMarket.pas"/>
         <DCCReference Include="src\houses\KM_Houses.pas"/>
         <DCCReference Include="src\houses\KM_HouseSchool.pas"/>
+        <DCCReference Include="src\houses\KM_HouseSiegeWorkshop.pas"/>
         <DCCReference Include="src\houses\KM_HouseStore.pas"/>
         <DCCReference Include="src\houses\KM_HouseSwineStable.pas"/>
         <DCCReference Include="src\houses\KM_HouseTownHall.pas"/>

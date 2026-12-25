@@ -191,6 +191,7 @@ uses
   KM_HouseMarket in 'src\houses\KM_HouseMarket.pas',
   KM_Houses in 'src\houses\KM_Houses.pas',
   KM_HouseSchool in 'src\houses\KM_HouseSchool.pas',
+  KM_HouseSiegeWorkshop in 'src\houses\KM_HouseSiegeWorkshop.pas',
   KM_HouseTownHall in 'src\houses\KM_HouseTownHall.pas',
   KM_HouseWoodcutters in 'src\houses\KM_HouseWoodcutters.pas',
 
