@@ -23,6 +23,8 @@ fi
 clang -O2 -dynamiclib -fvisibility=hidden -Wall -Wno-unused-function -I"$TC/minimp3" -I"$TC/openal-soft/include" -I/opt/homebrew/include \
   -o "$OUT/deps/libbass.dylib" "$REPO/android/native/bass_android.c" -L"$OUT/deps" -L/opt/homebrew/lib \
   -lopenal -lvorbisfile -lvorbis -logg -install_name @rpath/libbass.dylib
+# The engine opens the iPad app's OpenAL framework by name
+mkdir -p "$OUT/deps/openal.framework" && ln -sf ../libopenal.dylib "$OUT/deps/openal.framework/openal"
 # The engine opens @rpath/libGL.dylib (gl4es on the iPad): on the Mac that forwards to Apple's OpenGL
 echo | clang -x c - -dynamiclib -o "$OUT/deps/libGL.dylib" -Wl,-reexport_framework,OpenGL -install_name @rpath/libGL.dylib
 KAM_TARGET=darwin "$IOS_DIR/build_engine.sh"
