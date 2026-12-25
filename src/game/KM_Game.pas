@@ -234,6 +234,7 @@ type
 
     property CampaignName: TKMCampaignId read fCampaignName;
     property CampaignMap: Byte read fCampaignMission;
+    function IsCampaignMission(const aCampaignId: AnsiString; aFirst, aLast: Byte): Boolean;
     property SpeedActual: Single read fSpeedActual;
     property SpeedGIP: Single read fSpeedGIP;
     property SpeedChangeAllowed: Boolean read fSpeedChangeAllowed write fSpeedChangeAllowed;
@@ -2002,6 +2003,13 @@ begin
   if Self = nil then Exit(nil);
 
   Result := fGamePlayInterface;
+end;
+
+
+// Is this one of the campaign missions aFirst..aLast? Numbered as players see them, from 1. Also known in savegames and replays
+function TKMGame.IsCampaignMission(const aCampaignId: AnsiString; aFirst, aLast: Byte): Boolean;
+begin
+  Result := (fCampaignName.ID = aCampaignId) and InRange(fCampaignMission + 1, aFirst, aLast);
 end;
 
 

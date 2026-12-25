@@ -255,7 +255,7 @@ uses
 
   KM_AI, KM_AIDefensePos,
   KM_Game, KM_GameParams, KM_GameTypes, KM_FogOfWar,
-  KM_HandsCollection, KM_HandLogistics, KM_HandConstructions, KM_HandEntity,
+  KM_HandsCollection, KM_HandLocks, KM_HandLogistics, KM_HandConstructions, KM_HandEntity,
   KM_HouseBarracks, KM_HouseSchool, KM_HouseStore, KM_HouseMarket, KM_HouseTownHall,
   KM_UnitWarrior,
   KM_UnitGroupTypes,
@@ -396,7 +396,8 @@ begin
       if aHouseType = htAny then
       begin
         for HT in HOUSES_VALID do
-          gHands[aHand].Locks.HouseLock[HT] := aLock;
+          if (HT <> htSiegeWorkshop) or (aLock <> hlGranted) then // Granted only by name, see TKMHandLocks.SiegeAllowed
+            gHands[aHand].Locks.HouseLock[HT] := aLock;
       end
       else
         gHands[aHand].Locks.HouseLock[aHouseType] := aLock;
@@ -2547,6 +2548,11 @@ begin
     if InRange(aHand, 0, gHands.Count - 1) and gHands[aHand].Enabled
       and HouseTypeValid(aHouseType) then
     begin
+      // The TSK scripts block every house and then allow them one by one in the original order,
+      // but without the siege workshop, because the Remake did not have it. Leave it to its usual unlock there
+      if not aAllowed and (HOUSE_ID_TO_TYPE[aHouseType] = htSiegeWorkshop) and TKMHandLocks.IsSiegeMission then
+        Exit;
+
       case gHands[aHand].Locks.HouseLock[HOUSE_ID_TO_TYPE[aHouseType]] of
         hlDefault,
         hlGranted:  if not aAllowed then

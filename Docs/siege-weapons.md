@@ -18,14 +18,20 @@ missions; computer opponents use them fully; ships in one TestFlight build toget
 - Machines have no crew and never get hungry: no food orders, no hunger icon, no death by hunger.
 - They cannot fight hand to hand. An enemy next to a machine destroys it like any other soldier.
 - Range and reload time: named constants, chosen from the original animation length and the reference mod, and listed here.
+  Now in `KM_UnitWarrior.pas`: range 4 to 10.99 tiles like the archers; one shot every 59 to 64 ticks (29 to 34 to aim, 30 for the animation).
 - The workshop takes orders like a weapon workshop (`WareOrder` 1 = catapult, 2 = ballista) and has a rally flag like the Town Hall.
 
 ## Where it is available
 
 `htSiegeWorkshop` cannot be built unless one of these holds:
 1. The Shattered Kingdom campaign (TSK), missions 11 to 20: normal unlock after the iron smithy, for every player in the mission, unless the
-   mission blocks it.
-2. The mission or a script grants it explicitly (`!RELEASE_HOUSE 26` or the script's house permission). `!RELEASE_ALL_HOUSES` does not count.
+   mission blocks it (`!BLOCK_HOUSE 23`). The Remake's scripts of these missions block all 29 houses for the human player and allow them again in
+   the original order, but never the workshop. Without more, no player could ever build one, so `HouseAllow(hand, 23, False)` is ignored there.
+2. The mission or a script grants it by name (`!RELEASE_HOUSE 23`, `HouseUnlock(hand, 23)`, `PlayerHouseTypeLock` with `htSiegeWorkshop`).
+   Granting all houses at once (`!RELEASE_ALL_HOUSES`, `PlayerHouseTypeLock` with `htAny`) does not count.
+   In the bundled campaigns that is The Cruel King, missions 9, 13, 17 and 20, for the human player.
+
+`TKMHandLocks.SiegeAllowed` is the one place with this rule. Everything that builds, orders or trains asks it.
 
 The Peasants Rebellion mission 13: the player's group of 6 crossbowmen at 12,81 becomes 3 catapults and 3 ballistas. Version
 1.60 of the original replaced the siege equipment there with crossbowmen; that it was this group is inferred from its odd size.
@@ -50,6 +56,9 @@ Classic AI (`KM_AIMayor`, `KM_AIGeneral`, used by the campaigns) and the newer A
 builds its own town, it builds one workshop once it has an iron smithy and a barracks, orders both machines without starving its own building
 and weapon production, keeps them behind its soldiers in defence, and brings them along in attacks, aimed at watchtowers and houses first.
 A cap on machines per player keeps it playable; it is a named constant, listed here.
+
+In the seven building missions of TSK 11 to 20 (11, 12, 14, 15, 16, 18, 20) 24 of the 25 computer players have `!SET_AI_NO_BUILD`: they own
+finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15.
 
 ## Reference
 

@@ -27,6 +27,7 @@ type
     fDefaultLocation: ShortInt;
     procedure HandleGroupOrders;
     procedure Init(aMode: TKMMissionParsingMode);
+    function IsFormerSiegeGroup(const P: array of Integer): Boolean;
   protected
     procedure ProcessCommand(CommandType: TKMCommandType; P: array of Integer; const TextParam: AnsiString = ''); override;
   public
@@ -179,6 +180,15 @@ begin
                             end;
       end;
     end;
+end;
+
+
+// Mission 13 of The Peasants Rebellion lost its siege machines in version 1.60 of the original game, these crossbowmen took their place:
+// !SET_GROUP 18 12 81 1 3 6
+function TKMMissionParserStandard.IsFormerSiegeGroup(const P: array of Integer): Boolean;
+begin
+  Result := (fLastHand = 0) and (UNIT_ID_TO_TYPE[P[0]] = utCrossbowman) and (P[1] = 12) and (P[2] = 81) and (P[5] = 6)
+            and gGame.IsCampaignMission('TPR', 13, 13);
 end;
 
 
@@ -592,11 +602,20 @@ begin
 
     ctReleaseAllHouses: if fLastHand <> HAND_NONE then
                           for HT := HOUSE_MIN to HOUSE_MAX do
-                            gHands[fLastHand].Locks.HouseLock[HT] := hlGranted;
+                            if HT <> htSiegeWorkshop then // Only by its own command, see TKMHandLocks.SiegeAllowed
+                              gHands[fLastHand].Locks.HouseLock[HT] := hlGranted;
 
     ctSetGroup:         if (fLastHand <> HAND_NONE) and PointInMap(P[1]+1, P[2]+1) then
                           if InRange(P[0], Low(UNIT_ID_TO_TYPE), High(UNIT_ID_TO_TYPE)) and (UNIT_ID_TO_TYPE[P[0]] <> utNone) then
                           try
+                            if IsFormerSiegeGroup(P) then
+                            begin
+                              // The 3 ballistas take the back row, the 3 catapults the front row of the group (it faces north east)
+                              gHands[fLastHand].AddUnitGroup(utBallista, KMPoint(P[1], P[2]+2), TKMDirection(P[3]+1), P[4], 3);
+                              P[0] := UNIT_TYPE_TO_ID[utCatapult];
+                              P[5] := 3;
+                            end;
+
                             fLastTroop := gHands[fLastHand].AddUnitGroup(
                               UNIT_ID_TO_TYPE[P[0]],
                               KMPoint(P[1]+1, P[2]+1),
@@ -1065,6 +1084,7 @@ begin
         if gHands[I].Locks.HouseGranted[HT] then
           AddCommand(ctReleaseHouse, [HOUSE_TYPE_TO_ID[HT]-1])
         else
+        if HT <> htSiegeWorkshop then // Not part of ctReleaseAllHouses
           releaseAllHouses := False;
     end;
     if releaseAllHouses then

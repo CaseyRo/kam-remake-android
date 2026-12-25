@@ -33,6 +33,8 @@ type
 
     procedure HouseCreated(aType: TKMHouseType);
     function HouseCanBuild(aType: TKMHouseType): Boolean;
+    function SiegeAllowed: Boolean;
+    class function IsSiegeMission: Boolean;
 
     procedure SetUnitBlocked(aIsBlocked: Boolean; aUnitType: TKMUnitType; aInTownHall: Boolean = False);
     function GetUnitBlocked(aUnitType: TKMUnitType; aInTownHall: Boolean = False): Boolean;
@@ -44,6 +46,7 @@ type
 
 implementation
 uses
+  KM_Game,
   KM_Resource;
 
 
@@ -88,10 +91,33 @@ function TKMHandLocks.HouseCanBuild(aType: TKMHouseType): Boolean;
 begin
   Result := False;
   case fHandHouseLock[aType] of
-    hlDefault: Result := fHouseUnlocked[aType];
+    hlDefault: Result := fHouseUnlocked[aType] and ((aType <> htSiegeWorkshop) or SiegeAllowed);
     hlBlocked: Result := False;
     hlGranted: Result := True;
   end;
+end;
+
+
+// May this player have a siege workshop and order machines in this game, once the workshop is unlocked?
+// Only in the missions that had siege weapons in the original game, or where the mission or its script grants the workshop itself
+function TKMHandLocks.SiegeAllowed: Boolean;
+begin
+  case fHandHouseLock[htSiegeWorkshop] of
+    hlDefault: Result := IsSiegeMission;
+    hlGranted: Result := True;
+  else
+    Result := False;
+  end;
+end;
+
+
+// Is this one of The Shattered Kingdom missions where the siege workshop was available in the original game?
+class function TKMHandLocks.IsSiegeMission: Boolean;
+const
+  TSK_SIEGE_MISSION_FIRST = 11;
+  TSK_SIEGE_MISSION_LAST = 20;
+begin
+  Result := gGame.IsCampaignMission('TSK', TSK_SIEGE_MISSION_FIRST, TSK_SIEGE_MISSION_LAST);
 end;
 
 
