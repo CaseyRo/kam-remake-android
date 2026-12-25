@@ -1176,8 +1176,17 @@ begin
   idFlag := gRes.Interpolation.UnitAction(aUnit, uaWalkArm, aDir, FlagAnim, gGameParams.TickFrac);
   if idFlag <= 0 then Exit;
 
-  flagX := pX + (R.Pivot[idFlag].X + FlagXOffset[UNIT_TO_GROUP_TYPE[aUnit], aDir]) / CELL_SIZE_PX - 0.5;
-  flagY := gTerrain.RenderFlatToHeight(pX, pY) + (R.Pivot[idFlag].Y + FlagYOffset[UNIT_TO_GROUP_TYPE[aUnit], aDir] + R.Size[idFlag].Y) / CELL_SIZE_PX - 2.25;
+  if aUnit in UNITS_SIEGE then
+  begin
+    // Not held by a man, but mounted on the machine. The game data knows where
+    A := gRes.Units[aUnit].UnitAnim[uaWalkArm, aDir];
+    flagX := pX + (R.Pivot[idFlag].X + A.MoveX) / CELL_SIZE_PX;
+    flagY := gTerrain.RenderFlatToHeight(pX, pY) + (R.Pivot[idFlag].Y + A.MoveY + R.Size[idFlag].Y) / CELL_SIZE_PX;
+  end else
+  begin
+    flagX := pX + (R.Pivot[idFlag].X + FlagXOffset[UNIT_TO_GROUP_TYPE[aUnit], aDir]) / CELL_SIZE_PX - 0.5;
+    flagY := gTerrain.RenderFlatToHeight(pX, pY) + (R.Pivot[idFlag].Y + FlagYOffset[UNIT_TO_GROUP_TYPE[aUnit], aDir] + R.Size[idFlag].Y) / CELL_SIZE_PX - 2.25;
+  end;
 
   if DoImmediateRender then
     RenderSprite(rxUnits, idFlag, flagX, flagY, FlagColor)
