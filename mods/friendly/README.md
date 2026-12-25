@@ -132,8 +132,9 @@ all SIL OFL 1.1; their licence texts are in `licenses/` and ship with the mod.
 - **Font layout risks:** accented capitals now reach above the line top (clipped list rows may cut them), list rows
   (20 px) are tight for game/grey, and mini grew 8 -> 10 px and antiqua 11 -> 13 px (message box, progress bars).
   Only the main menu and mission start were checked in the engine.
-- **Build menu, ware icons and the message scroll were not seen in game.** The self-test cannot open menus. They
-  are checked only for size and against contact sheets.
+- Build menu, ware icons, distribution, statistics, storehouse and message scroll were checked in the running game on
+  25 Dec 2026 (Town Tutorial, 1x and @1.5x fonts, on a Mac; not on an iPad).
+- **Dash in the 1x title font:** the road's timber cost shows a small blob instead of "-". @1.5x (iPad) is fine.
 - **GUI 41 is a walnut "?" plate** (14x18), because the game also uses it for "unknown": school WIP, market,
   stats, ratios and the map-editor tab. Locked houses show the same "?". The Paper mock-up F5 still draws padlocks there.
 - **5_6 (wheat banner) is also drawn behind the Options language list** (`KM_GUICommonOptions`, the same stretched

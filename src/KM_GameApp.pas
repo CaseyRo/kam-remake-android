@@ -456,7 +456,7 @@ var
   ctrl: TKMControl;
   ctrlID: Integer;
 begin
-  if fIsExiting then Exit; // Mouse events can arrive while Destroy frees the UI, e.g. from an error dialog (#367)
+  if fIsExiting then Exit; // An exception in Destroy leaves gGameApp set with a half-freed UI, and mouse events still arrive (#367)
   if not InRange(X, 1, gRender.ScreenX - 1)
   or not InRange(Y, 1, gRender.ScreenY - 1) then
     Exit; // Exit if Cursor is outside of frame

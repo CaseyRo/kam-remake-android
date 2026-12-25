@@ -22,6 +22,7 @@ Needs Xcode, `brew install fpc xcodegen cmake ninja ffmpeg`, and the Lazarus sou
 | iPad | `ios/run_ipad.sh [seconds]` | builds, installs, runs with the console in `ios/run-ipad.log` |
 | Game data to the iPad | `ios/push_data.sh` | once per install |
 | Mac | `ios/run_mac.sh` | bundles the data into the app; `KAM_MOD=../mods/friendly ios/run_mac.sh` also bundles that mod (kept in sync on every start; a plain build removes it) |
+| Mac self-test | `ios/build_mactest.sh` | the engine as a macOS library with `ios/mactest.c`; no iPad or signing needed |
 | TestFlight | `ios/testflight.sh <build number>` | archives and uploads; see below if the upload fails |
 
 PascalScript on ARM64: the `src/ext/pascalscript_submodule` checkout carries local changes (native aarch64 caller
@@ -39,6 +40,12 @@ App icon: put a 1024 x 1024 `icon-1024.png` into `ios/host/Assets.xcassets/AppIc
 
 ## Testing
 
+- `cd ios/build/darwin && ./mactest <data dir> "only:campaign tpr" 100000` runs the self-test on the Mac; `maps` runs the
+  single maps. Campaigns can run side by side, each with its own data folder: FPC locks every file it opens. Check that
+  the log has no "OpenAL could not be initialized": without sound the test skips the script sounds.
+- `KAM_STDIN=1 ./mactest <data dir>` takes `tap X Y`, `right X Y`, `key VK` and `shot FILE.ppm` from stdin;
+  `KAM_SIZE=2266x1488 KAM_DENSITY=2` gives the interface size and fonts of an iPad mini.
+- FPC 3.2.2 has no inline variables and no `System.` unit names; upstream uses both, so check for them after a merge.
 - `KAM_SELFTEST=all ios/run_ipad.sh 540` starts every mission and map (see `android/pascal/KM_AndroidSelfTest.pas`).
 - `KAM_TAPS="12:548,340;15:300,200"` taps those buffer pixels (native resolution, not UI units) at the given seconds after start.
 - `KAM_LOG_INPUT=1` logs hardware key, mouse and wheel events.
