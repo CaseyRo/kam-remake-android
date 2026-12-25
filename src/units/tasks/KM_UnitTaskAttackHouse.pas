@@ -109,6 +109,14 @@ begin
       1:  begin
             if IsRanged then
             begin
+              //Machines go on stepping back until they are far enough
+              if (UnitType in UNITS_SIEGE) and (fHouse.GetDistance(Position) < GetFightMinRange) then
+              begin
+                SetActionStay(0, uaWalk);
+                fPhase := 0;
+                Exit;
+              end;
+
               //Check if the walk failed
               if (fHouse.GetDistance(Position) < GetFightMinRange) or (fHouse.GetDistance(Position) > GetFightMaxRange) then
               begin

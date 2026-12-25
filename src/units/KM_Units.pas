@@ -1906,9 +1906,30 @@ end;
 
 
 procedure TKMUnit.SetActionWalkFromHouse(aHouse: TKMHouse; aDistance: Single; aActionType: TKMUnitActionType = uaWalk);
+var
+  dir: TKMDirection;
+  loc, best: TKMPoint;
 begin
   if (Action is TKMUnitActionWalkTo) and not TKMUnitActionWalkTo(Action).CanAbandonExternal then
     raise Exception.Create('');
+
+  // Machines step back tile by tile
+  if fType in UNITS_SIEGE then
+  begin
+    best := fPositionRound;
+    for dir := dirN to dirNW do
+    begin
+      loc := KMGetPointInDir(fPositionRound, dir);
+      if CanStepTo(loc.X, loc.Y, tpWalk) and (aHouse.GetDistance(loc) > aHouse.GetDistance(best)) then
+        best := loc;
+    end;
+
+    if best <> fPositionRound then
+    begin
+      SetActionWalkToSpot(best, aActionType);
+      Exit;
+    end;
+  end;
 
   //todo -cComplicated: Make unit walk away from House
   SetActionStay(20, aActionType);
@@ -1935,6 +1956,10 @@ end;
 
 procedure TKMUnit.SetCondition(aValue: Integer);
 begin
+  // Machines have no crew to feed. With a full condition nothing ever takes them for hungry
+  if fType in UNITS_SIEGE then
+    aValue := UNIT_MAX_CONDITION;
+
   fCondition := EnsureRange(aValue, 0, UNIT_MAX_CONDITION);
 end;
 
@@ -2601,6 +2626,7 @@ begin
   // Update hunger
   if (fTicker mod UNIT_CONDITION_PACE = 0)
     and (fCondition > 0)
+    and not (fType in UNITS_SIEGE)
     and not ((fTask is TKMTaskGoEat) and TKMTaskGoEat(fTask).Eating) then
     //Make unit hungry as long as they are not currently eating in the inn
     Dec(fCondition);
