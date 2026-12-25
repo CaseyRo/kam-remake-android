@@ -2,7 +2,7 @@
 # Builds the KaM Remake engine (android/pascal/kamcore.lpr) for Apple arm64 as libkamcore.dylib.
 # The iOS port reuses the Android port's sources: -dANDROID means "touch host port" here.
 #   KAM_TARGET=ios (default)  needs the FPC iOS RTL in toolchain/fpc-3.2.2 and Xcode's iPhoneOS SDK
-#   KAM_TARGET=darwin         macOS build with the Homebrew FPC units, for the desktop smoke test (ios/mactest.c)
+#   KAM_TARGET=darwin         macOS build for the desktop smoke test (ios/mactest.c); build_mactest.sh builds its FPC units
 # Native libraries (libbass, libopenal, gl4es libGL.a on iOS) are expected in ios/build/$KAM_TARGET/deps
 set -euo pipefail
 # xcode-select may still point at the command line tools
@@ -32,10 +32,11 @@ if [ "$TARGET" = ios ]; then
     TFLAGS+=(-k"$BUILD/deps/casefs.o")
   fi
 else
-  FPC="$(ls /opt/homebrew/lib/fpc/*/ppca64 | tail -1)"
-  TFLAGS=(-Tdarwin -k-L/opt/homebrew/lib -XR"$(xcrun --sdk macosx --show-sdk-path)" -Fu"$(dirname "$FPC")/units/aarch64-darwin/rtl")
-  for p in $PKGS; do TFLAGS+=(-Fu"$(dirname "$FPC")/units/aarch64-darwin/$p"); done
-  UNIVINT="$(dirname "$FPC")/units/aarch64-darwin/univint"
+  # Same compiler as the iOS build: Homebrew's FPC 3.2.4 has other comparer signatures (const instead of constref)
+  FPC="$TC/fpc-3.2.2/compiler/ppcrossa64"
+  TFLAGS=(-Tdarwin -k-L/opt/homebrew/lib -XR"$(xcrun --sdk macosx --show-sdk-path)" -Fu"$TC/fpc-3.2.2/rtl/units/aarch64-darwin")
+  for p in $PKGS; do TFLAGS+=(-Fu"$TC/fpc-3.2.2/packages/$p/units/aarch64-darwin"); done
+  UNIVINT="$TC/fpc-3.2.2/packages/univint/units/aarch64-darwin"
 fi
 
 # PascalScript needs the aarch64 patch of the Android port; applied once to the submodule checkout
