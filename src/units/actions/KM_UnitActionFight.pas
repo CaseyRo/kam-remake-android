@@ -253,7 +253,7 @@ begin
     end;
   end;
 
-  // Rogue sound should happen a bit later
+  // Rogue and machines make their sound a bit later
   if aStep = W.AimSoundDelay then
     MakeSound(False);
 

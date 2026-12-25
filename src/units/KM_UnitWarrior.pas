@@ -818,7 +818,7 @@ begin
       utCatapult,
       utBallista:     begin
                         Result := KaMRandom(SIEGE_AIMING_DELAY_ADD{$IFDEF DBG_RNG_SPY}, 'TKMUnitWarrior.GetAimingDelay 4'{$ENDIF});
-                        //A machine that had the time to reload shoots at once, or the enemy is upon it before the first shot
+                        //Only the rest of the reload time. A machine that stood idle is loaded, waiting again would let the enemy come too close
                         if NeedsToReload(SIEGE_RELOAD_TIME - FiringDelay) then
                           Result := Result + SIEGE_RELOAD_TIME - FiringDelay - (gGameParams.Tick - LastShootTime);
                       end;
