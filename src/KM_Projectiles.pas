@@ -31,6 +31,9 @@ type
     fOnAddProjectileToRenderPool: TKMRenderPoolAddProjectileEvent;
 
     function AddItem(const aStart,aAim,aEnd: TKMPointF; aSpeed, aArc, aMaxLength: Single; aProjType: TKMProjectileType; aOwner: TKMUnit): Word;
+    function LaunchAtUnit(const aStart: TKMPointF; aTarget: TKMUnit; aProjType: TKMProjectileType; aOwner: TKMUnit; aMaxRange, aMinRange: Single): Word;
+    function LaunchAtHouse(const aStart: TKMPointF; aTarget: TKMHouse; aProjType: TKMProjectileType; aOwner: TKMUnit; aMaxRange, aMinRange: Single): Word;
+    procedure PlayLaunchSound(const aStart: TKMPointF; aProjType: TKMProjectileType);
     procedure RemItem(aIndex: Integer);
     function ProjectileVisible(aIndex: Integer): Boolean;
     procedure AddProjectileToRenderPool(aProj: TKMProjectileType; const aRenderPos, aTilePos: TKMPointF; aDir: TKMDirection; aFlight: Single); inline;
@@ -66,14 +69,16 @@ uses
 
 const
   PROJECTILE_LAUNCH_SOUND: array[TKMProjectileType] of TKMSoundEffectOriginal = (sfxBowShoot, sfxCrossbowShoot, sfxNone, sfxRockThrow, sfxBalistaShoot, sfxCatapultShoot);
-  PROJECTILE_HIT_SOUND:   array[TKMProjectileType] of TKMSoundEffectOriginal = (sfxArrowHit, sfxArrowHit, sfxArrowHit, sfxNone, sfxSiegeBuildingSmash, sfxSiegeBuildingSmash);
+  PROJECTILE_HIT_SOUND:   array[TKMProjectileType] of TKMSoundEffectOriginal = (sfxArrowHit, sfxArrowHit, sfxArrowHit, sfxNone, sfxArrowHit, sfxArrowHit);
   PROJECTILE_SPEED: array[TKMProjectileType] of Single = (0.75, 0.75, 0.6, 0.8, 0.75, 0.75);
   PROJECTILE_ARC: array[TKMProjectileType,1..2] of Single = ((1.6, 0.5), (1.4, 0.4), (2.5, 1), (1.2, 0.2), (0, 0), (2.5, 1)); //Arc curve and random fraction
-  PROJECTILE_JITTER: array[TKMProjectileType] of Single = (0.26, 0.29, 0.26, 0.2, 0, 1); //Fixed Jitter added every time
-  PROJECTILE_JITTER_HOUSE: array[TKMProjectileType] of Single = (0.6, 0.6, 0.6, 0, 0, 1); //Fixed Jitter added every time
+  PROJECTILE_JITTER: array[TKMProjectileType] of Single = (0.26, 0.29, 0.26, 0.2, 0, 0.6); //Fixed Jitter added every time
+  PROJECTILE_JITTER_HOUSE: array[TKMProjectileType] of Single = (0.6, 0.6, 0.6, 0, 0, 0.6); //Fixed Jitter added every time
   // Jitter added according to target's speed (moving target harder to hit) Note: Walking = 0.1, so the added jitter is 0.1*X
   PROJECTILE_PREDICT_JITTER: array[TKMProjectileType] of Single = (2, 2, 2, 3, 3, 2);
   PROJECTILE_HOUSE_DAMAGE: array[TKMProjectileType] of Byte = (1, 1, 1, 0, 6, 4);
+  PROJECTILE_COUNT: array[TKMProjectileType] of Byte = (1, 1, 1, 1, 1, 3); //Launched with every shot
+  PROJECTILES_SIEGE = [ptBallistaBolt, ptCatapultRock];
 
 
 { TKMProjectiles }
@@ -92,7 +97,41 @@ begin
 end;
 
 
+// Return flight time (archers like to know when they hit target before firing again)
 function TKMProjectiles.AimTargetUnit(const aStart: TKMPointF; aTarget: TKMUnit; aProjType: TKMProjectileType; aOwner: TKMUnit; aMaxRange, aMinRange: Single): Word;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 1 to PROJECTILE_COUNT[aProjType] do
+    Result := LaunchAtUnit(aStart, aTarget, aProjType, aOwner, aMaxRange, aMinRange);
+
+  if Result > 0 then
+    PlayLaunchSound(aStart, aProjType);
+end;
+
+
+function TKMProjectiles.AimTargetHouse(const aStart: TKMPointF; aTarget: TKMHouse; aProjType: TKMProjectileType; aOwner: TKMUnit; aMaxRange, aMinRange: Single): Word;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 1 to PROJECTILE_COUNT[aProjType] do
+    Result := LaunchAtHouse(aStart, aTarget, aProjType, aOwner, aMaxRange, aMinRange);
+
+  PlayLaunchSound(aStart, aProjType);
+end;
+
+
+// Once per shot, three copies of the same sound at once would only be louder
+procedure TKMProjectiles.PlayLaunchSound(const aStart: TKMPointF; aProjType: TKMProjectileType);
+begin
+  if (gMySpectator.FogOfWar.CheckTileRevelation(KMPointRound(aStart).X, KMPointRound(aStart).Y) >= 255) then
+    gSoundPlayer.Play(PROJECTILE_LAUNCH_SOUND[aProjType], aStart);
+end;
+
+
+function TKMProjectiles.LaunchAtUnit(const aStart: TKMPointF; aTarget: TKMUnit; aProjType: TKMProjectileType; aOwner: TKMUnit; aMaxRange, aMinRange: Single): Word;
 var
   targetVector, target, targetPosition: TKMPointF;
   A,B,C,D: Single;
@@ -192,7 +231,7 @@ begin
 end;
 
 
-function TKMProjectiles.AimTargetHouse(const aStart: TKMPointF; aTarget: TKMHouse; aProjType: TKMProjectileType; aOwner: TKMUnit; aMaxRange, aMinRange: Single): Word;
+function TKMProjectiles.LaunchAtHouse(const aStart: TKMPointF; aTarget: TKMHouse; aProjType: TKMProjectileType; aOwner: TKMUnit; aMaxRange, aMinRange: Single): Word;
 var
   speed, arc: Single;
   distanceToHit, distanceInRange: Single;
@@ -216,32 +255,32 @@ begin
 end;
 
 
-// Return flight time (archers like to know when they hit target before firing again)
 function TKMProjectiles.AddItem(const aStart, aAim, aEnd: TKMPointF; aSpeed, aArc, aMaxLength: Single; aProjType: TKMProjectileType; aOwner: TKMUnit): Word;
 const
   // TowerRock position is a bit different for reasons said below
   // Recruit stands in entrance, Tower middleline is X-0.75
+  // BallistaBolt and CatapultRock start where the machine's last sprite before the shot shows them
   OFFSET_X: array [TKMDirection] of array [TKMProjectileType] of Single =
     ((0.5, 0.5, 0.5, -0.25, 0.5,  0.5),  // dirNA
      (0.5, 0.5, 0.7, -0.25, 0.5,  0.5),  // dirN
-     (1.0, 0.5, 0.7, -0.25, 0.85, 0.5),  // dirNE
-     (0.7, 0.5, 0.7, -0.25, 0.73, 0.5),  // dirE
-     (0.7, 0.5, 0.7, -0.25, 0.5,  0.5),  // dirSE
-     (0.4, 0.4, 0.3, -0.25, 0.4,  0.5),  // dirS
-     (0.4, 0.4, 0.5, -0.25, 0.65, 0.5),  // dirSW
-     (0.4, 0.4, 0.5, -0.25, 0.4,  0.5),  // dirW
-     (0.3, 0.5, 0.5, -0.25, 0.5,  0.5)); // dirNW
+     (1.0, 0.5, 0.7, -0.25, 0.9,  0.55), // dirNE
+     (0.7, 0.5, 0.7, -0.25, 1.05, 0.6),  // dirE
+     (0.7, 0.5, 0.7, -0.25, 0.95, 0.55), // dirSE
+     (0.4, 0.4, 0.3, -0.25, 0.5,  0.5),  // dirS
+     (0.4, 0.4, 0.5, -0.25, 0.08, 0.45), // dirSW
+     (0.4, 0.4, 0.5, -0.25, 0,    0.4),  // dirW
+     (0.3, 0.5, 0.5, -0.25, 0.08, 0.45));// dirNW
   // Add towers height
   OFFSET_Y: array [TKMDirection] of array [TKMProjectileType] of Single =
-    ((0.2, 0.2, 0.2, -0.2, 0.2,  0.2),  // dirNA
-     (0.2, 0.2, 0.2, -0.2, 0.2,  0.2),  // dirN
-     (0.0, 0.6, 0.5, -0.2, 0.84, 0.6),  // dirNE
-     (0.3, 0.35,0.3, -0.2, 0.96, 0.35), // dirE
-     (0.5, 0.4, 0.5, -0.2, 0.55, 0.4),  // dirSE
-     (0.3, 0.2, 0.4, -0.2, 0.2,  0.2),  // dirS
-     (0.4, 0.4, 0.2, -0.2, 0.65, 0.4),  // dirSW
-     (0.2, 0.3, 0.3, -0.2, 0.84, 0.3),  // dirW
-     (0.1, 0.3, 0.3, -0.2, 1.1,  0.3)); // dirNW
+    ((0.2, 0.2, 0.2, -0.2, 0.36, 0),    // dirNA
+     (0.2, 0.2, 0.2, -0.2, 0.36, 0),    // dirN
+     (0.0, 0.6, 0.5, -0.2, 0.46, 0),    // dirNE
+     (0.3, 0.35,0.3, -0.2, 0.59, 0),    // dirE
+     (0.5, 0.4, 0.5, -0.2, 0.7,  0),    // dirSE
+     (0.3, 0.2, 0.4, -0.2, 0.89, 0.05), // dirS
+     (0.4, 0.4, 0.2, -0.2, 0.69, 0),    // dirSW
+     (0.2, 0.3, 0.3, -0.2, 0.59, 0),    // dirW
+     (0.1, 0.3, 0.3, -0.2, 0.5,  0));   // dirNW
 var
   I: Integer;
 begin
@@ -272,9 +311,6 @@ begin
   fItems[I].fLength   := KMLength(fItems[I].fScreenStart, fItems[I].fScreenEnd); //route length
   fItems[I].fMaxLength:= aMaxLength;
 
-  if (gMySpectator.FogOfWar.CheckTileRevelation(KMPointRound(aStart).X, KMPointRound(aStart).Y) >= 255) then
-    gSoundPlayer.Play(PROJECTILE_LAUNCH_SOUND[aProjType], aStart);
-
   Result := Round(fItems[I].fLength / fItems[I].fSpeed);
 end;
 
@@ -288,6 +324,7 @@ var
   U: TKMUnit;
   H: TKMHouse;
   Damage: Smallint;
+  isHit: Boolean;
 begin
   for I := 0 to Length(fItems) - 1 do
     with fItems[I] do
@@ -305,7 +342,16 @@ begin
         begin
           U := gTerrain.UnitsHitTestF(fTarget);
           //Projectile can miss depending on the distance to the unit
-          if (U = nil) or ((1 - Math.Min(KMLength(U.PositionF, fTarget), 1)) > KaMRandom({$IFDEF DBG_RNG_SPY}'TKMProjectiles.UpdateState'{$ENDIF})) then
+          isHit := (U = nil) or ((1 - Math.Min(KMLength(U.PositionF, fTarget), 1)) > KaMRandom({$IFDEF DBG_RNG_SPY}'TKMProjectiles.UpdateState'{$ENDIF}));
+
+          //Soldiers standing next to a house do not shield it from the siege machines
+          if not isHit and (fType in PROJECTILES_SIEGE) then
+          begin
+            U := nil;
+            isHit := True;
+          end;
+
+          if isHit then
           begin
             case fType of
               ptArrow,
@@ -338,7 +384,12 @@ begin
                               if (H <> nil)
                               and (FRIENDLY_FIRE or (gHands.CheckAlliance(fOwner.Owner, H.Owner)= atEnemy))
                               then
+                              begin
+                                if (fType in PROJECTILES_SIEGE) and (gMySpectator.FogOfWar.CheckRevelation(fTarget) >= 255) then
+                                  gSoundPlayer.Play(sfxSiegeBuildingSmash, fTarget);
+
                                 H.AddDamage(PROJECTILE_HOUSE_DAMAGE[fType], fOwner);
+                              end;
                             end;
               ptTowerRock: if (U <> nil) and not U.IsDeadOrDying and U.Visible
                             and not (U is TKMUnitAnimal)

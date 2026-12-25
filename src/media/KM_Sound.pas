@@ -771,6 +771,14 @@ begin
   if SKIP_SOUND or not fIsSoundInitialized then Exit;
   if not (aUnitType in [WARRIOR_MIN..WARRIOR_MAX]) then Exit;
 
+  // Machines have no voices, all they do is break
+  if aUnitType in UNITS_SIEGE then
+  begin
+    if aSound = spDeath then
+      Play(sfxSiegeBuildingSmash, aLoc);
+    Exit;
+  end;
+
   count := gRes.Sounds.WarriorSoundCount[aUnitType, aSound];
 
   hasLoc := not KMSamePointF(aLoc, KMPOINTF_ZERO);
