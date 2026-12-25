@@ -109,6 +109,7 @@ begin
     htMill:            Result := NextToHouse(aHouse, [htFarm], [], aLoc);
     htSawmill:         Result := NextToHouse(aHouse, [htWoodcutters], [], aLoc);
     htSchool:          Result := NextToHouse(aHouse, [htStore, htBarracks], [], aLoc);
+    htSiegeWorkshop:   Result := NextToHouse(aHouse, [htSawmill, htIronSmithy], [], aLoc);
     htStables:         Result := NextToHouse(aHouse, [htFarm], [], aLoc);
     htSwine:           Result := NextToHouse(aHouse, [htFarm], [], aLoc);
     htTannery:         Result := NextToHouse(aHouse, [htSwine], [], aLoc);
@@ -126,7 +127,6 @@ begin
     htFishermans:     {Result := NextToWater(aHouse, aLoc)};
 
     //htMarketplace:;
-    //htSiegeWorkshop:;
     //htTownHall:;
     //htWatchTower:;
   end;

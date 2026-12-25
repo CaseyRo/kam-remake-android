@@ -997,6 +997,7 @@ begin
 
     CheckArmyDemand;
     CheckWeaponOrderCount;
+    gHands[fOwner].AI.OrderSiegeMachine;
 
     if fSetup.AutoBuild then
     begin

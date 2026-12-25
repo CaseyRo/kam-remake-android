@@ -184,6 +184,7 @@ begin
       CheckWareDistribution();
       WeaponsBalance();
       OrderWeapons();
+      gHands[fOwner].AI.OrderSiegeMachine;
       CheckExhaustedHouses();
     end;
   finally

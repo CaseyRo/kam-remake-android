@@ -482,6 +482,9 @@ begin
                            );
   // Marketplace - 1. after FIRST_MARKETPLACE; 2. after SECOND_MARKETPLACE
   RequiredHouses[htMarket] := Byte( aInitialization OR (aTick > FIRST_MARKETPLACE) ) + Byte( aInitialization OR (aTick > SECOND_MARKETPLACE) ) - fCityStats.Houses[htMarket];
+  // Siege workshop
+  if gHands[fOwner].AI.NeedsSiegeWorkshop then
+    RequiredHouses[htSiegeWorkshop] := 1 - fCityStats.Houses[htSiegeWorkshop];
 end;
 
 
