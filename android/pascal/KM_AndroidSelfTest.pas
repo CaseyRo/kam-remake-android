@@ -60,6 +60,7 @@ type
     fIndex: Integer;
     fTicksPerItem: Integer;
     fTicksDone: Integer;
+    fSeed: Integer;
     fItemStart: QWord;
     fLastProgress: QWord;
     fScanDone: Boolean;
@@ -1053,6 +1054,7 @@ begin
           else
           begin
             gGame.IsPaused := True; // Only the test makes ticks, not the clock
+            fSeed := GetKaMSeed;
             fState := tsRunning;
           end;
         except
@@ -1074,12 +1076,16 @@ begin
         else
         begin
           gGame.IsPaused := False;
+          // A script sound that ended since the last frame has drawn a random number, because that is a command for the replay.
+          // When it ends depends on the clock and not on our ticks, so do as if it had not
+          SetKaMSeed(fSeed);
           for I := 1 to TICKS_PER_FRAME do
           begin
             gGameApp.DoGameTick;
             Inc(fTicksDone);
             if (gGame = nil) or (fTicksDone >= fTicksPerItem) then Break;
           end;
+          fSeed := GetKaMSeed;
           if gGame <> nil then
             gGame.IsPaused := True;
           if GetTickCount64 - fLastProgress > 5000 then
