@@ -53,13 +53,22 @@ Everywhere else the game must play tick for tick as before: same random numbers,
 
 ## Computer opponents
 
-Classic AI (`KM_AIMayor`, `KM_AIGeneral`, used by the campaigns) and the newer AI (`src/ai/newAI`): where the workshop is available and the AI
-builds its own town, it builds one workshop once it has an iron smithy and a barracks, orders both machines without starving its own building
-and weapon production, keeps them behind its soldiers in defence, and brings them along in attacks, aimed at watchtowers and houses first.
-A cap on machines per player keeps it playable; it is a named constant, listed here.
+Classic AI (`KM_AIMayor`, `KM_AIGeneral`, used by the campaigns) and the newer AI (`src/ai/newAI`), only where the workshop is available:
+
+- **Workshop** (`TKMHandAI.NeedsSiegeWorkshop`): an AI that builds its own town builds one, after an iron smithy, a barracks and 50 weapons
+  (`FIRST_WEAPONS`), so that it does not slow down the first soldiers. A town that does not build uses the workshop its mission gives it.
+- **Orders** (`TKMHandAI.OrderSiegeMachine`): one machine at a time, up to 2 catapults and 2 ballistas alive (`AI_SIEGE_MACHINES_MAX`), because
+  one machine takes as much iron as 5 weapons.
+- **Defence**: all machines of a town stand in one row behind soldiers that hold a position, in the front line if there is one, since the back
+  line leaves for attacks. The newer AI puts them in the closest position behind its first line. They never run after an attacker.
+- **Attack**: machines never start an attack and never go alone. The classic AI takes them along when it attacks a house; attacks on soldiers go
+  without them. They leave first and the soldiers follow, 2 minutes later at most (`HEAD_START_MAX`), so that both arrive together. In the newer AI
+  they leave together and the army does not wait for them.
+- **Targets**: a watchtower within 20 tiles of the attacked house, then the closest house. When no soldiers attack any more, they go home.
 
 In the seven building missions of TSK 11 to 20 (11, 12, 14, 15, 16, 18, 20) 24 of the 25 computer players have `!SET_AI_NO_BUILD`: they own
-finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15.
+finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15. So in the original
+missions only this town builds machines. It keeps them for its defence: in a test of 3 hours without a human player it did not attack anyone.
 
 ## Reference
 
