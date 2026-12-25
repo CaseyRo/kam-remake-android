@@ -394,14 +394,16 @@ var
     Inc(MenAvailable[GT], aGroup.Count);
   end;
 
-  //One of the groups that will go with the attack
+  //One of the groups that will go with the attack. Auto attack can ask for 0 men, then nobody goes
   function GetAttackGroup(const aAttack: TKMAIAttack): TKMUnitGroup;
   var
     GT: TKMGroupType;
   begin
     Result := nil;
     for GT := GROUP_TYPE_MIN to GROUP_TYPE_MAX do
-      if (GroupsAvailable[GT] > 0) and (aAttack.RandomGroups or (aAttack.GroupAmounts[GT] > 0)) then
+      if (GroupsAvailable[GT] > 0)
+      and ((aAttack.RandomGroups and (aAttack.TotalMen > 0))
+           or (not aAttack.RandomGroups and (aAttack.GroupAmounts[GT] > 0))) then
         Exit(AttackGroups[GT, 0]);
   end;
 
@@ -813,6 +815,8 @@ var
   house, target: TKMHouse;
   targetUnit: TKMUnit;
 begin
+  if aSoldiers = nil then Exit;
+
   FindAttackTarget(aSoldiers, aAttack.Target, aAttack.CustomPosition, house, targetUnit);
   if house = nil then Exit;
 
