@@ -92,6 +92,7 @@ type
     gicHouseTownHallEquip,              //Place an order to train warrior in the TownHall
     gicHouseTownHallRally,              //Set the rally point for the TownHall
     gicHouseTownHallMaxGold,            //Set TownHall MaxGold value
+    gicHouseSiegeWorkshopRally,         //Set the rally point for the Siege workshop
     gicHouseRemoveTrain,                //Remove unit being trained from School
     gicHouseWoodcuttersCutting,         //Set the cutting point for the Woodcutters
 
@@ -210,6 +211,7 @@ const
     gicHouseTownHallEquip,
     gicHouseTownHallRally,
     gicHouseTownHallMaxGold,
+    gicHouseSiegeWorkshopRally,
     gicHouseRemoveTrain,
     gicHouseWoodcuttersCutting];
 
@@ -269,6 +271,7 @@ const
     gicpt_Int3,     // gicHouseTownHallEquip
     gicpt_Int3,     // gicHouseTownHallRally
     gicpt_Int2,     // gicHouseTownHallMaxGold
+    gicpt_Int3,     // gicHouseSiegeWorkshopRally
     gicpt_Int2,     // gicHouseRemoveTrain
     gicpt_Int3,     // gicHouseWoodcuttersCutting
     //V.     Delivery ratios changes (and other game-global settings)
@@ -497,6 +500,7 @@ uses
   KM_GameApp, KM_Game, KM_GameParams, KM_GameSettings,
   KM_HandsCollection, KM_HandEntity,
   KM_HouseMarket, KM_HouseBarracks, KM_HouseSchool, KM_HouseTownHall, KM_HouseStore, KM_HouseArmorWorkshop,
+  KM_HouseSiegeWorkshop,
   KM_ScriptingEvents, KM_Alerts, KM_CommonUtils, KM_RenderUI,
   KM_ResFonts, KM_Resource,
   KM_Log,
@@ -959,7 +963,7 @@ begin
         Exit;
     end;
     if CommandType in [gicHouseRepairToggle, gicHouseDeliveryModeNext, gicHouseDeliveryModePrev, gicHouseWoodcuttersCutting, gicHouseTownHallMaxGold,
-      gicHouseOrderProduct, gicHouseMarketFrom, gicHouseMarketTo, gicHouseBarracksRally, gicHouseTownHallRally,
+      gicHouseOrderProduct, gicHouseMarketFrom, gicHouseMarketTo, gicHouseBarracksRally, gicHouseTownHallRally, gicHouseSiegeWorkshopRally,
       gicHouseStoreNotAcceptFlag, gicHouseStoreNotAcceptAllFlag, gicHStoreNotAllowTakeOutFlag, gicHStoreNotAllowTakeOutAllFlag,
       gicHouseBarracksAcceptFlag, gicHouseBarracksAcceptAllFlag, gicHBarracksNotAllowTakeOutFlag, gicHBarracksNotAllowTakeOutAllFlag,
       gicHouseBarracksEquip, gicHouseTownHallEquip, gicHouseClosedForWorkerTgl,
@@ -1047,6 +1051,7 @@ begin
         gicHouseTownHallEquip:              TKMHouseTownHall(srcHouse).Equip(TKMUnitType(IntParams[1]), IntParams[2]);
         gicHouseTownHallRally:              TKMHouseTownHall(srcHouse).FlagPoint := KMPoint(IntParams[1], IntParams[2]);
         gicHouseTownHallMaxGold:            TKMHouseTownHall(srcHouse).GoldMaxCnt := EnsureRange(IntParams[1], 0, High(Word));
+        gicHouseSiegeWorkshopRally:         TKMHouseSiegeWorkshop(srcHouse).FlagPoint := KMPoint(IntParams[1], IntParams[2]);
         gicHouseSchoolTrain:                TKMHouseSchool(srcHouse).AddUnitToQueue(TKMUnitType(IntParams[1]), IntParams[2]);
         gicHouseSchoolTrainChOrder:         TKMHouseSchool(srcHouse).ChangeUnitTrainOrder(IntParams[1], IntParams[2]);
         gicHouseSchoolTrainChLastUOrder:    TKMHouseSchool(srcHouse).ChangeUnitTrainOrder(IntParams[1]);
@@ -1314,8 +1319,8 @@ end;
 
 procedure TKMGameInputProcess.CmdHouse(aCommandType: TKMGameInputCommandType; aHouse: TKMHouse; const aLoc: TKMPoint);
 begin
-  Assert((aCommandType = gicHouseBarracksRally) or (aCommandType = gicHouseTownHallRally) or (aCommandType = gicHouseWoodcuttersCutting));
-  Assert((aHouse is TKMHouseBarracks) or (aHouse is TKMHouseTownHall) or (aHouse is TKMHouseWoodcutters));
+  Assert(aCommandType in [gicHouseBarracksRally, gicHouseTownHallRally, gicHouseSiegeWorkshopRally, gicHouseWoodcuttersCutting]);
+  Assert(aHouse is TKMHouseWFlagPoint);
   TakeCommand(MakeCommand(aCommandType, aHouse.UID, aLoc.X, aLoc.Y));
 end;
 
