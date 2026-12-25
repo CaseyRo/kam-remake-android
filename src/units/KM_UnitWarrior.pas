@@ -776,8 +776,8 @@ function TKMUnitWarrior.GetFiringDelay: Byte;
 const
   FIRING_DELAY = 0; //on which frame archer fires his arrow/bolt
   ROGUE_FIRING_DELAY = 15; //on which frame rogue throws his rock
-  CATAPULT_FIRING_DELAY = 24; //on which frame the arm of the catapult is up
-  BALLISTA_FIRING_DELAY = 11; //on which frame the string of the ballista is straight
+  CATAPULT_FIRING_DELAY = 19; //first frame on which the spoon of the catapult is empty
+  BALLISTA_FIRING_DELAY = 9; //first frame on which the bolt is gone from the ballista
 begin
   Result := 0;
   if IsRanged then

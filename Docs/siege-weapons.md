@@ -19,6 +19,7 @@ missions; computer opponents use them fully; ships in one TestFlight build toget
 - They cannot fight hand to hand. An enemy next to a machine destroys it like any other soldier.
 - Range and reload time: named constants, chosen from the original animation length and the reference mod, and listed here.
   Now in `KM_UnitWarrior.pas`: range 4 to 10.99 tiles like the archers; one shot every 59 to 64 ticks (29 to 34 to aim, 30 for the animation).
+  The shot leaves on the frame where the picture loses it: 19 for the catapult, 9 for the ballista.
 - The workshop takes orders like a weapon workshop (`WareOrder` 1 = catapult, 2 = ballista) and has a rally flag like the Town Hall.
 
 ## Where it is available
