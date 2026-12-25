@@ -4,7 +4,7 @@ interface
 uses
   Generics.Collections,
   KM_AISetup, KM_AIAttacks, KM_AIDefensePos,
-  KM_Units, KM_UnitGroup, KM_UnitWarrior,
+  KM_Houses, KM_Units, KM_UnitGroup, KM_UnitWarrior,
   KM_CommonClasses, KM_Defaults, KM_Points,
   KM_NavMeshDefences,
   KM_AITypes;
@@ -15,6 +15,7 @@ type
   private
     fLastEquippedTimeIron, fLastEquippedTimeLeather: Cardinal;
     fUnitsEquipOrdered: TDictionary<Integer, TKMUnitWarrior>; //Units for which AIGeneral ordered to equip, but who did not exits the barracks yet
+    fMachinesHeadStart: Cardinal; //Siege machines are on the way, the soldiers follow at this tick. 0 if there is nothing to wait for
 
     fOwner: TKMHandID;
     fSetup: TKMHandAISetup;
@@ -26,7 +27,14 @@ type
     procedure CheckAttacks;
     procedure CheckAutoAttack;
     procedure CheckAutoDefend;
+    procedure FindAttackTarget(aGroup: TKMUnitGroup; aTarget: TKMAIAttackTarget; const aCustomPos: TKMPoint; out aHouse: TKMHouse; out aUnit: TKMUnit);
     procedure OrderAttack(aGroup: TKMUnitGroup; aTarget: TKMAIAttackTarget; const aCustomPos: TKMPoint);
+
+    function HasMachines: Boolean;
+    function FindMachinesTarget(const aLoc: TKMPoint): TKMHouse;
+    function FindMachinesCamp(aGroup: TKMUnitGroup; out aCamp: TKMPointDir): Boolean;
+    procedure SendMachines(aSoldiers: TKMUnitGroup; const aAttack: TKMAIAttack);
+    procedure CheckMachines;
 
     procedure RemoveEquipOrderedWarrior(aWarrior: TKMUnitWarrior);
   public
@@ -55,8 +63,8 @@ uses
   KM_Game, KM_GameParams,
   KM_Hand, KM_HandsCollection, KM_HandTypes, KM_HandEntity,
   KM_Terrain, KM_AIFields,
-  KM_Houses, KM_HouseBarracks,
-  KM_ResHouses, KM_CommonUtils, KM_DevPerfLog, KM_DevPerfLogTypes,
+  KM_HouseBarracks,
+  KM_Resource, KM_ResHouses, KM_CommonUtils, KM_DevPerfLog, KM_DevPerfLogTypes,
   KM_UnitGroupTypes,
   KM_ResTypes
   {$IFDEF FPC}
@@ -142,6 +150,7 @@ begin
   SaveStream.Write(fOwner);
   SaveStream.Write(fLastEquippedTimeIron);
   SaveStream.Write(fLastEquippedTimeLeather);
+  SaveStream.Write(fMachinesHeadStart);
   fAttacks.Save(SaveStream);
   fDefencePositions.Save(SaveStream);
 
@@ -168,6 +177,7 @@ begin
   LoadStream.Read(fOwner);
   LoadStream.Read(fLastEquippedTimeIron);
   LoadStream.Read(fLastEquippedTimeLeather);
+  LoadStream.Read(fMachinesHeadStart);
   fAttacks.Load(LoadStream);
   fDefencePositions.Load(LoadStream);
 
@@ -328,6 +338,7 @@ begin
       Group.OrderFood(False, fSetup.AutoBuild);
 
     if not Group.IsDead
+      and not IsSiegeGroup(Group) //See CheckMachines
       and Group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder])
       and not gGame.IsPeaceTime then //Do not process attack or defence during peacetime
     begin
@@ -383,6 +394,17 @@ var
     Inc(MenAvailable[GT], aGroup.Count);
   end;
 
+  //One of the groups that will go with the attack
+  function GetAttackGroup(const aAttack: TKMAIAttack): TKMUnitGroup;
+  var
+    GT: TKMGroupType;
+  begin
+    Result := nil;
+    for GT := GROUP_TYPE_MIN to GROUP_TYPE_MAX do
+      if (GroupsAvailable[GT] > 0) and (aAttack.RandomGroups or (aAttack.GroupAmounts[GT] > 0)) then
+        Exit(AttackGroups[GT, 0]);
+  end;
+
 var
   I, K, J: Integer;
   G: TKMGroupType;
@@ -411,6 +433,7 @@ begin
     begin
       Group := gHands[fOwner].UnitGroups[I];
       if not Group.IsDead
+        and not IsSiegeGroup(Group) //They only go along, see SendMachines
         and Group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder]) then
       begin
         DP := fDefencePositions.FindPositionOf(Group);
@@ -430,6 +453,11 @@ begin
     for I := 0 to Attacks.Count - 1 do
     if Attacks.CanOccur(I, MenAvailable, GroupsAvailable, gGameParams.Tick) then //Check conditions are right
     begin
+      if (fMachinesHeadStart = 0) and HasMachines then
+        SendMachines(GetAttackGroup(Attacks[I]), Attacks[I]);
+      if gGameParams.Tick < fMachinesHeadStart then Exit;
+      fMachinesHeadStart := 0;
+
       AttackLaunched := True;
       //Order groups to attack
       UnitsSent := 0;
@@ -678,35 +706,41 @@ begin
 end;
 
 
-//See if we can attack our enemies
-procedure TKMGeneral.OrderAttack(aGroup: TKMUnitGroup; aTarget: TKMAIAttackTarget; const aCustomPos: TKMPoint);
+//Both can be nil
+procedure TKMGeneral.FindAttackTarget(aGroup: TKMUnitGroup; aTarget: TKMAIAttackTarget; const aCustomPos: TKMPoint; out aHouse: TKMHouse; out aUnit: TKMUnit);
 const
   TARGET_HOUSES: TKMHouseTypeSet = HOUSES_VALID;
+begin
+  aHouse := nil;
+  aUnit := nil;
+
+  case aTarget of
+    attClosestUnit:                  aUnit := gHands.GetClosestUnit(aGroup.Position, fOwner, atEnemy);
+    attClosestBuildingFromArmy:      aHouse := gHands.GetClosestHouse(aGroup.Position, fOwner, atEnemy, TARGET_HOUSES, False);
+    attClosestBuildingFromStartPos:  aHouse := gHands.GetClosestHouse(fSetup.StartPosition, fOwner, atEnemy, TARGET_HOUSES, False);
+    attCustomPosition:               begin
+                                        aHouse := gHands.HousesHitTest(aCustomPos.X, aCustomPos.Y);
+                                        if (aHouse <> nil) and
+                                           (gHands.CheckAlliance(fOwner, aHouse.Owner) = atAlly) then
+                                          aHouse := nil;
+
+                                        aUnit := gTerrain.UnitsHitTest(aCustomPos.X, aCustomPos.Y);
+                                        if (aUnit <> nil)
+                                        and ((gHands.CheckAlliance(fOwner, aUnit.Owner) = atAlly)
+                                            or aUnit.IsDeadOrDying) then
+                                          aUnit := nil;
+                                      end;
+  end;
+end;
+
+
+//See if we can attack our enemies
+procedure TKMGeneral.OrderAttack(aGroup: TKMUnitGroup; aTarget: TKMAIAttackTarget; const aCustomPos: TKMPoint);
 var
   TargetHouse: TKMHouse;
   TargetUnit: TKMUnit;
 begin
-  TargetHouse := nil;
-  TargetUnit  := nil;
-
-  //Find target
-  case aTarget of
-    attClosestUnit:                  TargetUnit := gHands.GetClosestUnit(aGroup.Position, fOwner, atEnemy);
-    attClosestBuildingFromArmy:      TargetHouse := gHands.GetClosestHouse(aGroup.Position, fOwner, atEnemy, TARGET_HOUSES, False);
-    attClosestBuildingFromStartPos:  TargetHouse := gHands.GetClosestHouse(fSetup.StartPosition, fOwner, atEnemy, TARGET_HOUSES, False);
-    attCustomPosition:               begin
-                                        TargetHouse := gHands.HousesHitTest(aCustomPos.X, aCustomPos.Y);
-                                        if (TargetHouse <> nil) and
-                                           (gHands.CheckAlliance(fOwner, TargetHouse.Owner) = atAlly) then
-                                          TargetHouse := nil;
-
-                                        TargetUnit := gTerrain.UnitsHitTest(aCustomPos.X, aCustomPos.Y);
-                                        if (TargetUnit <> nil)
-                                        and ((gHands.CheckAlliance(fOwner, TargetUnit.Owner) = atAlly)
-                                            or TargetUnit.IsDeadOrDying) then
-                                          TargetUnit := nil;
-                                      end;
-  end;
+  FindAttackTarget(aGroup, aTarget, aCustomPos, TargetHouse, TargetUnit);
 
   //Choose best option
   if TargetHouse <> nil then
@@ -715,6 +749,165 @@ begin
     aGroup.OrderAttackUnit(TargetUnit, True)
   else if aTarget = attCustomPosition then
     aGroup.OrderWalk(aCustomPos, True, wtokAIAttackCustomPos);
+end;
+
+
+function TKMGeneral.HasMachines: Boolean;
+begin
+  Result := gHands[fOwner].Stats.GetUnitQty(utCatapult) + gHands[fOwner].Stats.GetUnitQty(utBallista) > 0;
+end;
+
+
+//What siege machines should shoot at around the location: a watchtower first, because it shoots at our soldiers
+function TKMGeneral.FindMachinesTarget(const aLoc: TKMPoint): TKMHouse;
+const
+  TOWER_RADIUS = 20;
+begin
+  Result := gHands.GetClosestHouse(aLoc, fOwner, atEnemy, [htWatchTower]);
+  if (Result = nil) or (KMLength(aLoc, Result.Position) > TOWER_RADIUS) then
+    Result := gHands.GetClosestHouse(aLoc, fOwner, atEnemy, HOUSES_VALID, False);
+end;
+
+
+//The closest spot behind soldiers that defend. Preferably in the front line, because the back line leaves for attacks
+function TKMGeneral.FindMachinesCamp(aGroup: TKMUnitGroup; out aCamp: TKMPointDir): Boolean;
+const
+  BACK_LINE_HANDICAP = MAX_MAP_SIZE * MAX_MAP_SIZE * 2;
+var
+  I: Integer;
+  soldiers: TKMUnitGroup;
+  spot: TKMPointDir;
+  dist, best: Single;
+begin
+  Result := False;
+  best := MaxSingle;
+  for I := 0 to fDefencePositions.Count - 1 do
+  begin
+    soldiers := fDefencePositions[I].CurrentGroup;
+    if (soldiers = nil) or soldiers.IsDead then Continue;
+
+    spot := fDefencePositions[I].Position;
+    spot.Loc := KMGetPointInDir(spot.Loc, KMAddDirection(spot.Dir, 4), (soldiers.Count - 1) div soldiers.UnitsPerRow + 2);
+    dist := KMLengthSqr(spot.Loc, aGroup.Position) + BACK_LINE_HANDICAP * Ord(fDefencePositions[I].DefenceType = dtBackLine);
+    if (dist < best)
+    and gTerrain.TileInMapCoords(spot.Loc.X, spot.Loc.Y)
+    and aGroup.CanWalkTo(spot.Loc, 0) then
+    begin
+      Result := True;
+      best := dist;
+      aCamp := spot;
+    end;
+  end;
+end;
+
+
+//Siege machines that wait at home join an attack on a house
+//They are slow, so they leave first and the soldiers follow later, to arrive together
+procedure TKMGeneral.SendMachines(aSoldiers: TKMUnitGroup; const aAttack: TKMAIAttack);
+const
+  HEAD_START_MAX = 1200; //On a very long way the machines rather arrive late than hold up the attack
+var
+  I, headStart: Integer;
+  dist: Single;
+  group: TKMUnitGroup;
+  house, target: TKMHouse;
+  targetUnit: TKMUnit;
+begin
+  FindAttackTarget(aSoldiers, aAttack.Target, aAttack.CustomPosition, house, targetUnit);
+  if house = nil then Exit;
+
+  target := FindMachinesTarget(house.Position);
+  if target = nil then Exit;
+
+  headStart := 0;
+  for I := 0 to gHands[fOwner].UnitGroups.Count - 1 do
+  begin
+    group := gHands[fOwner].UnitGroups[I];
+
+    if not IsSiegeGroup(group)
+    or not group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder, wtokAIGotoDefencePos])
+    or not group.CanWalkTo(target.PointBelowEntrance, group.FightMaxRange) then Continue;
+
+    //The soldiers could be at the enemy already, then these machines would only arrive when all is over
+    dist := KMLength(group.Position, target.Position);
+    if dist > 2 * KMLength(aSoldiers.Position, house.Position) then Continue;
+
+    group.OrderAttackHouse(target, True);
+
+    headStart := Max(headStart, Round((dist - group.FightMaxRange) / gRes.Units[group.UnitType].Speed - dist / gRes.Units[aSoldiers.UnitType].Speed));
+  end;
+
+  fMachinesHeadStart := gGameParams.Tick + Cardinal(Min(headStart, HEAD_START_MAX));
+end;
+
+
+//Siege machines are helpless at close range
+//They wait behind the soldiers at home, and stay at the enemy only as long as soldiers attack there
+procedure TKMGeneral.CheckMachines;
+var
+  I: Integer;
+  group, home: TKMUnitGroup;
+  attackedHouse, target: TKMHouse;
+  camp: TKMPointDir;
+  hasCamp: Boolean;
+begin
+  if not HasMachines then Exit;
+
+  attackedHouse := nil;
+  for I := 0 to gHands[fOwner].UnitGroups.Count - 1 do
+  begin
+    group := gHands[fOwner].UnitGroups[I];
+    if not group.IsDead and not IsSiegeGroup(group) and (group.Order = goAttackHouse) then
+      attackedHouse := group.OrderTargetHouse;
+    if attackedHouse <> nil then Break;
+  end;
+
+  //The soldiers did not follow in the end
+  if (attackedHouse = nil) and (gGameParams.Tick >= fMachinesHeadStart) then
+    fMachinesHeadStart := 0;
+
+  home := nil;
+  for I := 0 to gHands[fOwner].UnitGroups.Count - 1 do
+  begin
+    group := gHands[fOwner].UnitGroups[I];
+
+    if not IsSiegeGroup(group) then Continue;
+
+    if group.Order = goAttackHouse then
+    begin
+      if (attackedHouse <> nil) or (fMachinesHeadStart <> 0) then Continue;
+    end
+    else
+      if not group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder, wtokAIGotoDefencePos]) then Continue;
+
+    hasCamp := FindMachinesCamp(group, camp);
+
+    //The target is gone, but the attack goes on and we are closer to it than to our camp
+    if (attackedHouse <> nil)
+    and (group.Order = goNone)
+    and (not hasCamp or (KMLength(group.Position, attackedHouse.Position) < KMLength(group.Position, camp.Loc))) then
+    begin
+      target := FindMachinesTarget(attackedHouse.Position);
+      if target <> nil then
+      begin
+        group.OrderAttackHouse(target, True);
+        Continue;
+      end;
+    end;
+
+    //All machines at home form one group
+    if home <> nil then
+      group.OrderLinkTo(home, True)
+    else
+    begin
+      home := group;
+      if hasCamp and ((group.Order = goAttackHouse) or group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder])) then
+      begin
+        group.UnitsPerRow := group.Count;
+        group.OrderWalk(camp.Loc, True, wtokAIGotoDefencePos, camp.Dir);
+      end;
+    end;
+  end;
 end;
 
 
@@ -763,9 +956,19 @@ end;
 
 //Trained warrior reports for duty
 procedure TKMGeneral.WarriorEquipped(aWarrior: TKMUnitWarrior);
+var
+  group: TKMUnitGroup;
+  camp: TKMPointDir;
 begin
   RemoveEquipOrderedWarrior(aWarrior);
-  fDefencePositions.FindPlaceForGroup(TKMUnitGroup(aWarrior.Group), AI_FILL_CLOSEST_EQUIPPED);
+  group := TKMUnitGroup(aWarrior.Group);
+  if IsSiegeGroup(group) then
+  begin
+    if FindMachinesCamp(group, camp) then
+      group.OrderWalk(camp.Loc, True, wtokAIGotoDefencePos, camp.Dir);
+  end
+  else
+    fDefencePositions.FindPlaceForGroup(group, AI_FILL_CLOSEST_EQUIPPED);
 end;
 
 
@@ -797,6 +1000,7 @@ begin
       fDefencePositions.UpdateState;
       CheckArmy; //Feed army, position defence, arrange/organise groups
       CheckAttacks;
+      CheckMachines;
       CheckArmyCount; //Train new soldiers if needed
 
       //CheckEnemyPresence; //Check enemy threat in close range and issue defensive attacks (or flee?)

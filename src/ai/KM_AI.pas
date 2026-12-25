@@ -444,7 +444,8 @@ begin
                   gHands[I].AI.General.RetaliateAgainstThreat(aAttacker);
 
               //If we are a warrior we can also attack that unit ourselves
-              if aUnit is TKMUnitWarrior then
+              //(except siege machines, they are too slow to go after anyone)
+              if (aUnit is TKMUnitWarrior) and not (aUnit.UnitType in UNITS_SIEGE) then
               begin
                 group := gHands[fOwner].UnitGroups.GetGroupByMember(TKMUnitWarrior(aUnit));
                 //It's ok for the group to be nil, the warrior could still be walking out of the barracks
