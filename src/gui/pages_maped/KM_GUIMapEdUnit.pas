@@ -192,6 +192,8 @@ end;
 
 
 procedure TKMMapEdUnit.Show(aGroup: TKMUnitGroup);
+var
+  canEat: Boolean;
 begin
   fUnit := nil;
   fGroup := aGroup;
@@ -199,11 +201,13 @@ begin
   Label_UnitDescription.Hide;
   Panel_Unit.Show;
 
-  ConditionBar_Unit.Show;
-  Label_UnitCondition.Show;
-  Button_ConditionInc.Show;
-  Button_ConditionDec.Show;
-  Button_ConditionDefault.Show;
+  canEat := not (fGroup.UnitType in UNITS_SIEGE); // Machines have no crew that gets hungry
+  ConditionBar_Unit.Visible := canEat;
+  Label_UnitCondition.Visible := canEat;
+  Button_ConditionInc.Visible := canEat;
+  Button_ConditionDec.Visible := canEat;
+  Button_ConditionDefault.Visible := canEat;
+  Button_ArmyFood.Visible := canEat;
   Button_ConditionDefault.Enabled := not fGroup.FlagBearer.StartWDefaultCondition;
 
   Edit_FishCount.Hide;

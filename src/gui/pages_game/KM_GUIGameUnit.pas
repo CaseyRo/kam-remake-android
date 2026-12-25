@@ -216,6 +216,9 @@ begin
   Image_UnitPic.FlagColor     := gHands[aUnit.Owner].FlagColor;
 
   ConditionBar_Unit.Position  := aUnit.Condition / UNIT_MAX_CONDITION;
+  ConditionBar_Unit.Visible   := not (aUnit.UnitType in UNITS_SIEGE); // Machines have no crew that gets hungry
+  Label_UnitCondition.Visible := not (aUnit.UnitType in UNITS_SIEGE);
+  Label_UnitTask.Left := IfThen(aUnit.UnitType in UNITS_SIEGE, 73, 65); // The scroll of a machine is wider
 
   hLabelWidth := gRes.Fonts[fntOutline].GetTextSize(Label_UnitName.Caption).X;
   if hLabelWidth <= TB_WIDTH - 2*Image_PlayerFlag.Width then
@@ -518,7 +521,8 @@ end;
 
 procedure TKMGUIGameUnit.Army_ActivateControls(aGroup: TKMUnitGroup);
 var
-  acceptOrders: Boolean;
+  I: Integer;
+  acceptOrders, canEat: Boolean;
 begin
   acceptOrders :=     aGroup.CanTakePlayerOrders
                   and OnArmyCanTakeOrder(nil)
@@ -535,7 +539,12 @@ begin
   Button_Army_ForDown.Enabled := acceptOrders and (aGroup.Count > 1);
   Button_Army_Split.Enabled   := acceptOrders and (aGroup.Count > 1);
   Button_Army_Join.Enabled    := acceptOrders;
-  Button_Army_Feed.Enabled    := acceptOrders;
+
+  canEat := False;
+  for I := 0 to aGroup.Count - 1 do
+    canEat := canEat or not (aGroup.Members[I].UnitType in UNITS_SIEGE);
+  Button_Army_Feed.Visible    := canEat;
+  Button_Army_Feed.Enabled    := acceptOrders and canEat;
 end;
 
 
