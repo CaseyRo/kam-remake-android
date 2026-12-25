@@ -3,7 +3,6 @@ unit KM_MainSettings;
 interface
 uses
   Classes,
-  {$IFDEF WDC}UITypes,{$ENDIF} //We use settings in console modules
   KM_Resolutions,
   KM_Defaults,
   KM_WindowParams,
@@ -50,7 +49,8 @@ var
 
 implementation
 uses
-  SysUtils, INIfiles, Math, Forms;
+  SysUtils, Math,
+  Forms;
 
 
 // First-run interface size: a touch host may set KAM_UI_SCALE_DEFAULT (iPad: 1.5), otherwise 1

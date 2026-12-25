@@ -112,7 +112,7 @@ type
 
     procedure GameMPDisconnect(const aReason: UnicodeString);
     procedure OtherPlayerDisconnected(aDefeatedPlayerHandId: Integer);
-    function GetActiveHandIDs: TKMByteSet;
+    function GetListenersHandIDs: TKMByteSet;
 
     procedure VisibleLayersWereSet;
 
@@ -1063,13 +1063,14 @@ begin
 end;
 
 
-// Get active hand ids as set (enabled hands for SP/replay or connected not spectators
-function TKMGame.GetActiveHandIDs: TKMByteSet;
+// Get list of hands that can hear the script sounds
+function TKMGame.GetListenersHandIDs: TKMByteSet;
 var
   I: Integer;
   roomSlot: TKMNetRoomSlot;
 begin
   Result := [];
+
   if fParams.IsMultiPlayerOrSpec then
   begin
     for I := 1 to gNetworking.Room.Count do
@@ -1086,9 +1087,10 @@ begin
     end;
   end
   else
-    for I := 0 to gHands.Count - 1 do
-      if gHands[I].Enabled then
-        Include(Result, I);
+    //todo -cComplicated: Note that this could be flaky and break in Replays.
+    // Do not keep script sound info in savegame / GIP altogether.
+    // Keep in player-local settings (alongside minimap and viewport)
+    Include(Result, gMySpectator.HandID);
 end;
 
 
@@ -3105,16 +3107,15 @@ begin
         gNetworking.LastProcessedTick := fParams.Tick;
 
       // Tell the master server about our game on the specific tick (host only)
-      if fParams.IsMultiPlayerOrSpec and gNetworking.IsHost
-        and ((fParams.IsNormalMission and (fParams.Tick = ANNOUNCE_BUILD_MAP))
-        or (fParams.IsTactic and (fParams.Tick = ANNOUNCE_BATTLE_MAP))) then
-      gNetworking.ServerPoller.AnnounceGame(fParams.Name, fParams.MapFullCRC, gNetworking.Room.GetConnectedCount);
+      if fParams.IsMultiPlayerOrSpec
+      and gNetworking.IsHost
+      and ((fParams.IsNormalMission and (fParams.Tick = ANNOUNCE_BUILD_MAP)) or (fParams.IsTactic and (fParams.Tick = ANNOUNCE_BATTLE_MAP))) then
+        gNetworking.ServerPoller.AnnounceGame(fParams.Name, fParams.MapFullCRC, gNetworking.Room.GetConnectedCount);
 
       fScripting.UpdateState;
       gTerrain.UpdateState;
 
-      if gHands.CanHaveAI() then
-        gAIFields.UpdateState(fParams.Tick);
+      gAIFields.UpdateState(fParams.Tick);
 
       gHands.UpdateState(fParams.Tick); // Quite slow
 
@@ -3354,7 +3355,7 @@ end;
 // Add remove script sounds request to the script sounds manager
 procedure TKMGame.AddScriptSoundRemoveRequest(aScriptSoundUID: Integer; aHandID: TKMHandID);
 begin
-  gScriptSounds.AddRemoveRequest(aScriptSoundUID, aHandID, GetActiveHandIDs);
+  gScriptSounds.AddRemoveRequest(aScriptSoundUID, aHandID, GetListenersHandIDs);
 end;
 
 

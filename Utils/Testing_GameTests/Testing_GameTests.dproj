@@ -66,7 +66,7 @@
     <PropertyGroup Condition="'$(Base_Win32)'!=''">
         <AppEnableRuntimeThemes>true</AppEnableRuntimeThemes>
         <DCC_Namespace>Winapi;System.Win;Data.Win;Datasnap.Win;Web.Win;Soap.Win;Xml.Win;Bde;$(DCC_Namespace)</DCC_Namespace>
-        <DCC_UsePackage>bindcompvcl;vclie;vcltouch;websnap;vcldbx;vclribbon;VclSmp;vcl;TeeDB;IndyCore;IndySystem;inetdbbde;FmxTeeUI;Tee;dsnapcon;CodeSiteExpressPkg;vclx;svnui;webdsnap;svn;vclimg;fmi;IndyProtocols;Krom;bdertl;vclactnband;FMXTee;TeeUI;vcldb;vcldsnap;$(DCC_UsePackage)</DCC_UsePackage>
+        <DCC_UsePackage>bindcompvcl;vclie;vcltouch;websnap;vcldbx;vclribbon;VclSmp;vcl;TeeDB;IndyCore;IndySystem;inetdbbde;FmxTeeUI;Tee;dsnapcon;CodeSiteExpressPkg;vclx;svnui;webdsnap;svn;vclimg;fmi;IndyProtocols;bdertl;vclactnband;FMXTee;TeeUI;vcldb;vcldsnap;$(DCC_UsePackage)</DCC_UsePackage>
         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_Locale>1033</VerInfo_Locale>
@@ -153,12 +153,14 @@
         <DCCReference Include="KM_Test_Recruit_EquipWhileEating.pas"/>
         <DCCReference Include="KM_Test_Recruit_KilledInside.pas"/>
         <DCCReference Include="KM_Test_Recruit_StarvedInside.pas"/>
+        <DCCReference Include="KM_Test_Replay_WithoutAI.pas"/>
         <DCCReference Include="KM_Test_SaveLoad_RoundTrip.pas"/>
         <DCCReference Include="KM_Test_Sawmill.pas"/>
         <DCCReference Include="KM_Test_Sawmill_DeliveryIn.pas"/>
         <DCCReference Include="KM_Test_Sawmill_DeliveryOut.pas"/>
         <DCCReference Include="KM_Test_Stone.pas"/>
         <DCCReference Include="KM_Test_TerrainGetClosestTile.pas"/>
+        <DCCReference Include="KM_Test_Walk_PastPacingAnimal.pas"/>
         <DCCReference Include="KM_Test_Walk_UnwalkableTarget.pas"/>
         <DCCReference Include="KM_Test_Woodcutter_Chop.pas"/>
         <DCCReference Include="KM_Test_Woodcutter_Plant.pas"/>
