@@ -396,8 +396,7 @@ begin
       if aHouseType = htAny then
       begin
         for HT in HOUSES_VALID do
-          if (HT <> htSiegeWorkshop) or (aLock <> hlGranted) then // Granted only by name, see TKMHandLocks.SiegeAllowed
-            gHands[aHand].Locks.HouseLock[HT] := aLock;
+          gHands[aHand].Locks.HouseLock[HT] := aLock;
       end
       else
         gHands[aHand].Locks.HouseLock[aHouseType] := aLock;

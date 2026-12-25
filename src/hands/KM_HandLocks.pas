@@ -90,8 +90,10 @@ end;
 function TKMHandLocks.HouseCanBuild(aType: TKMHouseType): Boolean;
 begin
   Result := False;
+  if (aType = htSiegeWorkshop) and not SiegeAllowed then Exit;
+
   case fHandHouseLock[aType] of
-    hlDefault: Result := fHouseUnlocked[aType] and ((aType <> htSiegeWorkshop) or SiegeAllowed);
+    hlDefault: Result := fHouseUnlocked[aType];
     hlBlocked: Result := False;
     hlGranted: Result := True;
   end;
@@ -99,15 +101,11 @@ end;
 
 
 // May this player have a siege workshop and order machines in this game, once the workshop is unlocked?
-// Only in the missions that had siege weapons in the original game, or where the mission or its script grants the workshop itself
+// Only in the missions that had siege weapons in the original game. A permission elsewhere does not count: missions like
+// The Cruel King 9 grant the workshop, but were made and balanced while it did nothing
 function TKMHandLocks.SiegeAllowed: Boolean;
 begin
-  case fHandHouseLock[htSiegeWorkshop] of
-    hlDefault: Result := IsSiegeMission;
-    hlGranted: Result := True;
-  else
-    Result := False;
-  end;
+  Result := IsSiegeMission and (fHandHouseLock[htSiegeWorkshop] <> hlBlocked);
 end;
 
 

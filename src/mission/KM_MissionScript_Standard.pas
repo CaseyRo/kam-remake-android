@@ -602,8 +602,7 @@ begin
 
     ctReleaseAllHouses: if fLastHand <> HAND_NONE then
                           for HT := HOUSE_MIN to HOUSE_MAX do
-                            if HT <> htSiegeWorkshop then // Only by its own command, see TKMHandLocks.SiegeAllowed
-                              gHands[fLastHand].Locks.HouseLock[HT] := hlGranted;
+                            gHands[fLastHand].Locks.HouseLock[HT] := hlGranted;
 
     ctSetGroup:         if (fLastHand <> HAND_NONE) and PointInMap(P[1]+1, P[2]+1) then
                           if InRange(P[0], Low(UNIT_ID_TO_TYPE), High(UNIT_ID_TO_TYPE)) and (UNIT_ID_TO_TYPE[P[0]] <> utNone) then
@@ -1084,7 +1083,6 @@ begin
         if gHands[I].Locks.HouseGranted[HT] then
           AddCommand(ctReleaseHouse, [HOUSE_TYPE_TO_ID[HT]-1])
         else
-        if HT <> htSiegeWorkshop then // Not part of ctReleaseAllHouses
           releaseAllHouses := False;
     end;
     if releaseAllHouses then

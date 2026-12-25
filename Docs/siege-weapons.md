@@ -24,13 +24,14 @@ missions; computer opponents use them fully; ships in one TestFlight build toget
 
 ## Where it is available
 
-`htSiegeWorkshop` cannot be built unless one of these holds:
-1. The Shattered Kingdom campaign (TSK), missions 11 to 20: normal unlock after the iron smithy, for every player in the mission, unless the
-   mission blocks it (`!BLOCK_HOUSE 23`). The Remake's scripts of these missions block all 29 houses for the human player and allow them again in
-   the original order, but never the workshop. Without more, no player could ever build one, so `HouseAllow(hand, 23, False)` is ignored there.
-2. The mission or a script grants it by name (`!RELEASE_HOUSE 23`, `HouseUnlock(hand, 23)`, `PlayerHouseTypeLock` with `htSiegeWorkshop`).
-   Granting all houses at once (`!RELEASE_ALL_HOUSES`, `PlayerHouseTypeLock` with `htAny`) does not count.
-   In the bundled campaigns that is The Cruel King, missions 9, 13, 17 and 20, for the human player.
+Only in The Shattered Kingdom campaign (TSK), missions 11 to 20: normal unlock after the iron smithy, for every player in the mission, unless the
+mission blocks it (`!BLOCK_HOUSE 23`). The Remake's scripts of these missions block all 29 houses for the human player and allow them again in
+the original order, but never the workshop. Without more, no player could ever build one, so `HouseAllow(hand, 23, False)` is ignored there.
+
+Permissions in other missions and scripts do not count (decided 25 Dec 2026, other campaigns stay as they are): The Cruel King 9, 13, 17 and 20
+grant the workshop to the player. And 14 missions and maps already have workshops standing, mostly in computer towns, where they do nothing: The Cruel King
+7, 10, 11, 12, 15, 17, City of the Scorching Sun, Immortals, Intermediary, Krolm's Anvil, Race Against the Clock, The Day of Reckoning, The Evil
+King, Trespassers. They stay idle, and these missions must play exactly as before.
 
 `TKMHandLocks.SiegeAllowed` is the one place with this rule. Everything that builds, orders or trains asks it.
 
@@ -57,6 +58,10 @@ Classic AI (`KM_AIMayor`, `KM_AIGeneral`, used by the campaigns) and the newer A
 builds its own town, it builds one workshop once it has an iron smithy and a barracks, orders both machines without starving its own building
 and weapon production, keeps them behind its soldiers in defence, and brings them along in attacks, aimed at watchtowers and houses first.
 A cap on machines per player keeps it playable; it is a named constant, listed here.
+
+Next step, after the parts are merged: in the building missions of TSK 11 to 20, 24 of 25 computer players never build (`!SET_AI_NO_BUILD`), so
+enemy towns that produce both timber and iron themselves will start with a finished workshop: TSK 12 hand 3, TSK 14 hands 1 and 2, TSK 15 hands 1
+and 2, TSK 18 hand 1.
 
 In the seven building missions of TSK 11 to 20 (11, 12, 14, 15, 16, 18, 20) 24 of the 25 computer players have `!SET_AI_NO_BUILD`: they own
 finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15.
