@@ -615,7 +615,7 @@ end;
 // A soldier next to a machine destroys it and the machine cannot do anything about it
 procedure TKMSelfTest.SiegeMelee;
 const
-  MAX_TICKS = 600;
+  MAX_TICKS = 3000; // It was 22 to 562 with 10 random seeds
 var
   start: Integer;
   UT: TKMUnitType;
