@@ -371,6 +371,7 @@ uses
   KM_MethodParserParams,
 
   KM_AndroidWallToolTests,
+  KM_AndroidWallCombatTests,
   KM_AndroidWallTests,
   KM_AndroidWallPictures,
   KM_AndroidExports; // C API for the Android host

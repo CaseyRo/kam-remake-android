@@ -3,7 +3,7 @@ unit KM_UnitTaskBuild;
 interface
 uses
   SysUtils,
-  KM_CommonClasses, KM_Defaults, KM_Points,
+  KM_CommonClasses, KM_CommonTypes, KM_Defaults, KM_Points,
   KM_Houses, KM_Terrain, KM_Units, KM_ResHouses,
   KM_ResTypes;
 
@@ -134,6 +134,8 @@ type
     fRepairID: Integer; //Remember the house we repair to report if we died and let others take our place
     fBuildFrom: TKMPointDir; //Current WIP location
     fCells: TKMPointDirList; //List of surrounding cells and directions
+    fWayBack: TKMPoint; //Where he came from, when he had to go through a gate to repair a wall
+    function FindSpotAtWall: Boolean;
   public
     constructor Create(aWorker: TKMUnitWorker; aHouse: TKMHouse; aRepairID: Integer);
     constructor Load(LoadStream: TKMemoryStream); override;
@@ -153,7 +155,7 @@ uses
   KM_Entity,
   KM_HandLogistics, KM_HandsCollection, KM_Resource, KM_ResMapElements,
   KM_Game, KM_RenderPool,
-  KM_Hand, KM_HandTypes, KM_HandEntity,
+  KM_Hand, KM_HandTypes, KM_HandEntity, KM_HouseWall,
   KM_ScriptingEvents;
 
 
@@ -1190,6 +1192,7 @@ begin
   fType := uttBuildHouseRepair;
   fHouse    := aHouse.GetPointer;
   fRepairID := aRepairID;
+  fWayBack  := KMPOINT_ZERO;
   aWorker.Thought := thBuild;
 
   fCells := TKMPointDirList.Create;
@@ -1206,6 +1209,7 @@ begin
   LoadStream.Read(fBuildFrom);
   fCells := TKMPointDirList.Create;
   fCells.LoadFromStream(LoadStream);
+  LoadStream.Read(fWayBack);
 end;
 
 
@@ -1225,11 +1229,33 @@ begin
 end;
 
 
+const
+  REPAIR_PHASE_BACK = 5;
+
+
+// Beside a piece of wall there is mostly a single tile for him, so he keeps it until the piece is whole
+function TKMTaskBuildHouseRepair.FindSpotAtWall: Boolean;
+var
+  side: TBooleanArray;
+begin
+  if fPhase2 > 0 then Exit(True);
+
+  side := nil;
+  Result := TKMHouseWall(fHouse).FindRepairSpot(fUnit, side, fBuildFrom);
+  if Result and not IsOnSide(side, fBuildFrom.Loc) then
+    fWayBack := fUnit.Position;
+end;
+
+
 function TKMTaskBuildHouseRepair.WalkShouldAbandon: Boolean;
 begin
+  if fPhase = REPAIR_PHASE_BACK then Exit(False);
+
   Result := fHouse.IsDestroyed
             or not fHouse.IsDamaged
-            or not fHouse.BuildingRepair;
+            or not fHouse.BuildingRepair
+            or ((fHouse is TKMHouseWall) and TKMHouseWall(fHouse).WasJustHit)
+            or ((fWayBack <> KMPOINT_ZERO) and TKMHouseWall(fHouse).IsSiege);
 end;
 
 
@@ -1246,13 +1272,22 @@ begin
 
   if WalkShouldAbandon then
   begin
+    //Outside he would be locked out when the gate shuts
+    if (fWayBack <> KMPOINT_ZERO) and fUnit.CanWalkTo(fWayBack, 0) then
+    begin
+      fUnit.Thought := thNone;
+      fUnit.SetActionWalkToSpot(fWayBack);
+      fPhase := REPAIR_PHASE_BACK;
+      Exit;
+    end;
     Result := trTaskDone;
     Exit;
   end;
 
   with TKMUnitWorker(fUnit) do
     case fPhase of
-      0:  if PickRandomSpot(fCells, fBuildFrom) then
+      0:  if ((fHouse is TKMHouseWall) and FindSpotAtWall)
+          or (not (fHouse is TKMHouseWall) and PickRandomSpot(fCells, fBuildFrom)) then
           begin
             Thought := thBuild;
             SetActionWalkToSpot(fBuildFrom.Loc);
@@ -1297,6 +1332,7 @@ begin
   SaveStream.Write(fRepairID);
   SaveStream.Write(fBuildFrom);
   fCells.SaveToStream(SaveStream);
+  SaveStream.Write(fWayBack);
 end;
 
 
