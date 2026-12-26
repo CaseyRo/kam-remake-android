@@ -1,7 +1,7 @@
 // Desktop smoke test for the Apple arm64 engine build (KAM_TARGET=darwin): boots libkamcore.dylib in a GLUT window.
 // Not the iPad host; it only proves the engine runs on Darwin before a device is involved.
 // Usage: mactest <data dir> [selftest mode] [frames before exit]
-// With KAM_STDIN=1 it is driven line by line from stdin: "tap X Y", "right X Y", "move X Y", "key VK", "shot FILE.ppm", "quit"
+// With KAM_STDIN=1 it is driven line by line from stdin: "tap X Y", "right X Y", "move X Y", "wheel STEPS X Y", "key VK", "shot FILE.ppm", "quit"
 // KAM_SIZE=2266x1488 KAM_DENSITY=2 gives the pixels and interface size of an iPad mini
 #define GL_SILENCE_DEPRECATION
 #include <GLUT/glut.h>
@@ -28,6 +28,7 @@ extern void kam_set_ui_density(float density);
 extern void kam_resize(int width, int height);
 extern void kam_mouse(int action, int button, int x, int y);
 extern void kam_key(int action, int vk, int shift);
+extern void kam_wheel(int steps, int x, int y);
 extern void kam_video_finished(void);
 extern void kam_selftest(const char *mode);
 
@@ -69,12 +70,13 @@ static void drive(void) {
   char *nl = strchr(buf, '\n'), arg[1024];
   if (!nl) return;
   *nl = 0;
-  int x, y;
+  int x, y, steps;
   if (sscanf(buf, "tap %d %d", &x, &y) == 2 || sscanf(buf, "right %d %d", &x, &y) == 2) {
     up_button = buf[0] == 'r'; up_x = x; up_y = y;
     kam_mouse(1, 0, x, y);
     kam_mouse(0, up_button, x, y);
   } else if (sscanf(buf, "move %d %d", &x, &y) == 2) kam_mouse(1, 0, x, y);
+  else if (sscanf(buf, "wheel %d %d %d", &steps, &x, &y) == 3) kam_wheel(steps, x, y);
   else if (sscanf(buf, "key %d", &x) == 1) { kam_key(0, x, 0); kam_key(1, x, 0); }
   else if (sscanf(buf, "shot %1023[^\n]", arg) == 1) shot(arg);
   else if (!strcmp(buf, "quit")) exit(0);
