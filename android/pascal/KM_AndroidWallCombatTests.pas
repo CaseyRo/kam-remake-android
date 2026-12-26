@@ -17,6 +17,8 @@ const
   LAST_X = 63;
   TARGET: TKMPoint = (X: 32; Y: WALL_Y);
 
+  SIEGE_SAVE = 'wallsiege'; // Folder in Saves
+
 
 function UnitName(aType: TKMUnitType): string;
 begin
@@ -668,24 +670,6 @@ begin
   SwitchRepair(WallAt(RING.Left, RING.Top));
   TestMeasure('without a gate by one labourer outside in %d', [WaitForRepair(False, 'outside')]);
 
-  // Somebody outside comes in, and he is still inside when the enemy stands before the gate
-  StartTown(True);
-  labourer := gHands[0].AddUnit(utBuilder, OUTSIDE);
-  WallAt(RING.Right, 24).AddDamage(100, nil);
-  SwitchRepair(WallAt(RING.Left, RING.Top));
-  WaitForRepair(False, 'coming in');
-  AddSoldier(1, RING.Right + 4, RING_ROAD_Y);
-  PlayOn(100);
-  Check(WallAt(RING.Right, RING_ROAD_Y).IsShut and KMInRect(labourer.Position, RING), 'he is locked out at %s', [labourer.Position.ToString]);
-
-  // Behind a house there is only the outside
-  StartTown(True);
-  gHands[0].AddUnit(utBuilder, KMPoint(25, 30));
-  gHands[0].AddHouse(htInn, 27, RING.Bottom - 1, False);
-  DamageAll(50);
-  SwitchRepair(WallAt(RING.Left, RING.Top));
-  WaitForRepair(False, 'behind a house');
-
   // A hit stops him, and 10 seconds later he goes on
   StartTown(True);
   labourer := gHands[0].AddUnit(utBuilder, KMPoint(27, RING.Top + 1));
@@ -712,8 +696,111 @@ begin
   Check(one > 10, 'nobody repairs the gate', []);
   WalkTo(gHands[0].AddUnitGroup(utMilitia, KMPoint(RING.Right - 4, RING_ROAD_Y), dirE, 3, 9), RING.Right + 8, RING_ROAD_Y);
   Check((piece.GetHealth > one) and piece.IsDamaged, 'the repair of the gate should go on while they pass', []);
-  TestMeasure('from the outside where a house is in the way; comes in for a piece when he is outside; stops at a hit and goes on 10 s later; ' +
-              '9 men pass him at a gate', []);
+  TestMeasure('stops at a hit and goes on 10 s later; 9 men pass him at a gate', []);
+end;
+
+
+// In a siege everybody repairs from his own side of the wall. Pieces behind a house can only be reached from the outside: somebody goes out for them when
+// the siege is over, and then he comes back. An enemy at any gate calls him back at once
+procedure WallsRepairOutside;
+const
+  TICKS = 1200;
+  INSIDE: TKMPoint = (X: 25; Y: 30);
+  OUTSIDE: TKMPoint = (X: 40; Y: 30);
+
+  procedure WaitUntilHeIsOutside(aLabourer: TKMUnit);
+  var
+    start: Integer;
+  begin
+    start := Tick;
+    while KMInRect(aLabourer.Position, RING) do
+    begin
+      Check(Tick - start < 300, 'he does not go out when the siege is over', []);
+      PlayOn;
+    end;
+  end;
+
+  procedure StartWithInn(aGateInTheWest: Boolean);
+  var
+    X: Integer;
+  begin
+    StartTown(True);
+    gHands[0].AddHouse(htInn, 27, RING.Bottom - 1, False);
+    if aGateInTheWest then
+    begin
+      WallAt(RING.Left, RING_ROAD_Y).Demolish(HAND_NONE);
+      for X := RING.Left - 5 to 23 do
+        gHands[0].AddRoad(KMPoint(X, RING_ROAD_Y));
+      AddWalls(0, RING.Left, RING_ROAD_Y, RING.Left, RING_ROAD_Y);
+    end;
+    for X := 24 to 30 do
+      WallAt(X, RING.Bottom).AddDamage(20, nil);
+    SwitchRepair(WallAt(RING.Left, RING.Top));
+  end;
+
+var
+  I, behindInn: Integer;
+  labourer, other: TKMUnit;
+  played: array [0..TICKS] of Cardinal;
+  whole: Cardinal;
+begin
+  StartTown(True);
+  labourer := gHands[0].AddUnit(utBuilder, INSIDE);
+  other := gHands[0].AddUnit(utBuilder, OUTSIDE);
+  DamageAll(20);
+  SwitchRepair(WallAt(RING.Left, RING.Top));
+  for I := 1 to WALL_SIEGE_TIME - 1 do
+  begin
+    PlayOn;
+    Check(KMInRect(labourer.Position, RING) and not KMInRect(other.Position, RING), 'they do not stay on their sides: %s and %s',
+          [labourer.Position.ToString, other.Position.ToString]);
+  end;
+
+  StartWithInn(False);
+  labourer := gHands[0].AddUnit(utBuilder, INSIDE);
+  for I := 1 to WALL_SIEGE_TIME - 1 do
+  begin
+    PlayOn;
+    Check(KMInRect(labourer.Position, RING), 'he goes out in a siege', []);
+  end;
+  behindInn := 0;
+  for I := 24 to 30 do
+    Inc(behindInn, Ord(WallAt(I, RING.Bottom).IsDamaged));
+  Check(InRange(behindInn, 1, 3), '%d pieces behind the inn are not repaired from inside', [behindInn]);
+
+  WaitUntilHeIsOutside(labourer);
+  gGame.SaveAndWait(SIEGE_SAVE);
+  for I := 1 to TICKS do
+  begin
+    PlayOn;
+    played[I] := GameChecksum;
+  end;
+  whole := WholeSaveChecksum;
+  for I := 24 to 30 do
+    Check(not WallAt(I, RING.Bottom).IsDamaged, 'the piece at %d:%d is not whole', [I, RING.Bottom]);
+  Check(KMInRect(labourer.Position, RING) and labourer.IsIdle, 'he stays outside at %s', [labourer.Position.ToString]);
+
+  LoadSave(SIEGE_SAVE);
+  for I := 1 to TICKS do
+  begin
+    PlayOn;
+    Check(played[I] = GameChecksum, 'other game %d ticks after loading', [I]);
+  end;
+  Check(whole = WholeSaveChecksum, 'units and houses are the same at the end, something else in the save is not', []);
+
+  // He comes back through the other gate
+  StartWithInn(True);
+  labourer := gHands[0].AddUnit(utBuilder, INSIDE);
+  PlayOn(WALL_SIEGE_TIME);
+  WaitUntilHeIsOutside(labourer);
+  PlayOn(100);
+  Check(not KMInRect(labourer.Position, RING), 'he is back too early', []);
+  AddSoldier(1, RING.Left - 4, RING_ROAD_Y);
+  PlayOn(400);
+  Check(KMInRect(labourer.Position, RING) and labourer.IsIdle and WallAt(27, RING.Bottom).IsDamaged, 'an enemy at a gate, and he stays outside at %s',
+        [labourer.Position.ToString]);
+
+  TestMeasure('%d pieces behind an inn, repaired from the outside after the siege; then he is back, or at once when an enemy comes', [behindInn]);
 end;
 
 
@@ -762,10 +849,6 @@ begin
     Check(Max(one, three) < 1.15 * alone, 'labourers hold the wall', []);
   end;
 end;
-
-
-const
-  SIEGE_SAVE = 'wallsiege'; // Folder in Saves
 
 
 // Saved again and again while men spread along a wall, wait, break it and fight, and labourers repair it: every loaded game goes on like the first one
@@ -1189,6 +1272,7 @@ initialization
   AddTest('walls more groups', WallsMoreGroups);
   AddTest('walls gate under fire', WallsGateUnderFire);
   AddTest('walls repair', WallsRepair);
+  AddTest('walls repair outside', WallsRepairOutside);
   AddTest('walls hold', WallsHold);
   AddTest('walls siege saves', WallsSiegeSaves);
   AddTest('walls siege replay', WallsSiegeReplay);
