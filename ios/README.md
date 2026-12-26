@@ -52,7 +52,8 @@ App icon: put a 1024 x 1024 `icon-1024.png` into `ios/host/Assets.xcassets/AppIc
   each difference, then copy `<out dir>/states.txt` of both runs into that file.
 - `ios/selftest_mac.sh <out dir> siege` only checks the siege weapons against `Docs/siege-weapons.md` and prints what it measured
   (`"only:siege melee"`: one of the tests).
-- `ios/play_mac.sh <dir> start`, then `"tap X Y" "shot name"`, plays and photographs the game.
+- `ios/play_mac.sh <dir> start`, then `"tap X Y" "shot name"`, plays and photographs the game. `start scene` begins in front of an enemy
+  tower, with catapults, ballistas and a siege workshop at work.
 - `KAM_STDIN=1 ./mactest <data dir>` takes `tap X Y`, `right X Y`, `key VK` and `shot FILE.ppm` from stdin;
   `KAM_SIZE=2266x1488 KAM_DENSITY=2` gives the interface size and fonts of an iPad mini.
 - FPC 3.2.2 has no inline variables and no `System.` unit names; upstream uses both, so check for them after a merge.

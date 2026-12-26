@@ -10,6 +10,7 @@ unit KM_AndroidSelfTest;
 //   only:<text>    - items of 'all' whose name contains <text> (e.g. only:Isles of Sydrian)
 //   long:<text>    - the same with 6000 ticks per item, enough for the computer players to build, train and attack
 //   siege          - the siege workshop, the catapult and the ballista against Docs/siege-weapons.md; one of them: only:siege melee
+//   scene          - no test: puts you in front of an enemy tower with a siege workshop and both machines, to play and to take pictures
 interface
 
 procedure SelfTestStart(const aMode: string);
@@ -85,6 +86,7 @@ type
     procedure SiegeTPR13;
     procedure SiegeComputerPlayer;
     procedure RunSiegeTest(aIndex: Integer);
+    procedure StartScene;
     procedure FinishItem(aOk: Boolean; const aReason: string);
     procedure Report(const aText: string);
   public
@@ -963,6 +965,42 @@ begin
 end;
 
 
+// The Shattered Kingdom 12 with a siege workshop at work, both machines, and an enemy just out of their range
+procedure TKMSelfTest.StartScene;
+const
+  ENEMY = 2;
+var
+  I: Integer;
+  workshop, tower: TKMHouse;
+  UT: TKMUnitType;
+begin
+  gGameApp.NewGameCampaignMap('TSK', 11);
+  gHands[0].FogOfWar.RevealEverything;
+  gHands[ENEMY].HandType := hndHuman; // Or its AI would call the soldiers away
+
+  workshop := gHands[0].AddHouse(htSiegeWorkshop, 38, 103, False);
+  workshop.WareAddToIn(wtTimber, SIEGE_MACHINE_COST);
+  workshop.WareAddToIn(wtIron, SIEGE_MACHINE_COST);
+  gHands[0].Houses[0].WareAddToIn(wtTimber, ARENA_STOCK);
+  gHands[0].Houses[0].WareAddToIn(wtIron, ARENA_STOCK);
+  for I := 30 to 42 do
+    gHands[0].AddRoad(KMPoint(I, 104));
+  gHands[0].AddUnit(utCarpenter, KMPoint(37, 105));
+  for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
+    gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, I, 1);
+  for UT := utCatapult to utBallista do
+    gHands[0].AddUnitGroup(UT, KMPoint(43, 107 + 5 * Ord(UT = utBallista)), dirE, 3, 3);
+
+  tower := gHands[ENEMY].AddHouse(htWatchTower, 54, 107, False);
+  tower.WareAddToIn(wtStone, MAX_WARES_IN_HOUSE);
+  gHands[ENEMY].AddUnit(utRecruit, tower.PointBelowEntrance);
+  gHands[ENEMY].AddHouse(htStore, 53, 112, False);
+  gHands[ENEMY].AddUnitGroup(utSwordFighter, KMPoint(55, 101), dirW, 4, 16);
+
+  gGame.ActiveInterface.Viewport.Position := KMPointF(46, 106);
+end;
+
+
 procedure TKMSelfTest.FinishItem(aOk: Boolean; const aReason: string);
 var
   I: Integer;
@@ -1015,6 +1053,12 @@ var
 begin
   case fState of
     tsScanCampaigns:
+      if fScanDone and (fMode = 'scene') then
+      begin
+        StartScene;
+        gHostShowMessage := fOldShowMessage;
+        fState := tsDone; // The game goes on for the player
+      end else
       if fScanDone then
       begin
         if (fMode = 'campaigns') or (fMode = 'campaigns-all') or (fMode = 'all') then

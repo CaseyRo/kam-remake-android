@@ -1,6 +1,7 @@
 #!/bin/bash
 # Plays the game step by step on the Mac and photographs it (ios/mactest.c, KAM_STDIN).
 #   ios/play_mac.sh <dir> start             KAM_MOD, KAM_SIZE and KAM_DENSITY as in the README
+#   ios/play_mac.sh <dir> start scene       in front of an enemy tower with catapults, ballistas and a siege workshop
 #   ios/play_mac.sh <dir> "tap 640 370" "wait 1" "shot menu" ...      pictures: <dir>/shots/*.png (needs ImageMagick)
 #   ios/play_mac.sh <dir> stop
 set -uo pipefail
@@ -15,7 +16,7 @@ case "${1:-}" in
     for f in data Campaigns Maps MapsMP Music Sounds Tutorials; do ln -s "$APP/$f" "$D/$f"; done
     [ -z "${KAM_MOD:-}" ] || cp -c -R "$KAM_MOD" "$D/Modding graphics"
     mkfifo "$D/in"; sleep 86400 > "$D/in" & h=$!
-    (cd "$IOS_DIR/build/darwin" && HOME="$D/home" CFFIXED_USER_HOME="$D/home" KAM_STDIN=1 exec ./mactest "$D" < "$D/in" > "$D/out.log" 2>&1) & g=$!
+    (cd "$IOS_DIR/build/darwin" && HOME="$D/home" CFFIXED_USER_HOME="$D/home" KAM_STDIN=1 exec ./mactest "$D" "${2:-}" < "$D/in" > "$D/out.log" 2>&1) & g=$!
     echo "$h $g" > "$D/pids"; disown -a; exit 0;;
   stop) stop; exit 0;;
 esac
