@@ -37,12 +37,13 @@ type
     fOrderTargetGroup: TKMUnitGroup; //Unit we are ordered to attack. This property should never be accessed, use public OrderTarget instead.
     fOrderTargetHouse: TKMHouse; //House we are ordered to attack. This property should never be accessed, use public OrderHouseTarget instead.
 
-    //Walls in the way of a computer player, see CheckObstacle
+    //Walls in the way of a computer player, see CheckObstacle, and gates in that of the player, see CheckGate
     fObstacle: TKMHouse; //Wall or shut gate that we have to deal with before we can carry on with the order
     fObstacleSpot: TKMPoint; //Those who can't do anything about it wait here
     fObstacleWalls: Integer; //Pieces of wall on the map. When one of them falls there may be a way
     fSearchTick: Cardinal; //We found a way without walls. Don't look for them again before this tick
     fHelpTick: Cardinal; //When there was last somebody who can break the wall. Archers don't wait for him for ever
+    fHasWayAround: Boolean; //The player's soldiers: there is a way without a gate of an enemy, see LookForWayAround
 
     //don't saved:
     fMapEdCount: Word;
@@ -88,14 +89,20 @@ type
     function GetTargetLoc(aMember: TKMUnitWarrior): TKMPoint;
     function CanReachTarget(aMember: TKMUnitWarrior): Boolean;
     function HasShortWay(aMember: TKMUnitWarrior): Boolean;
-    function FindWallOnRoute(aRoute: TKMPointList; aPos: Integer): Integer;
-    function IsRouteBarred(aMember: TKMUnitWarrior): Boolean;
+    function FindWallOnRoute(aRoute: TKMPointList; aPos: Integer; aOnlyOwnGates: Boolean = False): Integer;
+    function IsRouteBarred(aMember: TKMUnitWarrior; aOnlyOwnGates: Boolean = False): Boolean;
     procedure SetObstacle(aObstacle: TKMHouse; const aSpot: TKMPoint);
     function FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMPoint; const aGround: TBooleanArray = nil): TKMHouse;
     function LetsSoldiersPass: Boolean;
+    function FindWallBefore(aMember: TKMUnitWarrior; out aSpot: TKMPoint): TKMHouse;
+    function HaveEnemiesOpenGates: Boolean;
+    procedure LookForWayAround;
+    function IsMyTurnToSearch: Boolean;
     function FindObstacle(aMember: TKMUnitWarrior): Boolean;
     function IsObstacleGone: Boolean;
     procedure DealWithObstacle(aIsNew: Boolean);
+    function IsDefending: Boolean;
+    function CheckGate: Boolean;
     function CheckObstacle: Boolean;
     procedure CheckOrderDone;
     procedure UpdateHungerMessage;
@@ -146,6 +153,7 @@ type
     function GetSoldiersObstacle: TKMHouse;
     function IsBehindObstacle(const aFrom, aLoc: TKMPoint): Boolean;
     function AvoidsGates: Boolean;
+    function StopsAtGate(aMember: TKMUnitWarrior): Boolean;
     function IsIdleToAI(aOrderWalkKindSet: TKMOrderWalkKindSet = []): Boolean;
 
     property Position: TKMPoint read GetPosition;
@@ -415,6 +423,7 @@ begin
   LoadStream.Read(fObstacleWalls);
   LoadStream.Read(fSearchTick);
   LoadStream.Read(fHelpTick);
+  LoadStream.Read(fHasWayAround);
   LoadStream.Read(fTicker);
   LoadStream.Read(fTargetFollowTicker);
   LoadStream.Read(fTimeSinceHungryReminder);
@@ -505,6 +514,7 @@ begin
   SaveStream.Write(fObstacleWalls);
   SaveStream.Write(fSearchTick);
   SaveStream.Write(fHelpTick);
+  SaveStream.Write(fHasWayAround);
   SaveStream.Write(fTicker);
   SaveStream.Write(fTargetFollowTicker);
   SaveStream.Write(fTimeSinceHungryReminder);
@@ -678,6 +688,8 @@ procedure TKMUnitGroup.SetGroupOrder(aOrder: TKMGroupOrder);
 begin
   fOrder := aOrder;
   fMembersPushbackCommandsCnt := 0;
+  if gHands[Owner].IsHuman then
+    fSearchTick := 0; //See CheckGate
 end;
 
 
@@ -1112,21 +1124,21 @@ end;
 
 //Index of the first wall behind node aPos that keeps us out, or of the first gate that has to open for us. -1 if there is none.
 //The node itself doesn't matter, a gate does not shut while one of us stands in it
-function TKMUnitGroup.FindWallOnRoute(aRoute: TKMPointList; aPos: Integer): Integer;
+function TKMUnitGroup.FindWallOnRoute(aRoute: TKMPointList; aPos: Integer; aOnlyOwnGates: Boolean = False): Integer;
 var
   I: Integer;
 begin
   for I := aPos + 1 to aRoute.Count - 1 do
-    if TKMHouseWall.IsBarrier(Owner, aRoute[I].X, aRoute[I].Y) or TKMHouseWall.IsSallyGate(Owner, aRoute[I].X, aRoute[I].Y) then
+    if (not aOnlyOwnGates and TKMHouseWall.IsBarrier(Owner, aRoute[I].X, aRoute[I].Y)) or TKMHouseWall.IsSallyGate(Owner, aRoute[I].X, aRoute[I].Y) then
       Exit(I);
   Result := -1;
 end;
 
 
-function TKMUnitGroup.IsRouteBarred(aMember: TKMUnitWarrior): Boolean;
+function TKMUnitGroup.IsRouteBarred(aMember: TKMUnitWarrior; aOnlyOwnGates: Boolean = False): Boolean;
 begin
   Result := (aMember.Action is TKMUnitActionWalkTo)
-            and (FindWallOnRoute(TKMUnitActionWalkTo(aMember.Action).NodeList, TKMUnitActionWalkTo(aMember.Action).NodePos) <> -1);
+            and (FindWallOnRoute(TKMUnitActionWalkTo(aMember.Action).NodeList, TKMUnitActionWalkTo(aMember.Action).NodePos, aOnlyOwnGates) <> -1);
 end;
 
 
@@ -1152,12 +1164,16 @@ begin
 end;
 
 
-//We found a way without walls a short time ago. It can be longer than one through the open gates of enemies, but those will shut
+//There is a way without walls, and a computer player's group has found it a short time ago. It can be longer than one through the open gates of enemies, but
+//those will shut
 function TKMUnitGroup.AvoidsGates: Boolean;
 begin
   if Self = nil then Exit(False);
 
-  Result := gGameParams.Tick < fSearchTick;
+  if gHands[Owner].IsHuman then
+    Result := fHasWayAround
+  else
+    Result := gGameParams.Tick < fSearchTick;
 end;
 
 
@@ -1258,30 +1274,86 @@ begin
 end;
 
 
-//Looks for the first wall on the way of aMember to the target. Returns False if there is none, and if it's not our turn to look
-function TKMUnitGroup.FindObstacle(aMember: TKMUnitWarrior): Boolean;
+//The first wall on the way of aMember to the target, and a place before it. nil if there is none
+function TKMUnitGroup.FindWallBefore(aMember: TKMUnitWarrior; out aSpot: TKMPoint): TKMHouse;
 var
   K: Integer;
   route: TKMPointList;
 begin
-  if gGame.PathfindingBreach.LastTick = gGameParams.Tick then
-  begin
-    fSearchTick := gGameParams.Tick + 1; //See UpdateState
-    Exit(False);
-  end;
-
+  Result := nil;
   route := TKMPointList.Create;
   try
     gGame.PathfindingBreach.Route_Make(Owner, aMember.Position, GetTargetLoc(aMember), GetOrderReach(aMember), OrderTargetHouse, route);
     K := FindWallOnRoute(route, 0);
-    Result := K <> -1;
-    if Result then
-      SetObstacle(gHands.HousesHitTest(route[K].X, route[K].Y), route[Max(K - OBSTACLE_WAIT_DISTANCE, 0)])
-    else
-      fSearchTick := gGameParams.Tick + OBSTACLE_SEARCH_PACE;
+    if K = -1 then Exit;
+
+    Result := gHands.HousesHitTest(route[K].X, route[K].Y);
+    aSpot := route[Max(K - OBSTACLE_WAIT_DISTANCE, 0)];
   finally
     route.Free;
   end;
+end;
+
+
+//They are no way for us, because they shut when we come close
+function TKMUnitGroup.HaveEnemiesOpenGates: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to gHands.Count - 1 do
+    if (gHands[Owner].Alliances[I] = atEnemy) and TKMHouseWall.HasOpenGate(I) then
+      Exit(True);
+end;
+
+
+//The player gives an order. Is there a way without the gates of enemies, at most 100 tiles longer? Asked once for all of us. If every soldier looked for it
+//himself, and there is none, each of them would search the whole map
+procedure TKMUnitGroup.LookForWayAround;
+var
+  I: Integer;
+  route: TKMPointList;
+begin
+  if (gTerrain.WallCount = 0) or gHands[Owner].IsComputer then Exit;
+
+  fHasWayAround := True;
+  if not HaveEnemiesOpenGates then Exit;
+
+  route := TKMPointList.Create;
+  try
+    gGame.PathfindingBreach.Route_Make(Owner, FlagBearer.Position, GetTargetLoc(FlagBearer), GetOrderReach(FlagBearer), OrderTargetHouse, route);
+    for I := 0 to route.Count - 1 do
+      fHasWayAround := fHasWayAround and not TKMHouseWall.IsBarrier(Owner, route[I].X, route[I].Y);
+  finally
+    route.Free;
+  end;
+end;
+
+
+//Only one group in a tick looks for walls. Who comes too late does it in the next one, see UpdateState
+function TKMUnitGroup.IsMyTurnToSearch: Boolean;
+begin
+  Result := gGame.PathfindingBreach.LastTick <> gGameParams.Tick;
+  if not Result then
+    fSearchTick := gGameParams.Tick + 1;
+end;
+
+
+//Returns False if there is no wall in the way, and if it's not our turn to look.
+//The soldiers of the player only care for gates of their own side, he has to tell them which wall they shall break
+function TKMUnitGroup.FindObstacle(aMember: TKMUnitWarrior): Boolean;
+var
+  wall: TKMHouse;
+  spot: TKMPoint;
+begin
+  if not IsMyTurnToSearch then Exit(False);
+
+  wall := FindWallBefore(aMember, spot);
+  Result := (wall <> nil) and (gHands[Owner].IsComputer or IsAllyTo(wall));
+  if Result then
+    SetObstacle(wall, spot)
+  else
+    fSearchTick := gGameParams.Tick + OBSTACLE_SEARCH_PACE;
 end;
 
 
@@ -1354,9 +1426,13 @@ begin
     member := fMembers[I];
     if member.InFight then Continue;
 
-    isFree := member.IsIdle or IsRouteBarred(member);
+    //The soldiers of the player only wait. Who is through goes on, even if there is a gate of the enemy further on his way
+    if gHands[Owner].IsHuman then
+      isFree := IsRouteBarred(member, True) or (member.IsIdle and not CanReachTarget(member))
+    else
+      isFree := member.IsIdle or IsRouteBarred(member);
 
-    if member.UnitType in UNITS_SIEGE then
+    if (member.UnitType in UNITS_SIEGE) and gHands[Owner].IsComputer then
     begin
       //Machines don't go out alone, they wait for soldiers to open the gate
       if not isOwnGate and (isFree or (member.OrderTargetHouse <> fObstacle)) then
@@ -1364,7 +1440,7 @@ begin
       Continue;
     end;
 
-    if isOwnGate and (KMLength(member.Position, fObstacle.Position) <= SALLY_DISTANCE) and not CanReachTarget(member) then
+    if isOwnGate and gHands[Owner].IsComputer and (KMLength(member.Position, fObstacle.Position) <= SALLY_DISTANCE) and not CanReachTarget(member) then
       OpenGate;
 
     //Leave those alone who are at work or on their way here, and those who got through before the way was cut
@@ -1385,6 +1461,152 @@ begin
     else
       WaitBehind(member);
   end;
+end;
+
+
+//Soldiers with hand weapons go after everybody who fights with one of them, before they carry on with their order
+function TKMUnitGroup.IsDefending: Boolean;
+begin
+  Result := not IsRanged and (fOffenders.Count > 0);
+end;
+
+
+//Has a gate shut in front of aMember, a soldier of the player? He comes to it, or is only a few steps away. CheckGate looks after the others
+function TKMUnitGroup.StopsAtGate(aMember: TKMUnitWarrior): Boolean;
+
+  //Straight in front of the gate, although one can also step into it at an angle. Beside it our formation would reach over the wall, and some of us
+  //would run around through another gate to get to their places
+  function GetSpotBefore(const aGate, aFrom: TKMPoint): TKMPoint;
+  var
+    I: Integer;
+    dir: TKMDirection;
+    P: TKMPoint;
+  begin
+    Result := aFrom;
+    for dir in [dirN, dirE, dirS, dirW] do
+      if gTerrain.CheckPassability(KMGetPointInDir(aGate, dir), tpWalk) and (KMLength(KMGetPointInDir(aGate, dir), aFrom) <= 1) then
+      begin
+        for I := 1 to OBSTACLE_WAIT_DISTANCE do
+        begin
+          P := KMGetPointInDir(aGate, dir, I);
+          if not gTerrain.CheckPassability(P, tpWalk) then Exit;
+          Result := P;
+        end;
+        Exit;
+      end;
+  end;
+
+var
+  I: Integer;
+  walk: TKMUnitActionWalkTo;
+  P: TKMPoint;
+  gate: TKMHouse;
+begin
+  Result := False;
+  if (Self = nil) or gHands[Owner].IsComputer or not (aMember.Action is TKMUnitActionWalkTo) then Exit;
+
+  walk := TKMUnitActionWalkTo(aMember.Action);
+  for I := walk.NodePos + 1 to Min(walk.NodePos + OBSTACLE_WAIT_RADIUS, walk.NodeList.Count - 1) do
+  begin
+    P := walk.NodeList[I];
+    if not gTerrain.TileHasHighWall(P.X, P.Y) or not gTerrain.TileHasRoad(P) then Continue;
+
+    //Who is attacked on the way defends himself first, also outside
+    gate := gHands.HousesHitTest(P.X, P.Y);
+    Result := TKMHouseWall(gate).IsWholeGateShut and not (IsAllyTo(gate) and IsDefending);
+    if Result then
+    begin
+      SetObstacle(gate, GetSpotBefore(P, walk.NodeList[I - 1]));
+      if aMember <> FlagBearer then
+        aMember.OrderWalk(fObstacleSpot, False);
+    end;
+    Exit;
+  end;
+end;
+
+
+//Soldiers of the player and a gate that has shut in front of them:
+// - They stop before that of an enemy. It stays shut as long as they are there, and what now is up to the player
+// - They wait before one of their own side, and carry on with the order when it opens
+//They don't go to another gate, because that would shut as well, and they would run to and fro. Returns True as long as they wait
+function TKMUnitGroup.CheckGate: Boolean;
+
+  function HasGoal: Boolean;
+  begin
+    case fOrder of
+      goWalkTo:       Result := True;
+      goAttackHouse:  Result := OrderTargetHouse <> nil;
+      goAttackUnit:   Result := OrderTargetUnit <> nil;
+    else
+      Result := False;
+    end;
+  end;
+
+  //They could wait for enemies outside who have come in by another way
+  function HasTargetComeIn: Boolean;
+  begin
+    Result := False;
+    if (fOrder <> goAttackUnit) or (gGameParams.Tick < fSearchTick) then Exit;
+
+    if FindObstacle(GetNearestMember(fObstacleSpot)) then
+      fSearchTick := gGameParams.Tick + OBSTACLE_SEARCH_PACE
+    else
+      Result := fSearchTick > gGameParams.Tick + 1; //Otherwise it was not our turn
+  end;
+
+var
+  I: Integer;
+  isNew: Boolean;
+  spot: TKMPoint;
+begin
+  Result := False;
+
+  for I := 0 to Count - 1 do
+    if not IsAtObstacle then
+      StopsAtGate(fMembers[I]);
+
+  if IsAtObstacle and not IsAllyTo(fObstacle) and not fObstacle.IsDestroyed then
+  begin
+    if not IsMyTurnToSearch then Exit(True);
+
+    ClearOffenders; //Nobody runs after them through another gate
+    if HasGoal and (FindWallBefore(FlagBearer, spot) <> nil) then
+      OrderWalk(fObstacleSpot, True, wtokHaltOrder, KMGetDirection(fObstacleSpot, fObstacle.Position))
+    else
+    if (fOrder = goWalkTo) or ((OrderTargetHouse <> nil) and (OrderTargetHouse.HouseType = htWall)) then
+      gHands.CleanUpHousePointer(fObstacle) //Only his place is behind the wall, or he went after somebody
+    else
+      OrderNone; //Those who have got in go on with what they do
+    Exit;
+  end;
+
+  if not HasGoal or IsDefending then
+  begin
+    gHands.CleanUpHousePointer(fObstacle);
+    Exit;
+  end;
+
+  //The gate can have been shut already when the order came. Then there is no way at all
+  isNew := False;
+  if not IsAtObstacle and (gGameParams.Tick >= fSearchTick) then
+    for I := 0 to Count - 1 do
+      if not CanReachTarget(fMembers[I]) then
+      begin
+        isNew := FindObstacle(fMembers[I]);
+        Result := fSearchTick = gGameParams.Tick + 1; //Not our turn
+        Break;
+      end;
+  if not IsAtObstacle then Exit;
+
+  if not isNew and (IsObstacleGone or not TKMHouseWall(fObstacle).IsWholeGateShut or HasTargetComeIn) then
+  begin
+    gHands.CleanUpHousePointer(fObstacle);
+    OrderRepeat;
+    Exit;
+  end;
+
+  DealWithObstacle(isNew);
+  Result := True;
 end;
 
 
@@ -1438,23 +1660,6 @@ var
       OrderNone;
   end;
 
-  //They are no way for us, because they shut when we come close
-  function HaveEnemiesOpenGates: Boolean;
-  var
-    I, K: Integer;
-    H: TKMHouse;
-  begin
-    Result := False;
-    for I := 0 to gHands.Count - 1 do
-      if gHands[Owner].Alliances[I] = atEnemy then
-        for K := 0 to gHands[I].Houses.Count - 1 do
-        begin
-          H := gHands[I].Houses[K];
-          if (H.HouseType = htWall) and not H.IsDestroyed and not TKMHouseWall(H).IsShut and (H.DeliveryMode <> dmTakeOut) then
-            Exit(True);
-        end;
-  end;
-
 var
   I: Integer;
   wall, wallBeside: TKMHouse;
@@ -1462,7 +1667,7 @@ var
 begin
   Result := False;
 
-  if not gHands[Owner].IsComputer or not IsOnAttack then
+  if not IsOnAttack then
   begin
     gHands.CleanUpHousePointer(fObstacle);
     Exit;
@@ -1557,7 +1762,8 @@ var
   pushbackLimitReached: Boolean;
 begin
   //Our obstacle can have been the last wall on the map
-  if ((gTerrain.WallCount > 0) or IsAtObstacle) and CheckObstacle then Exit;
+  if (gTerrain.WallCount > 0) or IsAtObstacle then
+    if (gHands[Owner].IsComputer and CheckObstacle) or (gHands[Owner].IsHuman and CheckGate) then Exit;
 
   orderExecuted := False;
 
@@ -1902,6 +2108,8 @@ begin
   SetGroupOrder(goAttackHouse);
   fOrderLoc := KMPointDir(0, 0, dirNA);
   OrderTargetHouse := aHouse;
+  if aClearOffenders then
+    LookForWayAround;
 
   for I := 0 to Count - 1 do
     fMembers[I].OrderAttackHouse(aHouse, aForced);
@@ -1933,6 +2141,8 @@ begin
     //Ranged units should walk in formation to within range of the enemy
     SetGroupOrder(goAttackUnit);
     OrderTargetUnit := aUnit;
+    if aClearOffenders then
+      LookForWayAround;
 
     //First choose fOrderLoc, which is where the leader will stand to shoot
     if (KMLength(fMembers[0].Position, OrderTargetUnit.Position) > fMembers[0].GetFightMaxRange) then
@@ -1945,6 +2155,10 @@ begin
           fOrderLoc.Dir := KMGetDirection(nodeList[nodeList.Count-1], OrderTargetUnit.PositionNext);
           HungarianReorderMembers; //We are about to get them to walk to fOrderLoc
         end
+        else
+        if (gTerrain.WallCount > 0) and gHands[Owner].IsHuman
+        and (FindObstacle(fMembers[0]) or (aClearOffenders and (fSearchTick = gGameParams.Tick + 1))) then
+          Exit //Our gate is shut, or the order is new and it's not our turn to look for a gate. See CheckGate
         else
         begin
           OrderTargetUnit := nil; //Target cannot be reached, so abort completely
@@ -2018,6 +2232,8 @@ begin
     SetGroupOrder(goAttackUnit);
     fOrderLoc := KMPointDir(aUnit.PositionNext, dirNA); //Remember where unit stand
     OrderTargetUnit := aUnit;
+    if aClearOffenders then
+      LookForWayAround;
   end;
 
   //Script may have additional event processors
@@ -2146,6 +2362,7 @@ end;
 procedure TKMUnitGroup.CopyOrderFrom(aGroup: TKMUnitGroup; aUpdateOrderLoc: Boolean; aForced: Boolean = True);
 begin
   SetGroupOrder(aGroup.fOrder);
+  fHasWayAround := aGroup.fHasWayAround;
 
   if aUpdateOrderLoc then
   begin
@@ -2275,6 +2492,7 @@ begin
   changeNewGroupOrderLoc := True; //Update Order loc by default
   //For walk order our new leader was going to some loc, and we want this loc to be our new fOrderLoc for new group
   if (fOrder = goWalkTo)
+    and not IsAtObstacle //He only goes to where we wait
     and (newLeader.Action is TKMUnitActionWalkTo) then
   begin
     newGroup.fOrderLoc := KMPointDir(TKMUnitActionWalkTo(newLeader.Action).WalkTo, fOrderLoc.Dir);
@@ -2499,6 +2717,8 @@ begin
 
   SetGroupOrder(goWalkTo);
   HungarianReorderMembers;
+  if aClearOffenders then
+    LookForWayAround;
 
   for I := 0 to Count - 1 do
   begin

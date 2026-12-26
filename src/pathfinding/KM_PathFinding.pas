@@ -274,7 +274,8 @@ function TKMPathFinding.IsWalkableTile(aX, aY: Word): Boolean;
 begin
   //If cell meets Passability then estimate it
   Result := ((fPass * gTerrain.Land^[aY,aX].Passability) <> [])
-            and ((fAvoidLocked <> palAvoidAsUnwalkable) or not gTerrain.TileIsLocked(TKMPoint.New(aX,aY)));
+            and ((fAvoidLocked <> palAvoidAsUnwalkable)
+                 or not (gTerrain.TileIsLocked(TKMPoint.New(aX,aY)) or ((fSoldierOf <> HAND_NONE) and TKMHouseWall.IsBarrier(fSoldierOf, aX, aY))));
 end;
 
 

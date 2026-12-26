@@ -42,6 +42,8 @@ type
 
     function IsGate: Boolean;
     function IsShut: Boolean;
+    function IsWholeGateShut: Boolean;
+    class function HasOpenGate(aOwner: TKMHandID): Boolean; static;
     class function IsBarrier(aHand: TKMHandID; aX, aY: Integer): Boolean; static;
     class function IsSallyGate(aHand: TKMHandID; aX, aY: Integer): Boolean; static;
     function AllowDeliveryModeChange: Boolean; override;
@@ -113,6 +115,35 @@ begin
 end;
 
 
+// The pieces shut one by one. Is there none left through which one can go?
+function TKMHouseWall.IsWholeGateShut: Boolean;
+var
+  I: Integer;
+  gate: TKMHouseArray;
+begin
+  Result := True;
+  gate := GetConnected(True);
+  for I := 0 to High(gate) do
+    Result := Result and TKMHouseWall(gate[I]).IsShut;
+end;
+
+
+// A way through the walls of this player that will shut when his enemies come
+class function TKMHouseWall.HasOpenGate(aOwner: TKMHandID): Boolean;
+var
+  I: Integer;
+  H: TKMHouse;
+begin
+  Result := False;
+  for I := 0 to gHands[aOwner].Houses.Count - 1 do
+  begin
+    H := gHands[aOwner].Houses[I];
+    if (H is TKMHouseWall) and not H.IsDestroyed and not TKMHouseWall(H).IsShut and (H.DeliveryMode <> dmTakeOut) then
+      Exit(True);
+  end;
+end;
+
+
 // Does a wall or gate on this tile keep the soldiers of aHand out? Also an open gate, for it shuts when they come close, unless it is held open
 class function TKMHouseWall.IsBarrier(aHand: TKMHandID; aX, aY: Integer): Boolean;
 begin
@@ -122,7 +153,8 @@ begin
 end;
 
 
-// Is there a shut gate that opens when soldiers of aHand want to go out and attack? Computer players do that for each other, see SallyUntilTick
+// Is there a shut gate that is on the side of aHand and will let his soldiers through? Those of computer players open when soldiers of one of them want to
+// go out and attack, see SallyUntilTick. The soldiers of the player wait until the enemies are gone
 class function TKMHouseWall.IsSallyGate(aHand: TKMHandID; aX, aY: Integer): Boolean;
 var
   owner: TKMHandID;
@@ -130,7 +162,7 @@ begin
   if not gTerrain.TileHasHighWall(aX, aY) or not gTerrain.TileHasRoad(aX, aY) then Exit(False);
 
   owner := gTerrain.Land^[aY, aX].TileOwner;
-  Result := gHands[owner].IsComputer and (gHands[owner].Alliances[aHand] = atAlly);
+  Result := (gHands[owner].IsComputer or gHands[aHand].IsHuman) and (gHands[owner].Alliances[aHand] = atAlly);
 end;
 
 
@@ -220,8 +252,15 @@ begin
 end;
 
 
-// Is there a tile beside the piece from which he can hit it? Along a straight wall that is a single one, so there is room for one man
+// Is there a tile beside the piece from which he can hit it? Along a straight wall that is a single one, so there is room for one man.
+// The one behind the wall does not count when it takes an open gate to get there
 function TKMHouseWall.HasRoomFor(aSoldier: TKMUnit): Boolean;
+
+  function IsBehind(const aLoc: TKMPoint): Boolean;
+  begin
+    Result := (aLoc.X - Position.X) * (aSoldier.Position.X - Position.X) + (aLoc.Y - Position.Y) * (aSoldier.Position.Y - Position.Y) < 0;
+  end;
+
 var
   I: Integer;
   P: TKMPoint;
@@ -230,7 +269,7 @@ begin
   for I := Low(SIDES) to High(SIDES) do
   begin
     P := KMGetPointInDir(Position, SIDES[I]);
-    Result := Result or (CanWorkFrom(P, aSoldier) and IsFreeFor(P, aSoldier));
+    Result := Result or (CanWorkFrom(P, aSoldier) and IsFreeFor(P, aSoldier) and not (IsBehind(P) and HasOpenGate(Owner)));
   end;
 end;
 
