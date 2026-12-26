@@ -454,7 +454,8 @@ begin
                   //otherwise you can make a unit walk backwards and forwards forever between two groups of archers
                   if not group.InFight then
                     //Make sure the group could possibly reach the offenders
-                    if group.CanWalkTo(aAttacker.Position, group.FightMaxRange) then
+                    if group.CanWalkTo(aAttacker.Position, group.FightMaxRange)
+                    and not group.IsBehindObstacle(aUnit.Position, aAttacker.Position) then
                       group.OrderAttackUnit(aAttacker, True);
               end;
             end;

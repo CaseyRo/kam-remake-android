@@ -141,6 +141,7 @@ type
     function IsAttackingHouse: Boolean; //Attacking house
     function IsAttackingUnit: Boolean;
     function IsAtObstacle: Boolean;
+    function IsBehindObstacle(const aFrom, aLoc: TKMPoint): Boolean;
     function AvoidsGates: Boolean;
     function IsIdleToAI(aOrderWalkKindSet: TKMOrderWalkKindSet = []): Boolean;
 
@@ -1090,6 +1091,22 @@ end;
 function TKMUnitGroup.IsAtObstacle: Boolean;
 begin
   Result := fObstacle <> nil;
+end;
+
+
+//Is the wall that we have to deal with between these places? Who shoots over it at one of us can't be reached before it falls. There can be a way to him
+//through a gate far away, but that will shut when we come, and we would run to and fro
+function TKMUnitGroup.IsBehindObstacle(const aFrom, aLoc: TKMPoint): Boolean;
+var
+  I, steps: Integer;
+begin
+  Result := False;
+  if not IsAtObstacle or IsRanged then Exit;
+
+  steps := Max(Abs(aLoc.X - aFrom.X), Abs(aLoc.Y - aFrom.Y));
+  for I := 1 to steps - 1 do
+    if TKMHouseWall.IsBarrier(Owner, aFrom.X + Round((aLoc.X - aFrom.X) * I / steps), aFrom.Y + Round((aLoc.Y - aFrom.Y) * I / steps)) then
+      Exit(True);
 end;
 
 
