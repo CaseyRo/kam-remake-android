@@ -7,7 +7,7 @@ implementation
 uses
   Classes, Math, StrUtils, SysUtils,
   KM_AIAttacks, KM_AIDefensePos, KM_AITypes, KM_AndroidSelfTest, KM_AndroidWallTests, KM_CommonUtils, KM_Defaults, KM_Game, KM_GameApp, KM_GameTypes,
-  KM_Hand, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall, KM_Points, KM_ResHouses, KM_ResTypes, KM_Terrain, KM_UnitGroup,
+  KM_Hand, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall, KM_MapTypes, KM_Points, KM_ResHouses, KM_ResTypes, KM_Terrain, KM_UnitGroup,
   KM_UnitGroupTypes, KM_Units, KM_UnitWarrior;
 
 type
@@ -493,18 +493,19 @@ begin
 end;
 
 
-// The player gathers an army at his camp and takes the town: a wide breach first, crossbowmen shoot over the wall in the meantime, then everybody goes in.
-// Groups that fall get replaced, so he always wins in the end. What counts is how long it takes and how many men
+// The player gathers an army and takes the town: every group with swords attacks another piece, crossbowmen shoot over the wall, catapults help.
+// Through a wide breach, or an open gate, everybody goes in. Groups that fall get replaced, so he wins in the end. What counts is the time and the losses
 procedure TakeTown(const aTown: TKMWalledTown; aCatapults: Integer);
 const
   SWORDS = 8; // Groups
   CROSSBOWS = 4;
   MEN = 12;
   PACE = 25;
-  BREACH = 3;
+  BREACH = 3;     // Pieces that fall before everybody goes in
   SIGHT = 9;
+  WAY_IN = 15;    // From the camp to behind the wall
+  REACH = 30;     // TSK 18 has another entrance far away
   MAX_TICKS = 20000;
-  GOAL_HOUSES: TKMHouseTypeSet = [htStore, htSchool, htBarracks, htTownHall];
 var
   pieces: Integer;
 
@@ -529,7 +530,7 @@ var
     for I := 0 to gHands[aTown.Hand].Houses.Count - 1 do
     begin
       H := gHands[aTown.Hand].Houses[I];
-      if not H.IsDestroyed and (H.HouseType in GOAL_HOUSES) and CanWalk(aFrom, H.PointBelowEntrance)
+      if not H.IsDestroyed and (H.HouseType in [htStore, htSchool, htBarracks, htTownHall]) and CanWalk(aFrom, H.PointBelowEntrance)
       and ((Result = nil) or (H.GetDistance(aFrom) < Result.GetDistance(aFrom))) then
         Result := H;
     end;
@@ -546,7 +547,7 @@ var
     for I := 0 to gHands[aTown.Hand].Houses.Count - 1 do
     begin
       H := gHands[aTown.Hand].Houses[I];
-      if H.IsDestroyed or (H.HouseType <> htWall) or (H.GetDistance(aTown.Camp) > 30) then Continue;
+      if H.IsDestroyed or (H.HouseType <> htWall) or (H.GetDistance(aTown.Camp) > REACH) then Continue;
       taken := False;
       for K := 0 to gHands[0].UnitGroups.Count - 1 do
         taken := taken or ((gHands[0].UnitGroups[K] <> aGroup) and (gHands[0].UnitGroups[K].OrderTargetHouse = H));
@@ -565,7 +566,7 @@ var
     if (Result is TKMUnitWarrior) and CanWalk(aFrom, Result.Position) then Exit;
 
     Result := nil;
-    if gHands[aTown.Hand].Stats.GetHouseQty([htStore, htSchool, htBarracks, htTownHall]) = 0 then
+    if gHands[aTown.Hand].Stats.GetHouseQty(GOAL_BUILDINGS_HOUSES) = 0 then
       for I := 0 to gHands[aTown.Hand].Units.Count - 1 do
       begin
         U := gHands[aTown.Hand].Units[I];
@@ -584,8 +585,8 @@ var
   begin
     fallen := pieces - gHands[aTown.Hand].Stats.GetHouseQty(htWall);
     goal := GetGoal(aGroup.Position);
-    if (goal <> nil) and InRange(fallen, 1, BREACH - 1) and (goal.GetDistance(aGroup.Position) > goal.GetDistance(aTown.Camp) - 15) then
-      goal := nil; // Not one by one through a small breach
+    if (goal <> nil) and InRange(fallen, 1, BREACH - 1) and (goal.GetDistance(aGroup.Position) > goal.GetDistance(aTown.Camp) - WAY_IN) then
+      goal := nil; // Do not go in one by one
     enemy := GetEnemy(aGroup.Position);
     piece := GetPiece(aGroup);
 
@@ -611,11 +612,9 @@ var
         aGroup.OrderAttackHouse(goal, True);
     end
     else
-    if aGroup.IsRanged or (aCatapults > 0) then
+    if aGroup.IsRanged then
     begin
       spot := Tiles(aTown.Outside)[High(Tiles(aTown.Outside))];
-      if not aGroup.IsRanged then
-        spot := aTown.Camp;
       if (aGroup.Order <> goWalkTo) and (KMLength(aGroup.Position, spot) > SIGHT) then
         aGroup.OrderWalk(spot, True, wtokPlayerOrder);
     end
@@ -637,9 +636,9 @@ begin
   pieces := gTerrain.WallCount;
   firstBreach := 0;
 
-  while (gHands[aTown.Hand].Stats.GetHouseQty([htStore, htSchool, htBarracks, htTownHall]) > 0) or (gHands[aTown.Hand].Stats.GetArmyCount > 0) do
+  while (gHands[aTown.Hand].Stats.GetHouseQty(GOAL_BUILDINGS_HOUSES) > 0) or (gHands[aTown.Hand].Stats.GetArmyCount > 0) do
   begin
-    Check(Tick < MAX_TICKS, 'TSK %d: %d houses and %d soldiers left, %d of %d pieces', [aTown.Mission, gHands[aTown.Hand].Stats.GetHouseQty([htStore, htSchool, htBarracks, htTownHall]),
+    Check(Tick < MAX_TICKS, 'TSK %d: %d houses and %d soldiers left, %d of %d pieces', [aTown.Mission, gHands[aTown.Hand].Stats.GetHouseQty(GOAL_BUILDINGS_HOUSES),
           gHands[aTown.Hand].Stats.GetArmyCount, gTerrain.WallCount, pieces]);
     if Tick mod PACE = 0 then
     begin
