@@ -10,21 +10,44 @@ unit KM_AndroidSelfTest;
 //   only:<text>    - items of 'all' whose name contains <text> (e.g. only:Isles of Sydrian)
 //   long:<text>    - the same with 6000 ticks per item, enough for the computer players to build, train and attack
 //   siege          - the siege workshop, the catapult and the ballista against Docs/siege-weapons.md; one of them: only:siege melee
+//   walls          - walls and gates against Docs/walls.md (KM_AndroidWallTests); one of them: only:walls gate
 //   scene          - no test: puts you in front of an enemy tower with a siege workshop and both machines, to play and to take pictures
+//   scene walls    - no test: a town with walls and gates, finished and planned ones
 interface
+uses
+  KM_Defaults, KM_Hand, KM_ResTypes;
 
 procedure SelfTestStart(const aMode: string);
 function SelfTestActive: Boolean;
 // Called every frame before the game frame
 procedure SelfTestFrame;
 
+// For the tests in other units
+const
+  NO_CAMPAIGN = 0;
+  SIEGE_MISSION = 11; // The first mission of The Shattered Kingdom with siege weapons and walls
+  SIEGE_SAVE = 'siegetest'; // Folder in Saves for what the tests write
+
+function GameChecksum: Cardinal;
+function WholeSaveChecksum: Cardinal;
+procedure LoadSave(const aName: string);
+procedure StartReplay(const aName: string);
+procedure Check(aOk: Boolean; const aText: string; const aArgs: array of const);
+procedure StartMission(aNumber: Integer; const aCommands, aScript: string);
+procedure StartArena(aNumber: Integer = SIEGE_MISSION);
+function CountWare(aHand: TKMHand; aWare: TKMWareType): Integer;
+function CountUnits(aHand: TKMHand; aType: TKMUnitType): Integer;
+procedure TestPlay(aTicks: Integer);
+procedure TestMeasure(const aText: string; const aArgs: array of const);
+
 implementation
 uses
   Classes, SysUtils, StrUtils, Math, TypInfo, KromUtils,
-  KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonClasses, KM_CommonUtils,
-  KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection, KM_ResTypes,
-  KM_Hand, KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
+  KM_GameApp, KM_Game, KM_Campaigns, KM_CommonClasses, KM_CommonUtils,
+  KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection,
+  KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
   KM_UnitTaskAttackHouse, KM_GameInputProcess, KM_GameTypes, KM_Points, KM_Terrain, KM_Resource, KM_ResUnits,
+  KM_AndroidWallTests,
   KMAndroidHost, KMAndroidLog;
 
 const
@@ -36,12 +59,11 @@ const
   SIEGE_TESTS: array [0..12] of string = (
     'workshop', 'flag', 'catapult at a house', 'ballista at a house', 'catapult at soldiers', 'ballista at soldiers', 'melee', 'hunger',
     'save and load', 'replay', 'availability', 'TPR 13', 'computer player');
-  SIEGE_SAVE = 'siegetest'; // Folder in Saves for what the siege tests write
 
 type
-  TKMTestKind = (tkCampaign, tkMap, tkSiege);
+  TKMTestKind = (tkCampaign, tkMap, tkSiege, tkWalls);
 
-  ESiegeTest = class(Exception); // Something is not as Docs/siege-weapons.md has it
+  ESiegeTest = class(Exception); // Something is not as Docs/siege-weapons.md or Docs/walls.md has it
 
   TKMTestItem = record
     Kind: TKMTestKind;
@@ -73,6 +95,7 @@ type
     procedure AddCampaignItems(aAllMissions: Boolean);
     procedure AddMapItems(const aFolder: string);
     procedure AddSiegeItems;
+    procedure AddWallItems;
     procedure Measure(const aText: string; const aArgs: array of const);
     procedure Play(aTicks: Integer);
     procedure WaitAtFlag(aMachine: TKMUnitWarrior; const aFlag: TKMPoint);
@@ -296,7 +319,24 @@ begin
 end;
 
 
-// Fails a siege test
+procedure TKMSelfTest.AddWallItems;
+var
+  I: Integer;
+begin
+  for I := Low(WALL_TESTS) to High(WALL_TESTS) do
+  begin
+    SetLength(fItems, Length(fItems) + 1);
+    with fItems[High(fItems)] do
+    begin
+      Kind := tkWalls;
+      MissionIndex := I;
+      Name := 'walls ' + WALL_TESTS[I];
+    end;
+  end;
+end;
+
+
+// Fails a siege or wall test
 procedure Check(aOk: Boolean; const aText: string; const aArgs: array of const);
 begin
   if not aOk then
@@ -328,11 +368,6 @@ begin
     Check(GetTickCount64 - fItemStart < MAX_ITEM_TIME_MS, 'timeout after %d ticks', [fTicksDone]);
   end;
 end;
-
-
-const
-  NO_CAMPAIGN = 0;
-  SIEGE_MISSION = 11; // The first mission of The Shattered Kingdom with siege weapons
 
 
 // Starts a small mission on an empty map: a map of its own, or in the place of a mission of The Shattered Kingdom,
@@ -727,6 +762,33 @@ begin
 end;
 
 
+// Checksum of the complete savegame. It starts with a picture of the minimap, which is not redrawn in every tick
+function WholeSaveChecksum: Cardinal;
+begin
+  gGame.ActiveInterface.Minimap.Update;
+  Result := gGame.GetCurrectTickSaveCRC;
+end;
+
+
+procedure LoadSave(const aName: string);
+begin
+  CUSTOM_SEED_VALUE := 0; // It would replace the seed in the save
+  try
+    gGameApp.NewGameSingleSave(UnicodeString(aName));
+  finally
+    CUSTOM_SEED_VALUE := 1;
+  end;
+  Check(gGame <> nil, 'the save does not load: %s', [gSelfTest.fError]);
+end;
+
+
+procedure StartReplay(const aName: string);
+begin
+  gGameApp.NewGameReplay(UnicodeString(ExeDir + SAVES_FOLDER_NAME + PathDelim + aName + PathDelim + aName + EXT_SAVE_BASE_DOT));
+  Check(gGame <> nil, 'the replay does not start: %s', [gSelfTest.fError]);
+end;
+
+
 // Saved while the workshop builds, machines stand on the map and shots are in the air: the loaded game goes on exactly like the one that was not loaded
 procedure TKMSelfTest.SiegeSaveLoad;
 const
@@ -745,13 +807,6 @@ const
       U := gHands[0].Units[N];
       Result := Result or ((U.UnitType = aType) and InRange(Integer(gGame.Params.Tick - TKMUnitWarrior(U).LastShootTime), 1, 7));
     end;
-  end;
-
-  // Checksum of the complete savegame. It starts with a picture of the minimap, which is not redrawn in every tick
-  function WholeSave: Cardinal;
-  begin
-    gGame.ActiveInterface.Minimap.Update;
-    Result := gGame.GetCurrectTickSaveCRC;
   end;
 
 var
@@ -785,22 +840,16 @@ begin
     played[I] := GameChecksum;
     Play(1);
   end;
-  whole := WholeSave;
+  whole := WholeSaveChecksum;
 
-  CUSTOM_SEED_VALUE := 0; // It would replace the seed in the save
-  try
-    gGameApp.NewGameSingleSave(SIEGE_SAVE);
-  finally
-    CUSTOM_SEED_VALUE := 1;
-  end;
-  Check(gGame <> nil, 'the save of tick %d does not load: %s', [savedAt, fError]);
+  LoadSave(SIEGE_SAVE);
   Check(Integer(gGame.Params.Tick) = savedAt, 'saved at tick %d, loaded at tick %d', [savedAt, gGame.Params.Tick]);
   for I := 0 to TICKS_AFTER do
   begin
     Check(played[I] = GameChecksum, 'saved at tick %d, other game %d ticks after loading', [savedAt, I]);
     Play(1);
   end;
-  Check(whole = WholeSave, 'saved at tick %d, units and houses are the same %d ticks after loading, something else in the save is not',
+  Check(whole = WholeSaveChecksum, 'saved at tick %d, units and houses are the same %d ticks after loading, something else in the save is not',
         [savedAt, TICKS_AFTER]);
   Measure('saved at tick %d, same game for %d ticks after loading, then %d catapults, %d ballistas and %s store', [savedAt, TICKS_AFTER,
           CountUnits(gHands[0], utCatapult), CountUnits(gHands[0], utBallista), IfThen(gHands[1].Stats.GetHouseQty(htStore) = 0, 'no', 'a')]);
@@ -837,8 +886,7 @@ begin
         [CountUnits(gHands[0], utCatapult), gHands[1].Stats.GetHouseQty(htStore)]);
   gGame.SaveAndWait(SIEGE_SAVE);
 
-  gGameApp.NewGameReplay(UnicodeString(ExeDir + SAVES_FOLDER_NAME + PathDelim + SIEGE_SAVE + PathDelim + SIEGE_SAVE + EXT_SAVE_BASE_DOT));
-  Check(gGame <> nil, 'the replay does not start: %s', [fError]);
+  StartReplay(SIEGE_SAVE);
   for I := 0 to TICKS do
   begin
     Check(played[I] = GameChecksum, 'the replay is different after %d ticks', [I]);
@@ -1057,12 +1105,14 @@ begin
     begin
       if aOk then
         checksum := GameChecksum;
-      if fItems[fIndex].Kind <> tkSiege then
+      if not (fItems[fIndex].Kind in [tkSiege, tkWalls]) then
         for I := 0 to gHands.Count - 1 do
-          if gHands[I].Locks.SiegeAllowed <> SiegeWeaponsIn(fItems[fIndex]) then
+          if (gHands[I].Locks.SiegeAllowed <> SiegeWeaponsIn(fItems[fIndex]))
+          or (gHands[I].Locks.HouseCanBuild(htWall) <> SiegeWeaponsIn(fItems[fIndex])) then
           begin
             aOk := False;
-            reason := Format('siege weapons %s for player %d. %s', [BoolToStr(gHands[I].Locks.SiegeAllowed, 'allowed', 'not allowed'), I, reason]);
+            reason := Format('siege weapons %s, walls %s for player %d. %s', [BoolToStr(gHands[I].Locks.SiegeAllowed, 'allowed', 'not allowed'),
+                             BoolToStr(gHands[I].Locks.HouseCanBuild(htWall), 'allowed', 'not allowed'), I, reason]);
           end;
       gGameApp.StopGame(grSilent);
     end;
@@ -1096,9 +1146,12 @@ var
 begin
   case fState of
     tsScanCampaigns:
-      if fScanDone and (fMode = 'scene') then
+      if fScanDone and StartsStr('scene', fMode) then
       begin
-        StartScene;
+        if fMode = 'scene walls' then
+          StartWallScene
+        else
+          StartScene;
         gHostShowMessage := fOldShowMessage;
         fState := tsDone; // The game goes on for the player
       end else
@@ -1119,12 +1172,15 @@ begin
           AddMapItems('Tutorials');
           AddMapItems('Maps');
           AddSiegeItems;
+          AddWallItems;
           for I := High(fItems) downto 0 do
             if Pos(Copy(fMode, 6, MaxInt), LowerCase(fItems[I].Name)) = 0 then
               Delete(fItems, I, 1);
         end;
         if fMode = 'siege' then
           AddSiegeItems;
+        if fMode = 'walls' then
+          AddWallItems;
         Report(Format('KAMTEST items=%d', [Length(fItems)]));
         fIndex := 0;
         fState := tsNextItem;
@@ -1153,9 +1209,12 @@ begin
         fTicksDone := 0;
         fItemStart := GetTickCount64;
         try
-          if item.Kind = tkSiege then
+          if item.Kind in [tkSiege, tkWalls] then
           begin
-            RunSiegeTest(item.MissionIndex);
+            if item.Kind = tkSiege then
+              RunSiegeTest(item.MissionIndex)
+            else
+              RunWallTest(item.MissionIndex);
             FinishItem(True, '');
             Exit;
           end;
@@ -1218,6 +1277,18 @@ begin
           FinishItem(False, E.ClassName + ': ' + E.Message);
       end;
   end;
+end;
+
+
+procedure TestPlay(aTicks: Integer);
+begin
+  gSelfTest.Play(aTicks);
+end;
+
+
+procedure TestMeasure(const aText: string; const aArgs: array of const);
+begin
+  gSelfTest.Measure(aText, aArgs);
 end;
 
 

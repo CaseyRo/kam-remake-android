@@ -2,6 +2,7 @@
 # Plays the game step by step on the Mac and photographs it (ios/mactest.c, KAM_STDIN).
 #   ios/play_mac.sh <dir> start             KAM_MOD, KAM_SIZE and KAM_DENSITY as in the README
 #   ios/play_mac.sh <dir> start scene       in front of an enemy tower with catapults, ballistas and a siege workshop
+#   ios/play_mac.sh <dir> start "scene walls"   a town with walls and gates
 #   ios/play_mac.sh <dir> "tap 640 370" "wait 1" "shot menu" ...      pictures: <dir>/shots/*.png (needs ImageMagick)
 #   ios/play_mac.sh <dir> stop
 set -uo pipefail
