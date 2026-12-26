@@ -868,6 +868,7 @@ procedure WallBuildersCorridor;
 const
   RUNS = 20;
   X = 28;
+  SERFS: array [0..5] of Integer = (-7, -6, -3, -2, 0, 1); // The first two fetch the stones. The labourer comes to -1
 var
   run, I, slowest, faults: Integer;
   fault: string;
@@ -884,9 +885,8 @@ begin
     AddWalls(0, X - 1, ROAD_Y + 2, X + 1, ROAD_Y + 2);
     AddWalls(0, X - 4, ROAD_Y, X - 4, ROAD_Y);
     AddWalls(0, X, ROAD_Y, X, ROAD_Y);
-    for I := -7 to 1 do
-      if not (I in [-5, -4, -1]) then
-        gHands[0].AddUnit(utSerf, KMPoint(X + I, ROAD_Y));
+    for I := Low(SERFS) to High(SERFS) do
+      gHands[0].AddUnit(utSerf, KMPoint(X + SERFS[I], ROAD_Y));
     SetKaMSeed(run);
     PlanWalls(X, ROAD_Y + 1, X, ROAD_Y + 1);
     Build(6000);
