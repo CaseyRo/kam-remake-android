@@ -163,7 +163,8 @@ Casey's choice, so that siege weapons have walls to break. Computer players neve
   mission file was changed, the town gets no piece at all and a line goes to the log.
 - **Every line is closed** while the gates are shut, also with all trees felled, and it still was after 3 hours of game time. No guard post is on it, not even
   with all its men, and it is at least 19 tiles away from the siege workshops.
-- In TSK 18 the mines and the farms are outside, so both supply roads go through the gates. In TSK 20 the doors of both watchtowers are outside.
+- In TSK 18 the mines and the farms are outside, so both supply roads go through the gates. The watchtowers at its eastern entrance and both of TSK 20
+  have their doors outside: they get no new stones while the gates are shut.
 - **Repair:** in TSK 12 and 15 the mission has labourers and orders to repair. They made 11 damaged pieces whole within 10 minutes, for nothing. In
   TSK 18 and 20 there is no labourer. A piece that fell never comes back in any of them.
 - To see them: `ios/play_mac.sh <dir> start "scene town 12"` (15, 18, 20), with 3 catapults and 72 soldiers of the player before the wall.
