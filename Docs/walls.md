@@ -265,7 +265,7 @@ of 36 is out of its own gate after 738 ticks although a rider waits before it, a
 The tests are in `android/pascal/KM_AndroidWallAITests.pas`, their names begin with "walls computer": all of the above on small maps, saves every 100 ticks
 of an attack that begins at the own gate and ends behind the wall of the enemy, and 20 games in which walls fall and come back, gates are switched and
 groups get orders at random. In six real missions there is a closed wall around the town of the player, and all attacks come at once: no group may stand
-around for more than 1200 ticks, and the town has to lose houses. Without `CheckObstacle` 14 of the 17 fail.
+around for more than 1200 ticks, and the town has to lose houses. Without `CheckObstacle` 16 of the 19 fail.
 
 To see it: `ios/play_mac.sh <dir> start "scene walls war"`.
 
