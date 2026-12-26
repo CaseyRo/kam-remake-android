@@ -5,7 +5,7 @@ interface
 
 implementation
 uses
-  Math, StrUtils, SysUtils, TypInfo,
+  Generics.Collections, Math, StrUtils, SysUtils, TypInfo,
   KM_AIAttacks, KM_AITypes, KM_AndroidSelfTest, KM_AndroidWallTests, KM_CommonUtils, KM_Defaults, KM_Game, KM_GameApp, KM_GameInputProcess,
   KM_GameSettings, KM_GameTypes, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall, KM_Points, KM_ResHouses, KM_ResMapElements, KM_ResTypes,
   KM_Terrain, KM_TerrainTypes, KM_UnitGroup, KM_UnitGroupTypes, KM_Units, KM_UnitWarrior;
@@ -170,31 +170,60 @@ begin
 end;
 
 
-// Where there is a gap they go around, however long the way is, and touch no wall
+// Where there is a gap they go around, however long the way is, and touch no wall. Also when a gate in the middle stands open until they come.
+// When the gap is closed for a moment, just when the first one wants to go through, nobody forgets why he came
 procedure ComputerDetour;
 const
-  GAP_Y = 52;
+  CLOSED_TICKS = 25;
   MAX_TICKS = 4000;
-var
-  health: Integer;
-  store: TKMHouse;
-  group: TKMUnitGroup;
-begin
-  StartWar;
-  AddBarrier(0, BARRIER_X, []);
-  WallAt(BARRIER_X, GAP_Y).Demolish(0, True);
-  store := gHands[0].AddHouse(htStore, 48, MID_Y, False);
-  group := gHands[COMPUTER].AddUnitGroup(utSwordFighter, KMPoint(14, MID_Y), dirE, 3, 9);
-  PlayOn;
-  health := WallHealth(0);
-  group.OrderAttackHouse(store, True);
-  while not store.IsDestroyed do
+  MAX_IDLE = 100;
+
+  procedure Play(const aGates: array of Integer; aGapY: Integer; aIsClosed: Boolean);
+  var
+    I, health, idle, openTick: Integer;
+    what: string;
+    store: TKMHouse;
+    group: TKMUnitGroup;
   begin
-    Check(Tick < MAX_TICKS, 'the soldiers are still at %s', [group.Position.ToString]);
+    what := Format('gap %d tiles away, %d gates%s', [aGapY - MID_Y, Length(aGates), IfThen(aIsClosed, ', closed for a moment')]);
+    StartWar;
+    AddBarrier(0, BARRIER_X, aGates);
+    WallAt(BARRIER_X, aGapY).Demolish(0, True);
+    store := gHands[0].AddHouse(htStore, 48, MID_Y, False);
+    group := gHands[COMPUTER].AddUnitGroup(utSwordFighter, KMPoint(14, MID_Y), dirE, 3, 9);
     PlayOn;
-    Check(WallHealth(0) = health, 'they attack the wall', []);
+    health := WallHealth(0);
+    group.OrderAttackHouse(store, True);
+    idle := 0;
+    openTick := 0;
+    while not store.IsDestroyed do
+    begin
+      Check(Tick < MAX_TICKS, '%s: the soldiers are still at %s', [what, group.Position.ToString]);
+      PlayOn;
+      if Tick = openTick then
+        WallAt(BARRIER_X, aGapY).Demolish(0, True);
+      Check((WallHealth(0) = health) or (openTick > 0), '%s: they attack the wall', [what]);
+
+      for I := 0 to group.Count - 1 do
+      begin
+        Inc(idle, Ord(group.Members[I].IsIdle));
+        if aIsClosed and (openTick = 0) and (KMLength(group.Members[I].Position, KMPoint(BARRIER_X, aGapY)) <= 1) then
+        begin
+          gHands[0].AddHouse(htWall, BARRIER_X, aGapY, False);
+          openTick := Tick + CLOSED_TICKS;
+        end;
+      end;
+    end;
+    Check((openTick > 0) = aIsClosed, '%s: it was not closed', [what]);
+    Check(idle <= MAX_IDLE, '%s: the men had nothing to do for %d ticks', [what, idle]);
+    TestMeasure('%s: store destroyed after %d ticks', [what, Tick]);
   end;
-  TestMeasure('through a gap %d tiles away, store destroyed after %d ticks', [GAP_Y - MID_Y, Tick]);
+
+begin
+  Play([], 52, False);
+  Play([MID_Y], 52, False);
+  Play([MID_Y], 52, True);
+  Play([MID_Y], 38, True); // The last ones still keep the gate shut then, so there is no way at all
 end;
 
 
@@ -249,6 +278,37 @@ begin
   Play([MID_Y], dmDelivery, 'one gate');
   Play([20, 44], dmDelivery, 'two gates');
   Play([12, 32, 52], dmDelivery, 'three gates');
+end;
+
+
+// An archer stands in the open gate of the player and has nothing to do, while the others wait before it. He goes to them, and the gate can shut
+procedure ComputerInGate;
+const
+  GATE: TKMPoint = (X: BARRIER_X; Y: MID_Y);
+  MAX_TICKS = 200;
+var
+  group: TKMUnitGroup;
+begin
+  StartWar;
+  gHands[0].AddRoad(GATE);
+  AddBarrier(0, BARRIER_X, []);
+  gHands[0].AddHouse(htStore, 50, MID_Y - 1, False);
+  PlayOn(20);
+  group := gHands[COMPUTER].AddUnitGroup(utBowman, GATE, dirE, 1, 3);
+  PlayOn;
+  group.OrderAttackHouse(gHands[0].FindHouse(htStore), True);
+  while not group.IsAtObstacle do
+  begin
+    Check(Tick < MAX_TICKS, 'the open gate is no obstacle', []);
+    PlayOn;
+  end;
+  group.Members[0].OrderWalk(GATE);
+  while not WallAt(GATE.X, GATE.Y).IsShut do
+  begin
+    Check(Tick < MAX_TICKS, 'somebody stays in the gate', []);
+    PlayOn;
+  end;
+  TestMeasure('shut after %d ticks', [Tick]);
 end;
 
 
@@ -836,6 +896,191 @@ begin
 end;
 
 
+// Both have a wall with gates and soldiers of all kinds, who get orders at random, while pieces fall and come back and gates are switched. Now and then
+// the game is saved and loaded, it has to go on in the same way. When it is over the soldiers of the computer player still find their way to the store
+procedure ComputerChaos;
+const
+  RUNS = 20;
+  TICKS = 1500;
+  MAX_TICKS = 4000;
+  IDLE_MAX = 320; // A group that found no wall in its way looks for one again after 300
+  SAVE_TICKS = 40;
+  SAVE_NAME = 'wallaichaos';
+  WALLS_X: array [0..1] of Integer = (BARRIER_X, 20);
+  TYPES: array [0..7] of TKMUnitType = (utMilitia, utAxeFighter, utSwordFighter, utPikeman, utBowman, utCrossbowman, utKnight, utCatapult);
+  MODES: array [0..5] of TKMDeliveryMode = (dmDelivery, dmDelivery, dmDelivery, dmClosed, dmClosed, dmTakeOut);
+
+  procedure AddSoldiers(aHand: Integer);
+  begin
+    gHands[aHand].AddUnitGroup(TYPES[Random(Length(TYPES))], KMPoint(IfThen(aHand = 0, 24, 10) + Random(6), 4 + Random(56)), dirE, 1 + Random(5), 1 + Random(12));
+  end;
+
+  procedure ChangeWall(aHand: Integer);
+  var
+    P: TKMPoint;
+    H: TKMHouse;
+  begin
+    P := KMPoint(WALLS_X[aHand], 2 + Random(60));
+    H := gHands[aHand].HousesHitTest(P.X, P.Y);
+    if H = nil then
+    begin
+      if gTerrain.TileIsClear(P) and gTerrain.CanAddField(P.X, P.Y, ftWall) then
+        gHands[aHand].AddHouse(htWall, P.X, P.Y, False);
+    end
+    else
+    if Random(5) = 0 then
+      H.Demolish(aHand, True)
+    else
+    if (aHand = 0) and TKMHouseWall(H).IsGate then
+      H.SetDeliveryModeInstantly(MODES[Random(Length(MODES))]);
+  end;
+
+  procedure GiveOrder(aHand: Integer);
+  var
+    G: TKMUnitGroup;
+    U: TKMUnit;
+    H: TKMHouse;
+  begin
+    if gHands[aHand].UnitGroups.Count < 4 then
+      AddSoldiers(aHand);
+    G := gHands[aHand].UnitGroups[Random(gHands[aHand].UnitGroups.Count)];
+    if G.IsDead or G.InFight then Exit;
+
+    case Random(5) of
+      0:  G.OrderWalk(KMPoint(2 + Random(60), 2 + Random(60)), True, TKMOrderWalkKind(IfThen(aHand = 0, Ord(wtokPlayerOrder), Ord(wtokAIAttackCustomPos))));
+      1:  begin
+            U := gHands[1 - aHand].Units[Random(gHands[1 - aHand].Units.Count)];
+            if not U.IsDeadOrDying then
+              G.OrderAttackUnit(U, True);
+          end;
+      2:  begin
+            H := gHands[1 - aHand].HousesHitTest(WALLS_X[1 - aHand], 2 + Random(60));
+            if H <> nil then
+              G.OrderAttackHouse(H, True);
+          end;
+    else
+      H := gHands[1 - aHand].FindHouse(htStore);
+      if H <> nil then
+        G.OrderAttackHouse(H, True);
+    end;
+  end;
+
+  procedure SaveAndLoad(aRun: Integer);
+  var
+    I: Integer;
+    played: array [1..SAVE_TICKS] of Cardinal;
+    whole: Cardinal;
+  begin
+    gGame.SaveAndWait(SAVE_NAME);
+    for I := 1 to SAVE_TICKS do
+    begin
+      TestPlay(1);
+      played[I] := GameChecksum;
+    end;
+    whole := WholeSaveChecksum;
+
+    LoadSave(SAVE_NAME);
+    for I := 1 to SAVE_TICKS do
+    begin
+      TestPlay(1);
+      Check(played[I] = GameChecksum, 'run %d, saved at tick %d: other game after %d ticks', [aRun, Tick - I, I]);
+    end;
+    Check(whole = WholeSaveChecksum, 'run %d, saved at tick %d: units and houses are the same, something else is not', [aRun, Tick - SAVE_TICKS]);
+  end;
+
+  // The longest time in which somebody had nothing to do although his group has a house to attack and no wall before it
+  function PlayToTheEnd(aRun: Integer): Integer;
+  var
+    I, K, start, since: Integer;
+    G: TKMUnitGroup;
+    U: TKMUnit;
+    idle: TDictionary<TKMUnit, Integer>;
+  begin
+    Result := 0;
+    idle := TDictionary<TKMUnit, Integer>.Create;
+    start := Tick;
+    for I := 0 to gHands[COMPUTER].UnitGroups.Count - 1 do
+      if not gHands[COMPUTER].UnitGroups[I].IsDead and (gHands[0].FindHouse(htStore) <> nil) then
+        gHands[COMPUTER].UnitGroups[I].OrderAttackHouse(gHands[0].FindHouse(htStore), True);
+
+    while gHands[0].FindHouse(htStore) <> nil do
+    begin
+      Check(Tick - start < MAX_TICKS, 'run %d: %d soldiers do not get to the store, %d pieces stand', [aRun, CountSoldiers(COMPUTER, 1, 63), gTerrain.WallCount]);
+      if (Tick - start < TICKS) and (Random(12) = 0) then
+        ChangeWall(0);
+      PlayOn;
+
+      for I := 0 to gHands[COMPUTER].UnitGroups.Count - 1 do
+      begin
+        G := gHands[COMPUTER].UnitGroups[I];
+        if G.IsDead or (G.Order <> goAttackHouse) then Continue;
+        for K := 0 to G.Count - 1 do
+        begin
+          U := G.Members[K];
+          if not U.IsIdle or G.IsAtObstacle then
+            idle.Remove(U)
+          else
+          if idle.TryGetValue(U, since) then
+            Result := Max(Result, Tick - since)
+          else
+            idle.Add(U, Tick);
+        end;
+      end;
+    end;
+    idle.Free;
+  end;
+
+var
+  run, I, K, H, Y, saves, longest: Integer;
+begin
+  saves := 0;
+  longest := 0;
+  for run := 1 to RUNS do
+  begin
+    StartWar;
+    RandSeed := run;
+    for H := 0 to 1 do
+    begin
+      for I := 0 to Random(3) do
+      begin
+        Y := 4 + Random(50);
+        for K := 0 to Random(4) do
+          gHands[H].AddRoad(KMPoint(WALLS_X[H], Y + K));
+      end;
+      AddBarrier(H, WALLS_X[H], []);
+      gHands[H].AddHouse(htStore, IfThen(H = 0, 50, 6), 10 + Random(40), False);
+    end;
+    for I := 1 to 8 do
+      AddSoldiers(I mod 2);
+    PlayOn;
+
+    while Tick < TICKS do
+    begin
+      if Random(10) = 0 then
+        GiveOrder(Random(2));
+      if Random(30) = 0 then
+        ChangeWall(Random(2));
+      if Random(400) = 0 then
+      begin
+        SaveAndLoad(run);
+        Inc(saves);
+      end;
+      PlayOn;
+    end;
+
+    // The soldiers of the player leave the field
+    for I := gHands[0].Units.Count - 1 downto 0 do
+      if not gHands[0].Units[I].IsDeadOrDying then
+        gHands[0].Units[I].Kill(HAND_NONE, False, False);
+    AddSoldiers(COMPUTER);
+    gHands[COMPUTER].AddUnitGroup(utSwordFighter, KMPoint(12, MID_Y), dirE, 3, 9);
+    longest := Max(longest, PlayToTheEnd(run));
+    Check(longest <= IDLE_MAX, 'run %d: somebody stands around for %d ticks', [run, longest]);
+  end;
+  TestMeasure('%d games, %d saves; in the end the store always falls, and nobody stands around for more than %d ticks', [RUNS, saves, longest]);
+end;
+
+
 // The player closes in the towns of the computer players: a ring of walls around every store, with gates that are kept shut where it crosses a road.
 // They bring and make less then, but the game goes on, and it does not get slower
 procedure ComputerClosedIn;
@@ -1061,6 +1306,7 @@ initialization
   AddTest('walls computer in a pass', ComputerInPass);
   AddTest('walls computer detour', ComputerDetour);
   AddTest('walls computer at gates', ComputerAtGates);
+  AddTest('walls computer in the gate', ComputerInGate);
   AddTest('walls computer army', ComputerArmy);
   AddTest('walls computer breach', ComputerBreach);
   AddTest('walls computer sally', ComputerSally);
@@ -1069,6 +1315,7 @@ initialization
   AddTest('walls computer newer', ComputerNewer);
   AddTest('walls computer defence', ComputerDefence);
   AddTest('walls computer save and load', ComputerSaveLoad);
+  AddTest('walls computer chaos', ComputerChaos);
   AddTest('walls computer closed in', ComputerClosedIn);
   AddTest('walls computer in the missions', ComputerInMissions);
   AddTest('scene walls war', SceneWar);
