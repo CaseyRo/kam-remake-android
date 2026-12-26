@@ -40,7 +40,7 @@ type
     //Walls in the way of a computer player, see CheckObstacle
     fObstacle: TKMHouse; //Wall or shut gate that we have to deal with before we can carry on with the order
     fObstacleSpot: TKMPoint; //Those who can't do anything about it wait here
-    fObstacleWalls: Integer; //Pieces of wall around it. When one of them falls there may be a way
+    fObstacleWalls: Integer; //Pieces of wall on the map. When one of them falls there may be a way
     fSearchTick: Cardinal; //We found a way without walls. Don't look for them again before this tick
 
     //don't saved:
@@ -85,7 +85,7 @@ type
     function IsOnAttack: Boolean;
     function GetOrderReach(aMember: TKMUnitWarrior): Single;
     function CanReachTarget(aMember: TKMUnitWarrior): Boolean;
-    function FindWallOnRoute(aRoute: TKMPointList; aFrom: Integer): Integer;
+    function FindWallOnRoute(aRoute: TKMPointList; aPos: Integer): Integer;
     function IsRouteBarred(aMember: TKMUnitWarrior): Boolean;
     procedure SetObstacle(aObstacle: TKMHouse; const aSpot: TKMPoint);
     function FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMPoint): TKMHouse;
@@ -1067,12 +1067,13 @@ begin
 end;
 
 
-//Index of the first wall on the route that keeps us out, or of the first gate that has to open for us. -1 if there is none
-function TKMUnitGroup.FindWallOnRoute(aRoute: TKMPointList; aFrom: Integer): Integer;
+//Index of the first wall behind node aPos that keeps us out, or of the first gate that has to open for us. -1 if there is none.
+//The node itself doesn't matter, a gate does not shut while one of us stands in it
+function TKMUnitGroup.FindWallOnRoute(aRoute: TKMPointList; aPos: Integer): Integer;
 var
   I: Integer;
 begin
-  for I := aFrom to aRoute.Count - 1 do
+  for I := aPos + 1 to aRoute.Count - 1 do
     if TKMHouseWall.IsBarrier(Owner, aRoute[I].X, aRoute[I].Y) or TKMHouseWall.IsSallyGate(Owner, aRoute[I].X, aRoute[I].Y) then
       Exit(I);
   Result := -1;
@@ -1101,26 +1102,12 @@ begin
 end;
 
 
-function CountWallsAround(const aLoc: TKMPoint): Integer;
-var
-  I: Integer;
-  P: TKMPoint;
-begin
-  Result := 0;
-  for I := 0 to OBSTACLE_TILES - 1 do
-  begin
-    P := GetPositionFromIndex(aLoc, I);
-    Inc(Result, Ord(gTerrain.TileHasWall(P.X, P.Y)));
-  end;
-end;
-
-
 procedure TKMUnitGroup.SetObstacle(aObstacle: TKMHouse; const aSpot: TKMPoint);
 begin
   gHands.CleanUpHousePointer(fObstacle);
   fObstacle := aObstacle.GetPointer;
   fObstacleSpot := aSpot;
-  fObstacleWalls := CountWallsAround(aObstacle.Position);
+  fObstacleWalls := gTerrain.WallCount;
 end;
 
 
@@ -1239,19 +1226,18 @@ begin
 end;
 
 
-//Did it fall or open, or is there a hole beside it? Or did something else cut us off from it?
+//Did it fall or open, or is there a hole somewhere else? Or did something else cut us off from it?
 function TKMUnitGroup.IsObstacleGone: Boolean;
 var
-  I, walls: Integer;
+  I: Integer;
   P: TKMPoint;
   range: Single;
 begin
   P := fObstacle.Position;
   if fObstacle.IsDestroyed or not (TKMHouseWall.IsBarrier(Owner, P.X, P.Y) or TKMHouseWall.IsSallyGate(Owner, P.X, P.Y)) then Exit(True);
 
-  walls := CountWallsAround(P);
-  Result := walls < fObstacleWalls;
-  fObstacleWalls := walls;
+  Result := gTerrain.WallCount < fObstacleWalls;
+  fObstacleWalls := gTerrain.WallCount;
   if Result then Exit;
 
   range := 1;
@@ -1277,7 +1263,9 @@ procedure TKMUnitGroup.DealWithObstacle(aIsNew: Boolean);
 
   procedure WaitBehind(aMember: TKMUnitWarrior);
   begin
-    if aIsNew or (KMLength(aMember.Position, fObstacleSpot) > OBSTACLE_WAIT_RADIUS) then
+    if aIsNew or not aMember.IsIdle
+    or (KMLength(aMember.Position, fObstacleSpot) > OBSTACLE_WAIT_RADIUS)
+    or (aMember.Position = fObstacle.Position) then //He stands in the gate
       aMember.OrderWalk(fObstacleSpot, False)
     else
     begin
@@ -1342,13 +1330,24 @@ end;
 // - A gate of their own side is shut because enemies are near. It opens for soldiers who want to attack
 //They always take a way around if there is one that is not much longer. Returns True as long as the obstacle keeps us from carrying out the order
 function TKMUnitGroup.CheckObstacle: Boolean;
+var
+  cutOff: TKMUnitWarrior;
 
   procedure CarryOn;
+  var
+    I: Integer;
   begin
-    if not IsAtObstacle then Exit;
-
-    gHands.CleanUpHousePointer(fObstacle);
-    OrderRepeat;
+    if IsAtObstacle then
+    begin
+      gHands.CleanUpHousePointer(fObstacle);
+      OrderRepeat;
+    end
+    else
+    //Who came to a gate while it was shut for a moment has dropped the order
+    if (cutOff = nil) and (fOrder = goAttackHouse) then
+      for I := 0 to Count - 1 do
+        if fMembers[I].IsIdle then
+          fMembers[I].OrderAttackHouse(OrderTargetHouse);
   end;
 
   //They are no way for us, because they shut when we come close
@@ -1370,7 +1369,6 @@ function TKMUnitGroup.CheckObstacle: Boolean;
 
 var
   I: Integer;
-  cutOff: TKMUnitWarrior;
   wall, wallBeside: TKMHouse;
   isNew: Boolean;
 begin
