@@ -1,6 +1,6 @@
 #!/bin/bash
 # Plays the game step by step on the Mac and photographs it (ios/mactest.c, KAM_STDIN).
-#   ios/play_mac.sh <dir> start             KAM_MOD, KAM_SIZE and KAM_DENSITY as in the README
+#   ios/play_mac.sh <dir> start             KAM_MOD, KAM_SIZE and KAM_DENSITY as in the README, KAM_LANG=ger plays in German
 #   ios/play_mac.sh <dir> start scene       in front of an enemy tower with catapults, ballistas and a siege workshop
 #   ios/play_mac.sh <dir> start "scene walls"   a town with walls and gates
 #   ios/play_mac.sh <dir> "tap 640 370" "wait 1" "shot menu" ...      pictures: <dir>/shots/*.png (needs ImageMagick)
@@ -16,6 +16,10 @@ case "${1:-}" in
     mkdir -p "$D/home/Documents" "$D/shots"
     for f in data Campaigns Maps MapsMP Music Sounds Tutorials; do ln -s "$APP/$f" "$D/$f"; done
     [ -z "${KAM_MOD:-}" ] || cp -c -R "$KAM_MOD" "$D/Modding graphics"
+    if [ -n "${KAM_LANG:-}" ]; then
+      s="$D/home/Documents/My Games/Knights and Merchants Remake"; mkdir -p "$s"
+      echo "<Root><Game><GameCommon Locale=\"$KAM_LANG\"/></Game></Root>" > "$s/KaM Remake Settings.xml"
+    fi
     mkfifo "$D/in"; sleep 86400 > "$D/in" & h=$!
     (cd "$IOS_DIR/build/darwin" && HOME="$D/home" CFFIXED_USER_HOME="$D/home" KAM_STDIN=1 exec ./mactest "$D" "${2:-}" < "$D/in" > "$D/out.log" 2>&1) & g=$!
     echo "$h $g" > "$D/pids"; disown -a; exit 0;;

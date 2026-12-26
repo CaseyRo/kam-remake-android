@@ -53,8 +53,10 @@ App icon: put a 1024 x 1024 `icon-1024.png` into `ios/host/Assets.xcassets/AppIc
 - `ios/selftest_mac.sh <out dir> siege` only checks the siege weapons against `Docs/siege-weapons.md` and prints what it measured
   (`"only:siege melee"`: one of the tests). `walls` does the same for walls and gates and `Docs/walls.md`.
 - `ios/play_mac.sh <dir> start`, then `"tap X Y" "shot name"`, plays and photographs the game. `start scene` begins in front of an enemy
-  tower, with catapults, ballistas and a siege workshop at work, `start "scene walls"` in a town that builds walls and gates.
-- `KAM_STDIN=1 ./mactest <data dir>` takes `tap X Y`, `right X Y`, `key VK` and `shot FILE.ppm` from stdin;
+  tower, with catapults, ballistas and a siege workshop at work, `start "scene walls"` in a town that builds walls and gates. `KAM_LANG=ger`
+  plays in German.
+- `KAM_STDIN=1 ./mactest <data dir>` takes `tap X Y`, `right X Y`, `key VK` and `shot FILE.ppm` from stdin. `down X Y`, `move X Y` and `up X Y`
+  drag the mouse, `touch ACTION FINGERS X0 Y0 X1 Y1` are the touches of the iPad (the numbers are in `ios/mactest.c`).
   `KAM_SIZE=2266x1488 KAM_DENSITY=2` gives the interface size and fonts of an iPad mini.
 - FPC 3.2.2 has no inline variables and no `System.` unit names; upstream uses both, so check for them after a merge.
 - `KAM_SELFTEST=all ios/run_ipad.sh 540` starts every mission and map (see `android/pascal/KM_AndroidSelfTest.pas`).
