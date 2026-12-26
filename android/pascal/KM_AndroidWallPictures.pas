@@ -13,7 +13,7 @@ uses
 // Lays out walls from a drawing, one character for a tile:
 // # wall    d broken    * what is left of a piece
 // = road    O gate held open    G kept shut    g kept shut and broken    A automatic
-// p planned wall    q planned gate    . nothing
+// p planned wall    q planned gate    . as it is    a space: without trees
 procedure DrawWalls(aHand, aLeft, aTop: Integer; const aRows: array of string);
 var
   row, col: Integer;
@@ -153,16 +153,15 @@ procedure SceneCastle;
 begin
   StartScene(20, 80, 13);
   RemoveEverybody;
-  DrawWalls(0, 74, 5, [
-    '...............',
-    '..##########...',
-    '..#..#.....#...',
-    '..#..#.....#...',
-    '..#..#.....G...',
-    '..d..#.....#...',
-    '..#........#...',
-    '..#........#...',
-    '..###G#d*dO##..']);
+  DrawWalls(0, 74, 7, [
+    '          ',
+    ' ###d###  ',
+    ' #  #  #  ',
+    ' #  #  G  ',
+    ' d  #  #  ',
+    ' #     #  ',
+    ' #     #  ',
+    ' #G#*dO#  ']);
 end;
 
 
