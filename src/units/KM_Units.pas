@@ -379,7 +379,7 @@ uses
   Math, SysUtils, TypInfo,
   KM_Entity,
   KM_CommonUtils, KM_Terrain, KM_HouseBarracks,
-  KM_Game, KM_GameParams, KM_RenderPool, KM_RenderAux, KM_ResHouses, KM_ResTexts, KM_ResUnits, KM_ResWallTexts,
+  KM_Game, KM_GameParams, KM_HouseWall, KM_RenderPool, KM_RenderAux, KM_ResHouses, KM_ResTexts, KM_ResUnits, KM_ResWallTexts,
   KM_HandsCollection, KM_UnitWarrior, KM_Resource,
   KM_Hand, KM_MapEdTypes,
 
@@ -999,21 +999,36 @@ function TKMUnitWorker.PickRandomSpot(aList: TKMPointDirList; out Loc: TKMPointD
 var
   I, myCount: Integer;
   spots: array of Word;
+  side: TBooleanArray;
+  staysHere: Boolean;
 begin
   SetLength(spots, aList.Count);
+
+  //A house can be a part of a wall. As long as there is a place for him on his side he does not run around it through a gate
+  side := nil;
+  if gTerrain.WallCount > 0 then
+    side := GetSideOfWalls(Position);
+  staysHere := False;
+  for I := 0 to aList.Count - 1 do
+    if IsOnSide(side, aList[I].Loc) then
+    begin
+      staysHere := True;
+      Loc := aList[I]; //When it is the only one he stays there
+    end;
 
   //Scan the list and pick suitable locations
   myCount := 0;
   for I := 0 to aList.Count - 1 do
   if not KMSamePoint(aList[I].Loc, Position)
-  and CanWalkTo(aList[I].Loc, 0) then
+  and CanWalkTo(aList[I].Loc, 0)
+  and (not staysHere or IsOnSide(side, aList[I].Loc)) then
   begin
     spots[myCount] := I;
     Inc(myCount);
   end;
 
-  Result := (myCount > 0);
-  if Result then
+  Result := (myCount > 0) or staysHere;
+  if myCount > 0 then
     Loc := aList[spots[KaMRandom(myCount{$IFDEF DBG_RNG_SPY}, 'TKMUnitWorker.PickRandomSpot'{$ENDIF})]];
 end;
 

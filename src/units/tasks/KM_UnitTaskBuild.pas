@@ -1023,7 +1023,8 @@ begin
           //Walk away from building site, before we get trapped when house becomes stoned
           OutOfWay := gTerrain.GetOutOfTheWay(fUnit, KMPOINT_ZERO, tpWalk);
           //GetOutOfTheWay can return the input position (GetPosition in this case) if no others are possible
-          if KMSamePoint(OutOfWay, KMPOINT_ZERO) or KMSamePoint(OutOfWay, Position) then
+          if KMSamePoint(OutOfWay, KMPOINT_ZERO) or KMSamePoint(OutOfWay, Position)
+          or (gTerrain.WallCount > 0) then //When the house closes a gap in a wall only one side is the right one
             OutOfWay := fHouse.PointBelowEntrance; //Don't get stuck in corners
           SetActionWalkToSpot(OutOfWay);
           fHouseNeedsWorker := False; //House construction no longer needs the worker to continue
