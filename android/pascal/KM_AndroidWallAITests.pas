@@ -368,6 +368,202 @@ begin
 end;
 
 
+// A gate right before the house, and a breach so far away that it is faster to break the gate: 108 tiles there and as many back. The first group shuts the
+// gate, the second one comes when it is shut already. Nobody walks to the breach. One that is not so far away they take
+procedure ComputerFarBreach;
+const
+  MAP_SIZE = 128;
+  GATE_Y = 12;
+  MAX_TICKS = 2500;
+  SECOND_GROUP = 250;
+
+  procedure Play(aBreachY: Integer);
+  var
+    I, K, farthest, health: Integer;
+    store: TKMHouse;
+    groups: array [0..1] of TKMUnitGroup;
+  begin
+    StartArena(SIEGE_MISSION, MAP_SIZE);
+    gHands[COMPUTER].HandType := hndComputer;
+    gHands[COMPUTER].AI.Setup.AutoBuild := False;
+    AddBarrier(0, BARRIER_X, [GATE_Y]);
+    WallAt(BARRIER_X, aBreachY).Demolish(0, True);
+    health := WallHealth(0);
+    store := gHands[0].AddHouse(htStore, BARRIER_X + 14, GATE_Y, False);
+    for I := 0 to High(groups) do
+      groups[I] := gHands[COMPUTER].AddUnitGroup(utSwordFighter, KMPoint(12 - 6 * I, GATE_Y), dirE, 3, 9);
+    PlayOn;
+    groups[0].OrderAttackHouse(store, True);
+    farthest := 0;
+    while not store.IsDestroyed do
+    begin
+      Check(Tick < MAX_TICKS, 'breach at %d: after %d ticks they are at %s and %s', [aBreachY, Tick, groups[0].Position.ToString, groups[1].Position.ToString]);
+      PlayOn;
+      if Tick = SECOND_GROUP then
+        groups[1].OrderAttackHouse(store, True);
+      for I := 0 to High(groups) do
+        for K := 0 to groups[I].Count - 1 do
+          farthest := Max(farthest, groups[I].Members[K].Position.Y);
+    end;
+    if aBreachY > GATE_Y + 50 then
+      Check((farthest < GATE_Y + 20) and (WallHealth(0) < health), 'somebody walks to %d, on the way to the breach at %d', [farthest, aBreachY])
+    else
+      Check(WallHealth(0) = health, 'they attack the wall, although there is a breach at %d', [aBreachY]);
+    TestMeasure('breach %d tiles from the gate: store destroyed after %d ticks', [aBreachY - GATE_Y, Tick]);
+  end;
+
+begin
+  Play(120);
+  Play(40);
+end;
+
+
+// Three pieces close a pass. The next pass, with three more pieces, is only a few tiles away, but a long ridge lies before the wall between the two.
+// Riders who find no free piece in the first pass wait there, and don't go around the ridge
+procedure ComputerBesideRocks;
+const
+  PASS_1 = 22; // The middle of it
+  PASS_2 = 27;
+  RIDGE_Y = 25;
+  RIDGE_LEFT = 5;
+  MAX_TICKS = 2500;
+var
+  X, Y, rock, K, farthest: Integer;
+  store: TKMHouse;
+  riders: TKMUnitGroup;
+begin
+  StartWar;
+  rock := GetRock;
+  for Y := 1 to gTerrain.MapY - 1 do
+    if not InRange(Y, PASS_1 - 1, PASS_1 + 1) and not InRange(Y, PASS_2 - 1, PASS_2 + 1) then
+      Check(gTerrain.ScriptTrySetTileObject(BARRIER_X, Y, rock), 'no rock at %d', [Y]);
+  for X := RIDGE_LEFT to BARRIER_X - 1 do
+    Check(gTerrain.ScriptTrySetTileObject(X, RIDGE_Y, rock), 'no rock at %d', [X]);
+  AddWalls(0, BARRIER_X, PASS_1 - 1, BARRIER_X, PASS_1 + 1);
+  AddWalls(0, BARRIER_X, PASS_2 - 1, BARRIER_X, PASS_2 + 1);
+  store := gHands[0].AddHouse(htStore, 48, PASS_1, False);
+  riders := gHands[COMPUTER].AddUnitGroup(utKnight, KMPoint(20, PASS_1 - 3), dirE, 4, 14);
+  PlayOn;
+  riders.OrderAttackHouse(store, True);
+  farthest := 0;
+  while gTerrain.WallCount = 6 do
+  begin
+    Check(Tick < MAX_TICKS, 'the wall still stands', []);
+    PlayOn;
+    for K := 0 to riders.Count - 1 do
+      farthest := Max(farthest, riders.Members[K].Position.Y);
+  end;
+  Check(farthest < RIDGE_Y, 'somebody rides around the ridge', []);
+  TestMeasure('first piece after %d ticks, all riders stay in their pass', [Tick]);
+end;
+
+
+// Archers can't harm a wall. As long as there are others who can, they wait behind them, also when those come later. When nobody is left they go home,
+// and the gate where they stood opens. On the way there without a post for them, too
+procedure ComputerArchersLeft;
+const
+  HOME: TKMPoint = (X: 8; Y: 12);
+  GATE_Y = 40;
+  MAX_TICKS = 2500;
+  HOME_RADIUS = 12;
+
+  procedure Play(aHasSwords, aHasPost: Boolean);
+  var
+    start: Integer;
+    what: string;
+    archers, swords: TKMUnitGroup;
+    store: TKMHouse;
+  begin
+    what := Format('%s, %s', [IfThen(aHasSwords, 'with swords', 'alone'), IfThen(aHasPost, 'with a post', 'without a post')]);
+    StartWar;
+    AddBarrier(0, BARRIER_X, [GATE_Y]);
+    store := gHands[0].AddHouse(htStore, 54, GATE_Y, False);
+    gHands[COMPUTER].AddHouse(htStore, HOME.X, HOME.Y - 1, False);
+    if aHasPost then
+      gHands[COMPUTER].AI.General.DefencePositions.Add(KMPointDir(HOME.X + 3, HOME.Y + 6, dirE), gtRanged, 10, dtFrontLine);
+    archers := gHands[COMPUTER].AddUnitGroup(utBowman, KMPoint(BARRIER_X - 6, GATE_Y), dirE, 3, 6);
+    PlayOn;
+    archers.OrderAttackHouse(store, True);
+    if aHasSwords then
+    begin
+      swords := gHands[COMPUTER].AddUnitGroup(utSwordFighter, KMPoint(6, GATE_Y + 10), dirE, 3, 9);
+      swords.OrderAttackHouse(store, True);
+      while swords.Position.X < BARRIER_X - 3 do
+      begin
+        Check(Tick < MAX_TICKS, '%s: the swords do not come', [what]);
+        PlayOn;
+        Check(KMLength(archers.Position, KMPoint(BARRIER_X, GATE_Y)) < HOME_RADIUS, '%s: the archers leave although there are others', [what]);
+      end;
+      swords.KillGroup;
+    end;
+    start := Tick;
+    while (KMLength(archers.Position, HOME) > HOME_RADIUS) or WallAt(BARRIER_X, GATE_Y).IsShut do
+    begin
+      Check(Tick - start < MAX_TICKS, '%s: after %d ticks the archers are at %s, the gate is %s', [what, Tick - start, archers.Position.ToString,
+            IfThen(WallAt(BARRIER_X, GATE_Y).IsShut, 'shut', 'open')]);
+      PlayOn;
+    end;
+    TestMeasure('%s: the archers are at home %d ticks later', [what, Tick - start]);
+  end;
+
+begin
+  Play(False, True);
+  Play(True, True);
+  Play(True, False);
+end;
+
+
+// Many men queue before a breach of one piece. The machines make it wider meanwhile
+procedure ComputerWidensBreach;
+const
+  WALL_X = 34;
+  SWORDS = 9; // Groups of 12
+  MAX_TICKS = 3000;
+var
+  I, K, pieces, first, shots, idle, men: Integer;
+  store: TKMHouse;
+  machines: TKMUnitGroup;
+
+  function CountOutside: Integer;
+  begin
+    Result := CountSoldiers(COMPUTER, 1, WALL_X) - machines.Count;
+  end;
+
+begin
+  StartWar;
+  AddWalls(0, WALL_X, 1, WALL_X, gTerrain.MapY - 1);
+  pieces := gTerrain.WallCount;
+  store := gHands[0].AddHouse(htStore, WALL_X + 20, MID_Y - 1, False);
+  for I := 0 to SWORDS - 1 do
+    gHands[COMPUTER].AddUnitGroup(utSwordFighter, KMPoint(12 - 6 * (I mod 2), 14 + 4 * I), dirE, 3, 12);
+  machines := gHands[COMPUTER].AddUnitGroup(utCatapult, KMPoint(20, MID_Y), dirE, 3, 3);
+  PlayOn;
+  for I := 0 to gHands[COMPUTER].UnitGroups.Count - 1 do
+    gHands[COMPUTER].UnitGroups[I].OrderAttackHouse(store, True);
+  while gTerrain.WallCount = pieces do
+  begin
+    Check(Tick < MAX_TICKS, 'the wall still stands', []);
+    PlayOn;
+  end;
+
+  first := Tick;
+  men := CountOutside;
+  shots := 0;
+  idle := 0;
+  while not store.IsDestroyed do
+  begin
+    Check(Tick < MAX_TICKS, 'the store stands, %d men are still outside', [CountOutside]);
+    PlayOn;
+    for K := 0 to machines.Count - 1 do
+      Inc(shots, Ord(machines.Members[K].LastShootTime = gGame.Params.Tick));
+    Inc(idle, Ord(machines.FlagBearer.IsIdle));
+  end;
+  TestMeasure('breach after %d ticks, store destroyed %d later by %d of %d men; the machines shot %d times meanwhile and had nothing to do for %d ticks; %d pieces broken, %d own men lost',
+              [first, Tick - first, men - CountOutside, men, shots, idle, pieces - gTerrain.WallCount, SWORDS * 12 - CountSoldiers(COMPUTER, 1, 63) + machines.Count]);
+  Check((shots > 0) and (pieces - gTerrain.WallCount > 1), 'the machines do not widen the breach', []);
+end;
+
+
 // The attack of an army with soldiers, archers and siege machines on a town far behind its wall. The machines shoot at the wall, the archers wait
 // behind the others, and in the end all of them are in the town
 procedure ComputerArmy;
@@ -583,7 +779,10 @@ begin
     end;
 
     if isHuman then
+    begin
       gHands[COMPUTER].HandType := hndHuman;
+      rider.FlagBearer.HitPointsInvulnerable := True; // Archers who wait at the gate shoot over it
+    end;
     for I := 0 to GROUPS - 1 do
       army[I].OrderAttackHouse(gHands[0].FindHouse(htStore), True);
     start := Tick;
@@ -1413,6 +1612,10 @@ initialization
   AddTest('walls computer detour', ComputerDetour);
   AddTest('walls computer at gates', ComputerAtGates);
   AddTest('walls computer in the gate', ComputerInGate);
+  AddTest('walls computer far breach', ComputerFarBreach);
+  AddTest('walls computer beside rocks', ComputerBesideRocks);
+  AddTest('walls computer archers left', ComputerArchersLeft);
+  AddTest('walls computer widens a breach', ComputerWidensBreach);
   AddTest('walls computer army', ComputerArmy);
   AddTest('walls computer breach', ComputerBreach);
   AddTest('walls computer archers first', ComputerArchersFirst);
