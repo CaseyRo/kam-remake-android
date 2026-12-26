@@ -57,6 +57,7 @@ type
     property FOWIndex: TKMHandID read fFOWIndex write SetFOWIndex;
     property FogOfWar: TKMFogOfWarCommon read fFogOfWar;
     property LastSpecSelectedEntity: TKMHandEntity read GetLastSpecSelectedEntity;
+    function WallTopCell: TKMPoint;
     function HitTestCell(const aFallenWall: TKMPoint): TKMPoint;
     function HitTestCursor(aIncludeAnimals: Boolean = False): TKMHandEntity;
     function HitTestCursorWGroup(aIncludeAnimals: Boolean = False): TKMHandEntity;
@@ -72,12 +73,13 @@ type
 
 implementation
 uses
+  Math,
   KM_Entity, KM_HandEntityHelper,
   KM_GameParams, KM_Cursor,
   KM_HandsCollection, KM_HandTypes,
   KM_Units, KM_UnitGroup, KM_UnitWarrior, KM_Houses,
   KM_CommonUtils,
-  KM_GameTypes, KM_Terrain,
+  KM_GameTypes, KM_ResHouses, KM_Terrain,
   KM_Main;
 
 
@@ -193,21 +195,27 @@ begin
 end;
 
 
-//The Cell that the player means. A wall rises above the ground and hides a part of the Cell behind it, there he means the wall.
+//Walls rise above the ground. This is the Cell where one has to stand to have its top under the cursor
+function TKMSpectator.WallTopCell: TKMPoint;
+var
+  Y: Single;
+begin
+  Y := gTerrain.ConvertCursorToMapCoord(gCursor.Float.X, gTerrain.RenderFlatToHeight(gCursor.Float).Y + WALL_HEIGHT);
+  Result := KMPoint(gCursor.Cell.X, EnsureRange(Round(Y + 0.5), 1, gTerrain.MapY - 1));
+end;
+
+
+//The Cell that the player means. When a wall hides the one under the cursor, he means the wall.
 //aFallenWall is one that he just tore down (KMPOINT_ZERO if none), it counts as long as the cursor stays where it was
 function TKMSpectator.HitTestCell(const aFallenWall: TKMPoint): TKMPoint;
-const
-  WALL_HEIGHT = 0.65; //In Cells, see TKMHouseWall.Paint
 var
-  I: Integer;
+  Y: Integer;
 begin
-  //On a steep slope it reaches the second Cell behind it
-  for I := 2 downto 1 do
+  //Of all the walls that reach up to the cursor the southern one is in front
+  for Y := WallTopCell.Y downto gCursor.Cell.Y + 1 do
   begin
-    Result := KMPoint(gCursor.Cell.X, gCursor.Cell.Y + I);
-    if ((Result = aFallenWall) or (gTerrain.TileInMapCoords(Result) and (gTerrain.Land^[Result.Y, Result.X].TileLock = tlWall)))
-    and (gTerrain.FlatToHeight(gCursor.Float.X, Result.Y - 1) - gTerrain.FlatToHeight(gCursor.Float).Y < WALL_HEIGHT) then
-      Exit;
+    Result := KMPoint(gCursor.Cell.X, Y);
+    if (Result = aFallenWall) or gTerrain.TileHasHighWall(Result.X, Result.Y) then Exit;
   end;
   Result := gCursor.Cell;
 end;
@@ -219,7 +227,7 @@ var
 begin
   P := gCursor.Cell;
   //The wall in front of an open gate hides most of it. The gate has more to select it for, so it gets all of its Cell
-  if not gTerrain.TileInMapCoords(P) or (gTerrain.Land^[P.Y, P.X].TileLock <> tlGate) then
+  if not gTerrain.TileHasWall(P.X, P.Y) or gTerrain.TileHasHighWall(P.X, P.Y) then
     P := HitTestCell(KMPOINT_ZERO);
   Result := gHands.HousesHitTest(P.X, P.Y);
 end;

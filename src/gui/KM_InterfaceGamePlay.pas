@@ -3835,8 +3835,8 @@ begin
         cmWall,
         cmErase:  begin
                     fLastDragPoint := KMPOINT_ZERO; // It is still set when the last drag ended over a control
-                    if fWallTool.Press(P) then
-                      fLastDragPoint := P; // For MouseUp there is nothing left to erase here
+                    if fWallTool.Press then
+                      fLastDragPoint := gCursor.AdjustedCell; // For MouseUp there is nothing left to erase here
                   end;
       end;
   end;
@@ -3973,13 +3973,14 @@ begin
   end;
 
   UpdateGameCursor(X,Y,Shift);
+  fWallTool.Locate;
 
   if ssLeft in Shift then // Only allow placing of roads etc. with the left mouse button
   begin
-    P := gCursor.Cell; // Get cursor position tile-wise
+    P := gCursor.AdjustedCell; // Get cursor position tile-wise
     if gMySpectator.Hand.FogOfWar.CheckTileRevelation(P.X, P.Y) > 0 then
     begin
-      wallErased := fWallTool.DragTo(P); // First, what is here now may be a wall or a plan of it
+      wallErased := fWallTool.Drag; // First, what is here now may be a wall or a plan of it
       case gCursor.Mode of
         cmRoad:   HandleFieldLMBDrag(P, ftRoad);
         cmField:  HandleFieldLMBDrag(P, ftCorn);
@@ -4209,7 +4210,7 @@ begin
             cmErase:
               if KMSamePoint(fLastDragPoint, KMPOINT_ZERO) then
               begin
-                P := gMySpectator.HitTestCell(KMPOINT_ZERO);
+                P := gCursor.AdjustedCell;
                 H := gMySpectator.Hand.HousesHitTest(P.X, P.Y);
                 // Ask wherever player wants to destroy own house (don't ask about houses that are not started, they are removed below)
                 if H <> nil then

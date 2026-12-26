@@ -92,9 +92,12 @@ Everywhere else the game must play tick for tick as before.
 - **The panel** (`KM_GUIGameHouse.pas`) has the title "Wall" or "Gate", health, repair and demolishing. Repair is switched for the whole wall that hangs
   together, the state of a gate for the whole gate (`TKMHouseWall.GetConnected`). Demolishing takes this piece only, without a question. The three states
   have pictures of their own (`GATE_MODES`): those of the delivery modes are doors in the original look, but wheelbarrows in the Friendly Mod.
-- **A wall is higher than the ground**, by 0.65 tile, and hides that much of the tile behind it. There a tap selects the wall, an order attacks it and the
-  eraser tears it down, and not what is on the hidden tile (`TKMSpectator.HitTestCell`). An open gate lies on the ground and may be hidden itself. A tap
-  on its tile always selects the gate. Drawing goes by the ground, where the plans are.
+- **A wall is higher than the ground**, by 0.65 tile (`WALL_HEIGHT`), and hides that much of the tile behind it. There a tap selects the wall, an order
+  attacks it and the eraser tears it down, and not what is on the hidden tile (`TKMSpectator.HitTestCell`). An open gate lies on the ground and may be
+  hidden itself. A tap on its tile always selects the gate.
+- **Drawing on at a finished wall**: a line goes by the ground, where the plans are. But when it begins on top of a wall, beside its end or in a breach, it
+  goes where its own top will be under the finger (`TKMWallTool.Locate`, the way from tile to tile is in `gCursor.DragOffset`). On the ground there is
+  the tile behind the wall. A piece there looks as if it closed the wall, but only touches it at a corner, and everybody can pass.
 - **The words** are in English, Dutch and German, English for all other languages: `WallText` (`res/KM_ResWallTexts.pas`).
 - Plans of walls make no sound of their own in `TKMHand`. The tool makes one for all tiles of a movement.
 
@@ -108,8 +111,8 @@ is inside a wall and that the terrain and the houses agree about the walls, now 
 usual test (194 items) fails when a player can build walls in the wrong mission, or when a mission no longer ends like before.
 
 The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
-over the sidebar and beside the map, two fingers, the eraser, the top of a wall, the limit, every reason, the panel, the length of the words, a replay, and
-lines at random.
+over the sidebar and beside the map, two fingers, the eraser, the top of a wall, drawing on at a finished wall, the limit, every reason, the panel, the
+length of the words, a replay, and lines at random.
 
 More tests go into units of their own: `AddTest` in the initialization, and the name of the unit in `android/pascal/kamcore.lpr`.
 

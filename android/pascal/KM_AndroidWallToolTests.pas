@@ -482,6 +482,79 @@ begin
 end;
 
 
+// What begins on a finished wall, beside its end or in a breach goes on in line with it. One tile behind the wall it would leave a hole
+procedure WallsToolGoOn;
+const
+  Y = 30;
+
+  procedure CheckLine(aX1, aX2, aY: Integer; const aWhat: string);
+  var
+    X: Integer;
+  begin
+    for X := aX1 to aX2 do
+      Check(IsPlanned(X, aY), 'no piece at %d:%d %s', [X, aY, aWhat]);
+    Check(PlanCount = aX2 - aX1 + 1, '%d pieces %s, should be %d', [PlanCount, aWhat, aX2 - aX1 + 1]);
+    RemoveAllPlans;
+  end;
+
+  procedure RemoveWall(aX, aY: Integer);
+  begin
+    gGame.GameInputProcess.CmdBuild(gicBuildRemoveHouse, KMPoint(aX, aY));
+  end;
+
+var
+  mouse: Boolean;
+begin
+  for mouse := False to True do
+  begin
+    StartArena;
+    PlayOn;
+    LookAt(32, 32);
+    AddWalls(0, 24, Y, 34, Y);
+    AddWalls(0, 42, Y - 4, 42, Y + 4);
+    ChooseTool(cmWall);
+
+    DragTo([PixelsOnTopOf(34, Y), PixelsOnTopOf(39, Y)], mouse);
+    Check(gCursor.AdjustedCell = KMPoint(39, Y), 'the marker is on %s', [gCursor.AdjustedCell.ToString]);
+    CheckLine(35, 39, Y, 'from the top of a wall');
+    DragTo([PixelsOnTopOf(23, Y), PixelsOnTopOf(20, Y)], mouse);
+    CheckLine(20, 23, Y, 'from beside the top of a wall');
+    DragTo([PixelsOnTopOf(34, Y), PixelsOnTopOf(42, Y)], mouse);
+    CheckLine(35, 41, Y, 'from the top of a wall to that of another one');
+    DragTo([PixelsOnTopOf(42, Y - 4), PixelsOnTopOf(39, Y - 4)], mouse);
+    CheckLine(39, 41, Y - 4, 'from the top of the northern end of a wall');
+    DrawOver([KMPoint(34, Y), KMPoint(39, Y)], mouse);
+    CheckLine(35, 39, Y, 'from the foot of a wall');
+    DrawOver([KMPoint(20, Y), KMPoint(23, Y)], mouse);
+    CheckLine(20, 23, Y, 'to the foot of a wall');
+
+    // The same place twice plans the piece and erases it again
+    RemoveWall(28, Y);
+    DragTo([PixelsOnTopOf(28, Y)], mouse);
+    Check(IsPlanned(28, Y) and (PlanCount = 1), 'a tap does not close the breach', []);
+    DragTo([PixelsOnTopOf(28, Y)], mouse);
+    Check(PlanCount = 0, 'the second tap does not erase the plan', []);
+    DrawOver([KMPoint(28, Y)], mouse);
+    CheckLine(28, 28, Y, 'by a tap on the ground of the breach');
+    RemoveWall(42, Y - 1);
+    DragTo([PixelsOnTopOf(42, Y - 1)], mouse);
+    Check(IsPlanned(42, Y - 1) and (PlanCount = 1), 'a tap does not close the breach in a wall from north to south', []);
+    RemoveAllPlans;
+
+    // A plan that one sees there goes first
+    PlanWalls(35, Y - 1, 35, Y - 1);
+    DragTo([PixelsOnTopOf(35, Y)], mouse);
+    Check(PlanCount = 0, 'the plan beside the end of a wall is not erased', []);
+
+    // Behind the wall, where one sees the ground, he plans on the ground
+    DrawOver([KMPoint(26, Y - 2), KMPoint(26, Y - 3)], mouse);
+    Check(IsPlanned(26, Y - 2) and IsPlanned(26, Y - 3) and (PlanCount = 2), 'the ground behind a wall', []);
+    RemoveAllPlans;
+  end;
+  TestMeasure('in line with the wall from its top, from its foot, from beside it and in a breach', []);
+end;
+
+
 // Two pieces are left, so the third one is refused. One less, and there is room for one again
 procedure WallsToolLimit;
 const
@@ -844,6 +917,7 @@ initialization
   AddTest('walls tool two fingers', WallsToolTwoFingers);
   AddTest('walls tool eraser', WallsToolEraser);
   AddTest('walls tool on top', WallsToolOnTop);
+  AddTest('walls tool go on', WallsToolGoOn);
   AddTest('walls tool limit', WallsToolLimit);
   AddTest('walls tool reasons', WallsToolReasons);
   AddTest('walls tool panel', WallsToolPanel);

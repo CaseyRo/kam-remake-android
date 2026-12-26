@@ -15,6 +15,7 @@ type
     fLoc: TKMPoint;       // Where the stretch ends that is being drawn, or that was the last one
     fPieceCount: Integer; // Planned in this stretch
     fGaps: TKMPointList;  // Tiles of this stretch without a piece, except where nobody can walk anyway
+    fIsOnTop: Boolean;    // This stretch goes where its top is to be under the mouse, not where it is to stand
     fFallen: TKMPoint;    // The finished piece that this movement erased last
     fMadeSound: Boolean;
     procedure MakeSound(aSound: TKMSoundEffectOriginal; aVolume: Single = 1);
@@ -27,9 +28,12 @@ type
     constructor Create;
     destructor Destroy; override;
 
-    // Both return True if they erased something. aLoc is the tile under the mouse. When the eraser is on a wall that hides it, they change it to that of the wall
-    function Press(var aLoc: TKMPoint): Boolean;
-    function DragTo(var aLoc: TKMPoint): Boolean;
+    // When the mouse has moved. The other methods act on the tile where that puts the tool: gCursor.AdjustedCell
+    procedure Locate;
+
+    // Both return True if they erased something
+    function Press: Boolean;
+    function Drag: Boolean;
     procedure Release;
 
     procedure Paint(aViewport: TKMViewport);
@@ -246,41 +250,74 @@ begin
 end;
 
 
-function TKMWallTool.Press(var aLoc: TKMPoint): Boolean;
+// Finished walls rise above the ground, so the tile that the player means is not always the one under the mouse
+procedure TKMWallTool.Locate;
+var
+  loc: TKMPoint;
+
+  function IsHigh(aX, aY: Integer): Boolean;
+  begin
+    Result := gTerrain.TileHasHighWall(loc.X + aX, loc.Y + aY);
+  end;
+
+begin
+  if not (gCursor.Mode in [cmWall, cmErase]) then Exit;
+
+  if gCursor.Mode = cmErase then
+    loc := gMySpectator.HitTestCell(fFallen)
+  else
+  begin
+    loc := gMySpectator.WallTopCell;
+
+    // Whoever begins on top of a wall, beside its end or in a breach wants to go on with it, at the height of its top.
+    // On the ground there is the tile behind the wall. A piece there looks as if it closed the wall, but only touches it at a corner
+    if not fIsDown then
+      fIsOnTop := IsHigh(0, 0)
+                  or ((WhyNoWall(loc) = wtxNone) and not IsPlanned(gCursor.Cell)
+                      and (IsHigh(-1, 0) or IsHigh(1, 0) or (IsHigh(0, -1) and IsHigh(0, 1))));
+
+    if not fIsOnTop then
+      loc := gCursor.Cell;
+  end;
+
+  gCursor.DragOffset := KMPointSubtract(loc, gCursor.Cell);
+end;
+
+
+function TKMWallTool.Press: Boolean;
 begin
   if gGameParams.IsReplayOrSpectate then Exit(False);
+
+  Release; // The last one may have been outside of the window
+  Locate;  // The last click may have changed something here
 
   fIsDown := True;
   fPieceCount := 0;
   fGaps.Clear;
-  fFallen := KMPOINT_ZERO;
   fMadeSound := False;
 
-  if gCursor.Mode = cmErase then
-    aLoc := gMySpectator.HitTestCell(fFallen)
-  else
-  if IsPlanned(aLoc) then
-    gCursor.Tag1 := Byte(cfmErase) // As with roads: whoever starts on a plan erases
-  else
-    gCursor.Tag1 := Byte(cfmPlan);
+  if gCursor.Mode = cmWall then
+    if IsPlanned(gCursor.AdjustedCell) then
+      gCursor.Tag1 := Byte(cfmErase) // As with roads: whoever starts on a plan erases
+    else
+      gCursor.Tag1 := Byte(cfmPlan);
 
-  Result := DoTile(aLoc);
+  Result := DoTile(gCursor.AdjustedCell);
 end;
 
 
-function TKMWallTool.DragTo(var aLoc: TKMPoint): Boolean;
+function TKMWallTool.Drag: Boolean;
 var
-  from: TKMPoint;
+  from, target: TKMPoint;
 begin
   Result := False;
   if not fIsDown then Exit;
 
-  if gCursor.Mode = cmErase then
-    aLoc := gMySpectator.HitTestCell(fFallen);
   fMadeSound := False;
   from := fLoc;
-  while fLoc <> aLoc do
-    if DoTile(NextLoc(from, aLoc)) then
+  target := gCursor.AdjustedCell;
+  while fLoc <> target do
+    if DoTile(NextLoc(from, target)) then
       Result := True;
 end;
 
@@ -288,6 +325,7 @@ end;
 procedure TKMWallTool.Release;
 begin
   fIsDown := False;
+  fFallen := KMPOINT_ZERO;
 
   // cfmPlan stays until another tool is chosen, so that the player can read how long the stretch is and why it has gaps
   if (gCursor.Mode = cmWall) and (gCursor.Tag1 = Byte(cfmErase)) then
@@ -295,19 +333,21 @@ begin
 end;
 
 
-// What the player should know about the tile under the mouse and about the stretch that ends there
+// What the player should know about the tile of the tool and about the stretch that ends there
 function TKMWallTool.GetText: UnicodeString;
 var
+  loc: TKMPoint;
   text: TKMWallText;
   isStretch: Boolean;
 begin
   Result := '';
   if gCursor.Tag1 = Byte(cfmErase) then Exit;
 
-  isStretch := (gCursor.Tag1 = Byte(cfmPlan)) and (gCursor.Cell = fLoc);
+  loc := gCursor.AdjustedCell;
+  isStretch := (gCursor.Tag1 = Byte(cfmPlan)) and (loc = fLoc);
 
-  text := WhyNoWall(gCursor.Cell);
-  if (text = wtxNone) and gTerrain.TileHasRoad(gCursor.Cell) and not gTerrain.TileHasWall(gCursor.Cell.X, gCursor.Cell.Y) then
+  text := WhyNoWall(loc);
+  if (text = wtxNone) and gTerrain.TileHasRoad(loc) and not gTerrain.TileHasWall(loc.X, loc.Y) then
     text := wtxBecomesGate;
   if (text = wtxNone) and isStretch and (fGaps.Count > 0) then
     text := WhyNoWall(fGaps.Last);
@@ -359,7 +399,7 @@ begin
 
   // Looks like the hints of the buttons
   size := gRes.Fonts[TEXT_FONT].GetTextSize(text);
-  P := ToScreen(gCursor.Cell);
+  P := ToScreen(gCursor.AdjustedCell);
   P.X := EnsureRange(P.X - size.X div 2, aViewport.ViewRect.Left + PAD_X, aViewport.ViewRect.Right - size.X - PAD_X);
   P.Y := Max(P.Y - ABOVE - size.Y, PAD_Y);
   TKMRenderUI.WriteBevel(P.X - PAD_X, P.Y - PAD_Y, size.X + 2 * PAD_X, size.Y + PAD_Y, 0.5, 0.5);

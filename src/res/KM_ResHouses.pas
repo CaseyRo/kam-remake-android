@@ -15,6 +15,7 @@ const
 
   // Walls (htWall) are not in houses.dat. Their numbers are first values, see Docs/walls.md
   WALL_STONE_COST = 2; // A road tile costs 1
+  WALL_HEIGHT = 0.65;  // In tiles. How far the picture of a wall rises above the ground
   WALL_HEALTH = 150;   // Houses have 50 per piece of material
   WALL_SIGHT = 7;      // A gate only notices enemies on tiles that its owner sees
 

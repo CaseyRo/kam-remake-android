@@ -1684,7 +1684,7 @@ begin
     cmNone:       ;
     cmErase:      if not gGameParams.IsMapEditor then
                   begin
-                    P := gMySpectator.HitTestCell(KMPOINT_ZERO);
+                    P := gCursor.AdjustedCell;
                     if ((gMySpectator.Hand.Constructions.FieldworksList.HasFakeField(P) <> ftNone)
                         or gMySpectator.Hand.Constructions.HousePlanList.HasPlan(P)
                         or (gMySpectator.Hand.HousesHitTest(P.X, P.Y) <> nil))
@@ -1707,14 +1707,17 @@ begin
                     RenderWireTile(P, icCyan) // Cyan quad
                   else
                     RenderSpriteOnTile(P, TC_BLOCK);       // Red X
-    cmWall:       if (WhyNoWall(P) = wtxNone) and (gCursor.Tag1 <> Ord(cfmErase)) then
-                  begin
-                    RenderWireTile(P, icCyan); // Cyan quad
-                    if gTerrain.TileHasRoad(P) then
-                      RenderSpriteOnTile(P, TC_ENTRANCE); // It becomes a gate
-                  end
-                  else
-                    RenderSpriteOnTile(P, TC_BLOCK);       // Red X
+    cmWall:       begin
+                    P := gCursor.AdjustedCell;
+                    if (WhyNoWall(P) = wtxNone) and (gCursor.Tag1 <> Ord(cfmErase)) then
+                    begin
+                      RenderWireTile(P, icCyan); // Cyan quad
+                      if gTerrain.TileHasRoad(P) then
+                        RenderSpriteOnTile(P, TC_ENTRANCE); // It becomes a gate
+                    end
+                    else
+                      RenderSpriteOnTile(P, TC_BLOCK); // Red X
+                  end;
     cmHouses:     RenderWireHousePlan(KMPointAdd(P, gCursor.DragOffset), TKMHouseType(gCursor.Tag1)); // Cyan quads and red Xs
     cmBrush:      RenderForegroundUI_Brush;
     cmTiles:      if gCursor.MapEdDir in [0..3] then

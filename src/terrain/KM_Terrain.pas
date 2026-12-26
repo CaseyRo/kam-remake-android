@@ -265,6 +265,7 @@ type
 
     property WallCount: Integer read fWallCount; //Everything that only matters when there are walls should ask for this first
     function TileHasWall(X, Y: Integer): Boolean;
+    function TileHasHighWall(X, Y: Integer): Boolean;
 
     function UnitsHitTest(X, Y: Integer): Pointer;
     function UnitsHitTestF(const aLoc: TKMPointF): Pointer;
@@ -1660,6 +1661,13 @@ end;
 function TKMTerrain.TileHasWall(X, Y: Integer): Boolean;
 begin
   Result := (fWallCount > 0) and TileInMapCoords(X, Y) and (Land^[Y, X].TileLock in [tlWall, tlGate]);
+end;
+
+
+//The same without the open gates, those lie on the ground
+function TKMTerrain.TileHasHighWall(X, Y: Integer): Boolean;
+begin
+  Result := TileHasWall(X, Y) and (Land^[Y, X].TileLock = tlWall);
 end;
 
 
