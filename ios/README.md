@@ -44,9 +44,15 @@ App icon: put a 1024 x 1024 `icon-1024.png` into `ios/host/Assets.xcassets/AppIc
   single maps. Campaigns can run side by side, each with its own data folder: FPC locks every file it opens. Check that
   the log has no "OpenAL could not be initialized": without sound the test skips the script sounds.
 - The self-test starts every mission with the same random seed and only counts its own ticks, so it plays the same game every time. Each result
-  line ends with the seed after the last tick: equal in two builds means that the change between them did not alter that mission.
-- `ios/selftest_mac.sh <out dir>` runs all of it in parallel; `ios/play_mac.sh <dir> start`, then `"tap X Y" "shot name"`,
-  plays and photographs the game.
+  line ends with the seed after the last tick and a checksum of all units and houses: equal in two builds means that the change between
+  them did not alter that mission.
+- `ios/selftest_mac.sh <out dir>` runs all of it in parallel, 200 ticks per item. With `long` after the folder it plays 6000 ticks, in which
+  the computer players build and fight. Both compare every item with `android/pascal/selftest_base.txt`, the game before the siege weapons,
+  and fail when a mission without siege weapons plays differently. After an upstream merge or a change to the simulation, look at
+  each difference, then copy `<out dir>/states.txt` of both runs into that file.
+- `ios/selftest_mac.sh <out dir> siege` only checks the siege weapons against `Docs/siege-weapons.md` and prints what it measured
+  (`"only:siege melee"`: one of the tests).
+- `ios/play_mac.sh <dir> start`, then `"tap X Y" "shot name"`, plays and photographs the game.
 - `KAM_STDIN=1 ./mactest <data dir>` takes `tap X Y`, `right X Y`, `key VK` and `shot FILE.ppm` from stdin;
   `KAM_SIZE=2266x1488 KAM_DENSITY=2` gives the interface size and fonts of an iPad mini.
 - FPC 3.2.2 has no inline variables and no `System.` unit names; upstream uses both, so check for them after a merge.

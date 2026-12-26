@@ -8,6 +8,8 @@ unit KM_AndroidSelfTest;
 //   maps           - every single player map and tutorial
 //   all            - campaigns-all + maps
 //   only:<text>    - items of 'all' whose name contains <text> (e.g. only:Isles of Sydrian)
+//   long:<text>    - the same with 6000 ticks per item, enough for the computer players to build, train and attack
+//   siege          - the siege workshop, the catapult and the ballista against Docs/siege-weapons.md; one of them: only:siege melee
 interface
 
 procedure SelfTestStart(const aMode: string);
@@ -17,17 +19,28 @@ procedure SelfTestFrame;
 
 implementation
 uses
-  Classes, SysUtils, StrUtils, Math,
-  KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonUtils,
+  Classes, SysUtils, StrUtils, Math, TypInfo, KromUtils,
+  KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonClasses, KM_CommonUtils,
+  KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection, KM_ResTypes,
+  KM_Hand, KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
+  KM_UnitTaskAttackHouse, KM_GameInputProcess, KM_Points, KM_FileIO, KM_Resource, KM_ResUnits,
   KMAndroidHost, KMAndroidLog;
 
 const
   TICKS_PER_ITEM = 200;   // 20 s of game time at normal speed: mission start, AI and scripts run
+  TICKS_PER_LONG_ITEM = 6000;
   TICKS_PER_FRAME = 20;   // fast forward, but still render every frame
   MAX_ITEM_TIME_MS = 120000;
 
+  SIEGE_TESTS: array [0..11] of string = (
+    'workshop', 'flag', 'catapult at a house', 'ballista at a house', 'catapult at soldiers', 'ballista at soldiers', 'melee', 'hunger',
+    'save and load', 'availability', 'TPR 13', 'computer player');
+  SIEGE_SAVE = 'siegetest'; // Folder in Saves for what the siege tests write
+
 type
-  TKMTestKind = (tkCampaign, tkMap);
+  TKMTestKind = (tkCampaign, tkMap, tkSiege);
+
+  ESiegeTest = class(Exception); // Something is not as Docs/siege-weapons.md has it
 
   TKMTestItem = record
     Kind: TKMTestKind;
@@ -45,16 +58,33 @@ type
     fState: TKMTestState;
     fItems: array of TKMTestItem;
     fIndex: Integer;
+    fTicksPerItem: Integer;
     fTicksDone: Integer;
+    fSeed: Integer;
     fItemStart: QWord;
     fLastProgress: QWord;
     fScanDone: Boolean;
     fError: string;
     fResults: TStringList;
     fPassed, fFailed: Integer;
+    fMeasured: string; // Numbers of a siege test for its result line
     procedure CampaignsScanned(Sender: TObject);
     procedure AddCampaignItems(aAllMissions: Boolean);
     procedure AddMapItems(const aFolder: string);
+    procedure AddSiegeItems;
+    procedure Measure(const aText: string; const aArgs: array of const);
+    procedure Play(aTicks: Integer);
+    procedure WaitAtFlag(aMachine: TKMUnitWarrior; const aFlag: TKMPoint);
+    procedure SiegeWorkshop;
+    procedure SiegeFlag;
+    procedure SiegeDamage(aType: TKMUnitType; aOnHouse: Boolean);
+    procedure SiegeMelee;
+    procedure SiegeHunger;
+    procedure SiegeSaveLoad;
+    procedure SiegeAvailability;
+    procedure SiegeTPR13;
+    procedure SiegeComputerPlayer;
+    procedure RunSiegeTest(aIndex: Integer);
     procedure FinishItem(aOk: Boolean; const aReason: string);
     procedure Report(const aText: string);
   public
@@ -99,13 +129,73 @@ begin
 end;
 
 
+// Checksum of the game in progress: random numbers, units and their health, houses and their stock.
+// Types go in by name, because a new unit type renumbers the ones after it and two builds should stay comparable
+function GameChecksum: Cardinal;
+var
+  state: TKMemoryStreamBinary;
+
+  procedure AddUnits(aUnits: TKMUnitsCollection);
+  var
+    I: Integer;
+  begin
+    for I := 0 to aUnits.Count - 1 do
+    begin
+      state.WriteANSI(GetEnumName(TypeInfo(TKMUnitType), Ord(aUnits[I].UnitType)));
+      state.Write(aUnits[I].UID);
+      state.Write(aUnits[I].PositionF);
+      state.Write(aUnits[I].CurrentHitPoints);
+      state.Write(aUnits[I].Condition);
+    end;
+  end;
+
+  procedure AddHouses(aHouses: TKMHousesCollection);
+  var
+    I: Integer;
+    W: TKMWareType;
+  begin
+    for I := 0 to aHouses.Count - 1 do
+    begin
+      state.WriteANSI(GetEnumName(TypeInfo(TKMHouseType), Ord(aHouses[I].HouseType)));
+      state.Write(aHouses[I].UID);
+      state.Write(aHouses[I].Position);
+      state.Write(aHouses[I].BuildingProgress);
+      state.Write(aHouses[I].GetHealth);
+      for W := WARE_MIN to WARE_MAX do
+      begin
+        state.Write(aHouses[I].CheckWareIn(W));
+        state.Write(aHouses[I].CheckWareOut(W));
+      end;
+    end;
+  end;
+
+var
+  I: Integer;
+begin
+  state := TKMemoryStreamBinary.Create;
+  try
+    state.Write(GetKaMSeed);
+    AddUnits(gHands.PlayerAnimals.Units);
+    for I := 0 to gHands.Count - 1 do
+    begin
+      AddUnits(gHands[I].Units);
+      AddHouses(gHands[I].Houses);
+    end;
+    Result := Adler32CRC(state);
+  finally
+    state.Free;
+  end;
+end;
+
+
 { TKMSelfTest }
 constructor TKMSelfTest.Create(const aMode: string);
 begin
   inherited Create;
   fMode := LowerCase(aMode);
+  fTicksPerItem := IfThen(StartsStr('long:', fMode), TICKS_PER_LONG_ITEM, TICKS_PER_ITEM);
   fResults := TStringList.Create;
-  // Same game on every run: compare 'seed' in the results of two builds to see if a change altered the simulation
+  // Same game on every run: compare 'seed' and 'state' in the results of two builds to see if a change altered the simulation
   CUSTOM_SEED_VALUE := 1;
   DBG_SIMPLE_TICK_RATE := True; // DoGameTick is one tick, however long the mission took to load
   fState := tsScanCampaigns;
@@ -186,11 +276,688 @@ begin
 end;
 
 
-procedure TKMSelfTest.FinishItem(aOk: Boolean; const aReason: string);
+procedure TKMSelfTest.AddSiegeItems;
+var
+  I: Integer;
 begin
+  for I := Low(SIEGE_TESTS) to High(SIEGE_TESTS) do
+  begin
+    SetLength(fItems, Length(fItems) + 1);
+    with fItems[High(fItems)] do
+    begin
+      Kind := tkSiege;
+      MissionIndex := I;
+      Name := 'siege ' + SIEGE_TESTS[I];
+    end;
+  end;
+end;
+
+
+// Fails a siege test
+procedure Check(aOk: Boolean; const aText: string; const aArgs: array of const);
+begin
+  if not aOk then
+    raise ESiegeTest.CreateFmt(aText, aArgs);
+end;
+
+
+procedure TKMSelfTest.Measure(const aText: string; const aArgs: array of const);
+begin
+  fMeasured := fMeasured + '; ' + Format(aText, aArgs);
+end;
+
+
+// The siege tests play their games within one frame, but draw a picture now and then
+procedure TKMSelfTest.Play(aTicks: Integer);
+var
+  I: Integer;
+begin
+  for I := 1 to aTicks do
+  begin
+    Check(gGame <> nil, 'the game ended after %d ticks', [fTicksDone]);
+    if gGame.IsPaused then // Victory or defeat stop the clock. The test goes on
+      gGame.IsPaused := False;
+    gGameApp.DoGameTick;
+    Inc(fTicksDone);
+    if fTicksDone mod TICKS_PER_FRAME = 0 then
+      gGameApp.Render;
+    Check(fError = '', '%s', [fError]);
+    Check(GetTickCount64 - fItemStart < MAX_ITEM_TIME_MS, 'timeout after %d ticks', [fTicksDone]);
+  end;
+end;
+
+
+// An empty map where nobody does anything on his own. The first player may have a siege workshop
+procedure StartArena;
+var
+  I: Integer;
+begin
+  gGameApp.NewGameEmptyMap(64, 64);
+  // The AI would answer every shot. And one without a town does not continue in the same way after loading a save
+  for I := 0 to gHands.Count - 1 do
+    gHands[I].HandType := hndHuman;
+  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlGranted;
+end;
+
+
+const
+  ARENA_STOCK = 100; // Timber and iron, this much of each
+
+
+// Siege workshop of the first player with all it needs: a store with timber and iron, a road, serfs and a carpenter
+function AddWorkshop: TKMHouse;
+var
+  I: Integer;
+  store: TKMHouse;
+begin
+  Result := gHands[0].AddHouse(htSiegeWorkshop, 24, 20, False);
+  store := gHands[0].AddHouse(htStore, 16, 20, False);
+  store.WareAddToIn(wtTimber, ARENA_STOCK);
+  store.WareAddToIn(wtIron, ARENA_STOCK);
+  for I := 12 to 28 do
+    gHands[0].AddRoad(KMPoint(I, 21));
+  for I := 1 to 3 do
+    gHands[0].AddUnit(utSerf, KMPoint(18 + I, 21));
+  gHands[0].AddUnit(utCarpenter, KMPoint(24, 22));
+end;
+
+
+// All of a ware that the player has, in houses and on the backs of serfs
+function CountWare(aHand: TKMHand; aWare: TKMWareType): Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 0 to aHand.Houses.Count - 1 do
+    Inc(Result, aHand.Houses[I].CheckWareIn(aWare) + aHand.Houses[I].CheckWareOut(aWare));
+  for I := 0 to aHand.Units.Count - 1 do
+    if (aHand.Units[I] is TKMUnitSerf) and (TKMUnitSerf(aHand.Units[I]).Carry = aWare) then
+      Inc(Result);
+end;
+
+
+function CountUnits(aHand: TKMHand; aType: TKMUnitType): Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 0 to aHand.Units.Count - 1 do
+    if (aHand.Units[I].UnitType = aType) and not aHand.Units[I].IsDeadOrDying then
+      Inc(Result);
+end;
+
+
+function FindUnit(aHand: TKMHand; aType: TKMUnitType): TKMUnitWarrior;
+var
+  I: Integer;
+begin
+  Result := nil;
+  for I := 0 to aHand.Units.Count - 1 do
+    if (aHand.Units[I].UnitType = aType) and not aHand.Units[I].IsDeadOrDying then
+      Exit(TKMUnitWarrior(aHand.Units[I]));
+end;
+
+
+function MachineName(aType: TKMUnitType): string;
+begin
+  Result := IfThen(aType = utCatapult, 'catapult', 'ballista');
+end;
+
+
+// Waits until a machine is at the flag of its workshop
+procedure TKMSelfTest.WaitAtFlag(aMachine: TKMUnitWarrior; const aFlag: TKMPoint);
+const
+  MAX_TICKS = 1500;
+  MAX_DISTANCE = 3; // Where one of them stands already, the next one stops nearby
+var
+  start: Integer;
+begin
+  start := fTicksDone;
+  while KMLength(aMachine.Position, aFlag) > MAX_DISTANCE do
+  begin
+    Check(fTicksDone - start < MAX_TICKS, 'the %s stays at %s, the flag is at %s',
+          [MachineName(aMachine.UnitType), aMachine.Position.ToString, aFlag.ToString]);
+    Play(1);
+  end;
+end;
+
+
+// The workshop makes what the player orders, for 5 timber and 5 iron each, and the machines go to the flag.
+// Where siege weapons are not allowed it does nothing, because many maps have such a house for decoration
+procedure TKMSelfTest.SiegeWorkshop;
+const
+  FLAG: TKMPoint = (X: 38; Y: 34);
+  MAX_TICKS_PRODUCTION = 5000;
+var
+  I, start, timber, iron: Integer;
+  workshop: TKMHouse;
+  machine: TKMUnitWarrior;
+begin
+  StartArena;
+  workshop := AddWorkshop;
+  TKMHouseSiegeWorkshop(workshop).FlagPoint := FLAG;
+
+  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlDefault;
+  gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, 1, 1);
+  Play(1500);
+  Check((workshop.CheckWareIn(wtTimber) = MAX_WARES_IN_HOUSE) and (workshop.CheckWareIn(wtIron) = MAX_WARES_IN_HOUSE),
+        '%d timber and %d iron in the workshop, should be %d of each', [workshop.CheckWareIn(wtTimber), workshop.CheckWareIn(wtIron), MAX_WARES_IN_HOUSE]);
+  Check((CountWare(gHands[0], wtTimber) = ARENA_STOCK) and (CountWare(gHands[0], wtIron) = ARENA_STOCK), 'the workshop works where it is not allowed', []);
+  gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, 1, -1);
+
+  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlGranted;
+  Play(1000);
+  Check((CountWare(gHands[0], wtTimber) = ARENA_STOCK) and (CountWare(gHands[0], wtIron) = ARENA_STOCK), 'the workshop works without an order', []);
+
+  for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
+  begin
+    timber := CountWare(gHands[0], wtTimber);
+    iron := CountWare(gHands[0], wtIron);
+    start := fTicksDone;
+    gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, I, 1);
+    repeat
+      Check(fTicksDone - start < MAX_TICKS_PRODUCTION, 'no %s %d ticks after the order; %d timber and %d iron in the workshop, order %d',
+            [MachineName(SIEGE_WORKSHOP_ORDER[I]), fTicksDone - start, workshop.CheckWareIn(wtTimber), workshop.CheckWareIn(wtIron), workshop.WareOrder[I]]);
+      Play(1);
+      machine := FindUnit(gHands[0], SIEGE_WORKSHOP_ORDER[I]);
+    until machine <> nil;
+    Measure('%s after %d ticks', [MachineName(SIEGE_WORKSHOP_ORDER[I]), fTicksDone - start]);
+
+    Play(1000); // Time to do more than was ordered
+    Dec(timber, CountWare(gHands[0], wtTimber));
+    Dec(iron, CountWare(gHands[0], wtIron));
+    Measure('took %d timber and %d iron', [timber, iron]);
+    Check((timber = SIEGE_MACHINE_COST) and (iron = SIEGE_MACHINE_COST), 'wrong cost', []);
+  end;
+
+  for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
+  begin
+    Check(CountUnits(gHands[0], SIEGE_WORKSHOP_ORDER[I]) = 1, '%d of the %s, 1 was ordered',
+          [CountUnits(gHands[0], SIEGE_WORKSHOP_ORDER[I]), MachineName(SIEGE_WORKSHOP_ORDER[I])]);
+    WaitAtFlag(FindUnit(gHands[0], SIEGE_WORKSHOP_ORDER[I]), FLAG);
+  end;
+  Measure('both at the flag', []);
+end;
+
+
+// A machine also goes to the flag when somebody stands in front of the door and it has to leave the workshop to the left or to the right
+procedure TKMSelfTest.SiegeFlag;
+const
+  FLAG: TKMPoint = (X: 34; Y: 34);
+var
+  toLeft: Boolean;
+  workshop: TKMHouse;
+  door: TKMPoint;
+begin
+  for toLeft := False to True do
+  begin
+    StartArena;
+    workshop := gHands[0].AddHouse(htSiegeWorkshop, 24, 20, False);
+    TKMHouseSiegeWorkshop(workshop).FlagPoint := FLAG;
+    door := workshop.PointBelowEntrance;
+    gHands[0].AddUnitGroup(utMilitia, door, dirS, 1, 1);
+    gHands[0].AddUnitGroup(utMilitia, KMPoint(door.X + IfThen(toLeft, 1, -1), door.Y), dirS, 1, 1);
+    TKMHouseSiegeWorkshop(workshop).ReleaseMachine(utCatapult);
+    WaitAtFlag(FindUnit(gHands[0], utCatapult), FLAG);
+    Measure('left the workshop to the %s and went to the flag', [IfThen(toLeft, 'left', 'right')]);
+  end;
+end;
+
+
+// What a machine does to a store or to a group of soldiers who stand still, over time
+procedure TKMSelfTest.SiegeDamage(aType: TKMUnitType; aOnHouse: Boolean);
+const
+  TICKS = 1800; // 3 min of game time
+  STEP = 300;
+  SOLDIERS = 16;
+  // Docs/siege-weapons.md
+  PROJECTILES: array [utCatapult..utBallista] of Integer = (3, 1);
+  HOUSE_DAMAGE: array [utCatapult..utBallista] of Integer = (4, 6);
+  TICKS_PER_SHOT_MIN = 59;
+  TICKS_PER_SHOT_MAX = 64;
+var
+  I, shots, hits, hitsOfShot, bestShot, gapMin, gapMax, before, damage, killed: Integer;
+  lastShot: Cardinal;
+  machine: TKMUnitWarrior;
+  house: TKMHouse;
+  series: string;
+
+  // Hit points that the target has left
+  function Left: Integer;
+  var
+    N: Integer;
+  begin
+    if aOnHouse then
+      Exit(house.GetHealth);
+    Result := 0;
+    for N := 0 to gHands[1].Units.Count - 1 do
+      if not gHands[1].Units[N].IsDeadOrDying then
+        Inc(Result, gHands[1].Units[N].CurrentHitPoints);
+  end;
+
+begin
+  StartArena;
+  machine := gHands[0].AddUnitGroup(aType, KMPoint(20, 20), dirE, 1, 1).Members[0];
+  house := nil;
+  if aOnHouse then
+  begin
+    house := gHands[1].AddHouse(htStore, 28, 21, False);
+    TKMUnitGroup(machine.Group).OrderAttackHouse(house, True);
+  end
+  else
+    TKMUnitGroup(machine.Group).OrderAttackUnit(gHands[1].AddUnitGroup(utSwordFighter, KMPoint(28, 20), dirW, 4, SOLDIERS).FlagBearer, True);
+
+  shots := 0;
+  hits := 0;
+  hitsOfShot := 0;
+  bestShot := 0;
+  gapMin := MaxInt;
+  gapMax := 0;
+  lastShot := 0;
+  killed := 0;
+  series := '';
+  for I := 1 to TICKS do
+  begin
+    before := Left;
+    Play(1);
+    damage := Max(before - Left, 0); // Soldiers recover slowly
+
+    if machine.LastShootTime <> lastShot then
+    begin
+      if shots > 0 then
+      begin
+        gapMin := Min(gapMin, machine.LastShootTime - lastShot);
+        gapMax := Max(gapMax, machine.LastShootTime - lastShot);
+      end;
+      lastShot := machine.LastShootTime;
+      Inc(shots);
+      hitsOfShot := 0;
+    end;
+
+    if aOnHouse then
+    begin
+      Check(damage mod HOUSE_DAMAGE[aType] = 0, '%d damage to the house at once, not %d per hit', [damage, HOUSE_DAMAGE[aType]]);
+      damage := damage div HOUSE_DAMAGE[aType];
+    end
+    else
+      killed := SOLDIERS - CountUnits(gHands[1], utSwordFighter);
+
+    Inc(hits, damage);
+    Inc(hitsOfShot, damage);
+    bestShot := Max(bestShot, hitsOfShot);
+
+    if I mod STEP = 0 then
+      if aOnHouse then
+        series := series + ' ' + IntToStr(house.MaxHealth - Left)
+      else
+        series := series + ' ' + IntToStr(killed);
+  end;
+
+  Measure('%d shots in %d ticks, one every %d to %d', [shots, TICKS, gapMin, gapMax]);
+  if aOnHouse then
+    Measure('%d hits of %d, at most %d per shot; damage to a store of %d every %d ticks:%s',
+            [hits, HOUSE_DAMAGE[aType], bestShot, house.MaxHealth, STEP, series])
+  else
+    Measure('%d hit points, at most %d per shot; killed of %d sword fighters with %d hit points every %d ticks:%s',
+            [hits, bestShot, SOLDIERS, gRes.Units[utSwordFighter].HitPoints, STEP, series]);
+
+  Check((gapMin >= TICKS_PER_SHOT_MIN) and (gapMax <= TICKS_PER_SHOT_MAX), 'should shoot every %d to %d ticks', [TICKS_PER_SHOT_MIN, TICKS_PER_SHOT_MAX]);
+  Check(hits > 0, 'no damage', []);
+  if aOnHouse then
+    Check(bestShot = PROJECTILES[aType], 'a shot should hit the house up to %d times', [PROJECTILES[aType]])
+  else
+  if aType = utCatapult then
+    Check(bestShot > 1, '%d rocks should hit twice at least once in %d shots', [PROJECTILES[aType], shots])
+  else
+    Check(hits = killed * gRes.Units[utSwordFighter].HitPoints, 'a bolt should kill what it hits, not wound it', []);
+end;
+
+
+// A soldier next to a machine destroys it and the machine cannot do anything about it
+procedure TKMSelfTest.SiegeMelee;
+const
+  MAX_TICKS = 3000; // It was 22 to 562 with 10 random seeds
+var
+  start: Integer;
+  UT: TKMUnitType;
+  machine, soldier: TKMUnitWarrior;
+begin
+  for UT := utCatapult to utBallista do
+  begin
+    StartArena;
+    machine := gHands[0].AddUnitGroup(UT, KMPoint(20, 20), dirE, 1, 1).Members[0];
+    soldier := gHands[1].AddUnitGroup(utMilitia, KMPoint(21, 20), dirW, 1, 1).Members[0];
+    TKMUnitGroup(soldier.Group).OrderAttackUnit(machine, True);
+    start := fTicksDone;
+    repeat
+      Check(fTicksDone - start < MAX_TICKS, 'one militia did not destroy the %s in %d ticks', [MachineName(UT), MAX_TICKS]);
+      Play(1);
+      Check(not soldier.IsDeadOrDying and (soldier.CurrentHitPoints = soldier.HitPointsMax), 'the %s hurt the militia next to it', [MachineName(UT)]);
+    until machine.IsDeadOrDying;
+    Measure('one militia destroyed the %s in %d ticks', [MachineName(UT), fTicksDone - start]);
+  end;
+end;
+
+
+// Machines do not get hungry in the time in which a soldier starves
+procedure TKMSelfTest.SiegeHunger;
+const
+  TICKS = 28000; // Without food nobody lives longer than UNIT_MAX_CONDITION, 27000 ticks
+  STEP = 100;
+var
+  I, starved: Integer;
+  UT: TKMUnitType;
+  workshop: TKMHouse;
+  U: TKMUnit;
+begin
+  StartArena;
+  workshop := gHands[0].AddHouse(htSiegeWorkshop, 24, 20, False);
+  for UT := utCatapult to utBallista do
+  begin
+    TKMHouseSiegeWorkshop(workshop).ReleaseMachine(UT);
+    gHands[0].AddUnitGroup(UT, KMPoint(40, 20 + 10 * Ord(UT = utBallista)), dirE, 1, 1);
+  end;
+  gHands[0].AddUnitGroup(utMilitia, KMPoint(40, 50), dirE, 3, 3);
+
+  starved := 0;
+  while fTicksDone < TICKS do
+  begin
+    Play(STEP);
+    if (starved = 0) and (CountUnits(gHands[0], utMilitia) = 0) then
+      starved := fTicksDone;
+    for I := 0 to gHands[0].Units.Count - 1 do
+    begin
+      U := gHands[0].Units[I];
+      Check(not (U.UnitType in UNITS_SIEGE) or not (U.IsHungry or (U.Thought in [thEat, thDeath])), 'a %s is hungry after %d ticks',
+            [MachineName(U.UnitType), fTicksDone]);
+    end;
+  end;
+  Measure('%d machines not hungry after %d ticks', [CountUnits(gHands[0], utCatapult) + CountUnits(gHands[0], utBallista), fTicksDone]);
+  Measure('the militia starved after %d', [starved]);
+  Check((CountUnits(gHands[0], utCatapult) = 2) and (CountUnits(gHands[0], utBallista) = 2), 'machines disappeared', []);
+  Check(starved > 0, 'the militia should have starved', []);
+end;
+
+
+// Saved while the workshop builds, machines stand on the map and shots are in the air: the loaded game goes on exactly like the one that was not loaded
+procedure TKMSelfTest.SiegeSaveLoad;
+const
+  MAX_TICKS = 3000;
+  TICKS_AFTER = 2000; // The workshop finishes a machine and starts the next one, the machines outside destroy the store
+
+  // Has a machine of this type fired just now? Over 8 tiles a shot takes about 10 ticks
+  function InTheAir(aType: TKMUnitType): Boolean;
+  var
+    N: Integer;
+    U: TKMUnit;
+  begin
+    Result := False;
+    for N := 0 to gHands[0].Units.Count - 1 do
+    begin
+      U := gHands[0].Units[N];
+      Result := Result or ((U.UnitType = aType) and InRange(Integer(gGame.Params.Tick - TKMUnitWarrior(U).LastShootTime), 1, 7));
+    end;
+  end;
+
+  // Checksum of the complete savegame. It starts with a picture of the minimap, which is not redrawn in every tick
+  function WholeSave: Cardinal;
+  begin
+    gGame.ActiveInterface.Minimap.Update;
+    Result := gGame.GetCurrectTickSaveCRC;
+  end;
+
+var
+  I, savedAt: Integer;
+  workshop, target: TKMHouse;
+  UT: TKMUnitType;
+  played: array [0..TICKS_AFTER] of Cardinal;
+  whole: Cardinal;
+begin
+  StartArena;
+  workshop := AddWorkshop;
+  for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
+    gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, I, 5);
+  repeat
+    Check(fTicksDone < MAX_TICKS, 'the workshop does not work', []);
+    Play(1);
+  until workshop.GetState = hstWork;
+
+  target := gHands[1].AddHouse(htStore, 48, 41, False);
+  for UT := utCatapult to utBallista do
+    gHands[0].AddUnitGroup(UT, KMPoint(40, 38 + 4 * Ord(UT = utBallista)), dirE, 1, 3).OrderAttackHouse(target, True);
+  repeat
+    Check(fTicksDone < MAX_TICKS, 'no rock and bolt in the air while the workshop works', []);
+    Play(1);
+  until (workshop.GetState = hstWork) and InTheAir(utCatapult) and InTheAir(utBallista);
+  savedAt := gGame.Params.Tick;
+  gGame.SaveAndWait(SIEGE_SAVE);
+
+  for I := 0 to TICKS_AFTER do
+  begin
+    played[I] := GameChecksum;
+    Play(1);
+  end;
+  whole := WholeSave;
+
+  CUSTOM_SEED_VALUE := 0; // It would replace the seed in the save
+  try
+    gGameApp.NewGameSingleSave(SIEGE_SAVE);
+  finally
+    CUSTOM_SEED_VALUE := 1;
+  end;
+  Check(gGame <> nil, 'the save of tick %d does not load: %s', [savedAt, fError]);
+  Check(Integer(gGame.Params.Tick) = savedAt, 'saved at tick %d, loaded at tick %d', [savedAt, gGame.Params.Tick]);
+  for I := 0 to TICKS_AFTER do
+  begin
+    Check(played[I] = GameChecksum, 'saved at tick %d, other game %d ticks after loading', [savedAt, I]);
+    Play(1);
+  end;
+  Check(whole = WholeSave, 'saved at tick %d, units and houses are the same %d ticks after loading, something else in the save is not',
+        [savedAt, TICKS_AFTER]);
+  Measure('saved at tick %d, same game for %d ticks after loading, then %d catapults, %d ballistas and %s store', [savedAt, TICKS_AFTER,
+          CountUnits(gHands[0], utCatapult), CountUnits(gHands[0], utBallista), IfThen(gHands[1].Stats.GetHouseQty(htStore) = 0, 'no', 'a')]);
+end;
+
+
+// Where the original game or the mission itself has siege weapons: The Shattered Kingdom 11 to 20 for everybody, four missions of The Cruel King
+// for the player
+function SiegeWeaponsIn(const aItem: TKMTestItem; aHand: Integer): Boolean;
+begin
+  Result := ((aItem.CampaignId = 'TSK') and InRange(aItem.MissionIndex + 1, 11, 20))
+            or ((aItem.CampaignId = 'TCK') and (aItem.MissionIndex + 1 in [9, 13, 17, 20]) and (aHand = 0));
+end;
+
+
+// The iron smithy brings the workshop in The Shattered Kingdom 11 to 20 and not before. Elsewhere only its own name does, in the mission or in a script.
+// The other campaigns and the maps: FinishItem checks SiegeWeaponsIn for every item of the usual test
+procedure TKMSelfTest.SiegeAvailability;
+
+  // The first player in a small mission with these commands and this script
+  function AllowedBy(const aCommands, aScript: string): Boolean;
+  var
+    path: string;
+
+    procedure Write(const aExt, aText: string);
+    var
+      lines: TStringList;
+    begin
+      lines := TStringList.Create;
+      try
+        lines.Text := aText;
+        lines.SaveToFile(path + aExt);
+      finally
+        lines.Free;
+      end;
+    end;
+
+  begin
+    path := ExeDir + SAVES_FOLDER_NAME + PathDelim + SIEGE_SAVE + PathDelim;
+    ForceDirectories(path);
+    path := path + 'mission';
+    KMCopyFile(UnicodeString(ExeDir + 'Maps/CatchTheSnake/CatchTheSnake.map'), UnicodeString(path + '.map'), True);
+    // The parser takes text with few digits and spaces for an encoded file, hence the last two
+    Write('.dat', '!SET_MAX_PLAYER 1'#10'!SET_HUMAN_PLAYER 0'#10'!SET_CURR_PLAYER 0'#10'!ENABLE_PLAYER 0'#10'!SET_USER_PLAYER'#10 +
+                  '!CENTER_SCREEN 16 16'#10'!CLEAR_UP 16 16 16'#10 + aCommands);
+    Write('.script', 'procedure OnMissionStart;'#10'begin'#10 + aScript + #10'end;');
+    gGameApp.NewGameSingleMap(UnicodeString(path + '.dat'), 'siege');
+    Check(gGame <> nil, 'the mission with "%s%s" does not start: %s', [aCommands, aScript, fError]);
+    Result := gHands[0].Locks.HouseCanBuild(htSiegeWorkshop);
+    Check(gHands[0].Locks.SiegeAllowed = Result, 'with "%s%s" the house and the orders do not agree', [aCommands, aScript]);
+  end;
+
+var
+  I, K: Integer;
+  smithy: Boolean;
+begin
+  for K := 1 to 20 do
+  begin
+    gGameApp.NewGameCampaignMap('TSK', K - 1);
+    Check(gGame <> nil, 'TSK %d does not start: %s', [K, fError]);
+    for I := 0 to gHands.Count - 1 do
+    begin
+      smithy := gHands[I].Stats.GetHouseQty(htIronSmithy) > 0;
+      Check(gHands[I].Locks.HouseCanBuild(htSiegeWorkshop) = (smithy and (K >= 11)), 'TSK %d, player %d, iron smithy %s: wrong',
+            [K, I, BoolToStr(smithy, 'yes', 'no')]);
+      gHands[I].Locks.HouseCreated(htIronSmithy);
+      Check(gHands[I].Locks.HouseCanBuild(htSiegeWorkshop) = (K >= 11), 'TSK %d, player %d, after an iron smithy: wrong', [K, I]);
+    end;
+  end;
+
+  Check(not AllowedBy('', ''), 'allowed without any reason', []);
+  Check(not AllowedBy('!RELEASE_ALL_HOUSES', ''), '!RELEASE_ALL_HOUSES should not count', []);
+  Check(AllowedBy('!RELEASE_ALL_HOUSES !RELEASE_HOUSE 23', ''), '!RELEASE_HOUSE 23 should count', []);
+  Check(not AllowedBy('!BLOCK_HOUSE 23 !RELEASE_ALL_HOUSES', ''), '!BLOCK_HOUSE 23 should hold', []);
+  Check(not AllowedBy('', 'Actions.PlayerHouseTypeLock(0, htAny, hlGranted);'), 'all houses granted by a script should not count', []);
+  Check(AllowedBy('', 'Actions.PlayerHouseTypeLock(0, htSiegeWorkshop, hlGranted);'), 'the workshop granted by a script should count', []);
+  Check(AllowedBy('', 'Actions.HouseUnlock(0, 23);'), 'HouseUnlock should count', []);
+  Measure('20 missions of TSK and 7 ways to grant it as designed', []);
+end;
+
+
+// The Peasants Rebellion 13: catapults and ballistas in the place of 6 of the 21 crossbowmen
+procedure TKMSelfTest.SiegeTPR13;
+begin
+  gGameApp.NewGameCampaignMap('TPR', 12);
+  Check(gGame <> nil, 'the mission does not start: %s', [fError]);
+  Measure('%d catapults, %d ballistas and %d crossbowmen',
+          [CountUnits(gHands[0], utCatapult), CountUnits(gHands[0], utBallista), CountUnits(gHands[0], utCrossbowman)]);
+  Check((CountUnits(gHands[0], utCatapult) = 3) and (CountUnits(gHands[0], utBallista) = 3) and (CountUnits(gHands[0], utCrossbowman) = 15),
+        'should be 3, 3 and 15', []);
+end;
+
+
+// The one computer player of The Shattered Kingdom 11 to 20 that builds its own town makes itself a workshop and both machines and shoots with them
+procedure TKMSelfTest.SiegeComputerPlayer;
+const
+  MISSION = 15;
+  COMPUTER = 4;
+  MAX_TICKS_WORKSHOP = 40000; // It has a barracks from the start and an iron smithy after 7300 ticks, but makes weapons first
+  MAX_TICKS_MACHINES = 25000;
+  MAX_TICKS_SHOT = 20000;
+var
+  I, start: Integer;
+  machine: TKMUnitWarrior;
+  what: string;
+
+  // A machine that has fired in this tick
+  function Shooter: TKMUnitWarrior;
+  var
+    K: Integer;
+    U: TKMUnit;
+  begin
+    Result := nil;
+    for K := 0 to gHands[COMPUTER].Units.Count - 1 do
+    begin
+      U := gHands[COMPUTER].Units[K];
+      if (U.UnitType in UNITS_SIEGE) and (TKMUnitWarrior(U).LastShootTime = gGame.Params.Tick) then
+        Exit(TKMUnitWarrior(U));
+    end;
+  end;
+
+begin
+  gGameApp.NewGameCampaignMap('TSK', MISSION - 1);
+  Check(gGame <> nil, 'the mission does not start: %s', [fError]);
+  // Nobody plays for the human player, so the other three would leave no enemy to use the machines on
+  for I := 1 to gHands.Count - 1 do
+    if I <> COMPUTER then
+      gHands[I].AI.General.Attacks.Clear;
+
+  while gHands[COMPUTER].Stats.GetHouseQty(htSiegeWorkshop) = 0 do
+  begin
+    Check(fTicksDone < MAX_TICKS_WORKSHOP, 'no workshop after %d ticks, with %d iron smithies and %d barracks',
+          [fTicksDone, gHands[COMPUTER].Stats.GetHouseQty(htIronSmithy), gHands[COMPUTER].Stats.GetHouseQty(htBarracks)]);
+    Play(10);
+  end;
+  Measure('workshop after %d ticks', [fTicksDone]);
+
+  start := fTicksDone;
+  while (CountUnits(gHands[COMPUTER], utCatapult) = 0) or (CountUnits(gHands[COMPUTER], utBallista) = 0) do
+  begin
+    Check(fTicksDone - start < MAX_TICKS_MACHINES, '%d catapults and %d ballistas %d ticks later',
+          [CountUnits(gHands[COMPUTER], utCatapult), CountUnits(gHands[COMPUTER], utBallista), fTicksDone - start]);
+    Play(10);
+  end;
+  Measure('both machines after %d', [fTicksDone]);
+
+  // The mission lets it train soldiers only after 54000 ticks. Give it now what it needs for the attacks in its mission file
+  start := fTicksDone;
+  for I := 0 to 5 do
+    gHands[COMPUTER].AddUnitGroup(utAxeFighter, KMPoint(98 + 4 * I, 150), dirS, 4, 12);
+  for I := 0 to 2 do
+    gHands[COMPUTER].AddUnitGroup(utBowman, KMPoint(98 + 4 * I, 154), dirS, 5, 10);
+  repeat
+    Check(fTicksDone - start < MAX_TICKS_SHOT, 'no shot in %d ticks with an army of %d', [fTicksDone - start, gHands[COMPUTER].Stats.GetArmyCount]);
+    Play(1);
+    machine := Shooter;
+  until machine <> nil;
+  what := 'a soldier or citizen';
+  if machine.Task is TKMTaskAttackHouse then
+    what := GetEnumName(TypeInfo(TKMHouseType), Ord(TKMTaskAttackHouse(machine.Task).House.HouseType));
+  Measure('first shot after %d at %s', [fTicksDone, what]);
+end;
+
+
+procedure TKMSelfTest.RunSiegeTest(aIndex: Integer);
+begin
+  case aIndex of
+    0:  SiegeWorkshop;
+    1:  SiegeFlag;
+    2:  SiegeDamage(utCatapult, True);
+    3:  SiegeDamage(utBallista, True);
+    4:  SiegeDamage(utCatapult, False);
+    5:  SiegeDamage(utBallista, False);
+    6:  SiegeMelee;
+    7:  SiegeHunger;
+    8:  SiegeSaveLoad;
+    9:  SiegeAvailability;
+    10: SiegeTPR13;
+    11: SiegeComputerPlayer;
+  end;
+end;
+
+
+procedure TKMSelfTest.FinishItem(aOk: Boolean; const aReason: string);
+var
+  I: Integer;
+  checksum: Cardinal;
+  reason: string;
+begin
+  checksum := 0;
+  reason := aReason;
   try
     if gGame <> nil then
+    begin
+      if aOk then
+        checksum := GameChecksum;
+      if fItems[fIndex].Kind <> tkSiege then
+        for I := 0 to gHands.Count - 1 do
+          if gHands[I].Locks.SiegeAllowed <> SiegeWeaponsIn(fItems[fIndex], I) then
+          begin
+            aOk := False;
+            reason := Format('siege weapons %s for player %d. %s', [BoolToStr(gHands[I].Locks.SiegeAllowed, 'allowed', 'not allowed'), I, reason]);
+          end;
       gGameApp.StopGame(grSilent);
+    end;
   except
     on E: Exception do
     begin
@@ -202,11 +969,12 @@ begin
   if aOk then
   begin
     Inc(fPassed);
-    Report(Format('KAMTEST OK   %d/%d %s (%d ticks, %d ms, seed %d)', [fIndex + 1, Length(fItems), fItems[fIndex].Name, fTicksDone, GetTickCount64 - fItemStart, GetKaMSeed]));
+    Report(Format('KAMTEST OK   %d/%d %s%s (%d ticks, %d ms, seed %d, state %.8x)',
+                  [fIndex + 1, Length(fItems), fItems[fIndex].Name, fMeasured, fTicksDone, GetTickCount64 - fItemStart, GetKaMSeed, checksum]));
   end else
   begin
     Inc(fFailed);
-    Report(Format('KAMTEST FAIL %d/%d %s: %s', [fIndex + 1, Length(fItems), fItems[fIndex].Name, aReason]));
+    Report(Format('KAMTEST FAIL %d/%d %s: %s%s', [fIndex + 1, Length(fItems), fItems[fIndex].Name, reason, fMeasured]));
   end;
   Inc(fIndex);
   fState := tsNextItem;
@@ -231,15 +999,18 @@ begin
           AddMapItems('Tutorials');
           AddMapItems('Maps');
         end;
-        if Copy(fMode, 1, 5) = 'only:' then
+        if StartsStr('only:', fMode) or StartsStr('long:', fMode) then
         begin
           AddCampaignItems(True);
           AddMapItems('Tutorials');
           AddMapItems('Maps');
+          AddSiegeItems;
           for I := High(fItems) downto 0 do
             if Pos(Copy(fMode, 6, MaxInt), LowerCase(fItems[I].Name)) = 0 then
               Delete(fItems, I, 1);
         end;
+        if fMode = 'siege' then
+          AddSiegeItems;
         Report(Format('KAMTEST items=%d', [Length(fItems)]));
         fIndex := 0;
         fState := tsNextItem;
@@ -264,9 +1035,16 @@ begin
         item := fItems[fIndex];
         ALog(Format('KAMTEST START %d/%d %s', [fIndex + 1, Length(fItems), item.Name]));
         fError := '';
+        fMeasured := '';
         fTicksDone := 0;
         fItemStart := GetTickCount64;
         try
+          if item.Kind = tkSiege then
+          begin
+            RunSiegeTest(item.MissionIndex);
+            FinishItem(True, '');
+            Exit;
+          end;
           case item.Kind of
             tkCampaign: gGameApp.NewGameCampaignMap(UnicodeString(item.CampaignId), item.MissionIndex);
             tkMap:      gGameApp.NewGameSingleMap(UnicodeString(item.Path), UnicodeString(ExtractFileName(ChangeFileExt(item.Path, ''))));
@@ -276,9 +1054,12 @@ begin
           else
           begin
             gGame.IsPaused := True; // Only the test makes ticks, not the clock
+            fSeed := GetKaMSeed;
             fState := tsRunning;
           end;
         except
+          on E: ESiegeTest do
+            FinishItem(False, E.Message);
           on E: Exception do
             FinishItem(False, E.ClassName + ': ' + E.Message);
         end;
@@ -295,12 +1076,16 @@ begin
         else
         begin
           gGame.IsPaused := False;
+          // A script sound that ended since the last frame has drawn a random number, because that is a command for the replay.
+          // When it ends depends on the clock and not on our ticks, so do as if it had not
+          SetKaMSeed(fSeed);
           for I := 1 to TICKS_PER_FRAME do
           begin
             gGameApp.DoGameTick;
             Inc(fTicksDone);
-            if (gGame = nil) or (fTicksDone >= TICKS_PER_ITEM) then Break;
+            if (gGame = nil) or (fTicksDone >= fTicksPerItem) then Break;
           end;
+          fSeed := GetKaMSeed;
           if gGame <> nil then
             gGame.IsPaused := True;
           if GetTickCount64 - fLastProgress > 5000 then
@@ -308,7 +1093,7 @@ begin
             fLastProgress := GetTickCount64;
             ALog(Format('KAMTEST progress %s: %d ticks in %d ms', [fItems[fIndex].Name, fTicksDone, GetTickCount64 - fItemStart]));
           end;
-          if fTicksDone >= TICKS_PER_ITEM then
+          if fTicksDone >= fTicksPerItem then
             FinishItem(True, '')
           else
           if GetTickCount64 - fItemStart > MAX_ITEM_TIME_MS then

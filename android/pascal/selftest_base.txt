@@ -1,0 +1,388 @@
+Maps/Another Day in Hell|200|seed 1633828243, state 5C524DF9
+Maps/Another Day in Hell|6000|seed 200087987, state C1F2AB2F
+Maps/An Age-Old Rivalry|200|seed 1636825115, state 5B395289
+Maps/An Age-Old Rivalry|6000|seed 678188385, state 714596AB
+Maps/Approaching Darkness|200|seed 1759203056, state 4BD00BD1
+Maps/Approaching Darkness|6000|seed 78012364, state 34E9C800
+Maps/A Farmers Wish|200|seed 1449334127, state 456E88F9
+Maps/A Farmers Wish|6000|seed 1110444317, state 22DD48ED
+Maps/A new Beginning|200|seed 1956041515, state 42FDBDED
+Maps/A new Beginning|6000|seed 1104460453, state 2E3E1BA3
+Maps/Barbarians|200|seed 1408901563, state C4290750
+Maps/Barbarians|6000|seed 1740417957, state 3323A875
+Maps/Breaking the Chains|200|seed 238024303, state 4FBA8B2D
+Maps/Breaking the Chains|6000|seed 1137047337, state 58E5FCD9
+Maps/CatchTheSnake|200|seed 1004016855, state 07BFA22E
+Maps/CatchTheSnake|6000|seed 1869224496, state 079D8ACA
+Maps/City of the Scorching Sun|200|seed 1968050762, state D4AEDA50
+Maps/City of the Scorching Sun|6000|seed 1028289585, state E8B65352
+Maps/Conquest of Shovrah Dan|200|seed 502017168, state 89445C80
+Maps/Conquest of Shovrah Dan|6000|seed 897518462, state 1BA55D64
+Maps/Dark Ravines and Dangerous Hills|200|seed 463482574, state D0C0DF55
+Maps/Dark Ravines and Dangerous Hills|6000|seed 458745807, state FE4F8953
+Maps/Decaying hearts, purified|200|seed 1638552280, state 50EF3D94
+Maps/Decaying hearts, purified|6000|seed 579147926, state 746CF3E3
+Maps/Immortals|200|seed 1692004939, state 7814C95E
+Maps/Immortals|6000|seed 1828930004, state BCC80919
+Maps/Intermediary|200|seed 1028346018, state 49428308
+Maps/Intermediary|6000|seed 1096555836, state 2FAAFDA9
+Maps/Invasion|200|seed 1781814877, state C2C36C4F
+Maps/Invasion|6000|seed 1729871541, state D4CD3FDD
+Maps/Isles of Sydrian|200|seed 1778165484, state FDEDE9FC
+Maps/Isles of Sydrian|6000|seed 1920728705, state 5C59E68D
+Maps/Krolm's Anvil|200|seed 64204097, state 85266E47
+Maps/Krolm's Anvil|6000|seed 683656427, state 9B7D6D0E
+Maps/K&M Tower Defense|200|seed 1929813013, state 77111A6C
+Maps/K&M Tower Defense|6000|seed 475765556, state 704226CE
+Maps/Lava Valley|200|seed 1958757615, state 9D10EBDC
+Maps/Lava Valley|6000|seed 1278124910, state C2923795
+Maps/Leather Wars|200|seed 335497657, state 42F1CC5B
+Maps/Leather Wars|6000|seed 606422718, state 3493F257
+Maps/Monotonous Purgatory|200|seed 1315198308, state F8D492C8
+Maps/Monotonous Purgatory|6000|seed 1424477924, state 54319474
+Maps/On the way|200|seed 394448073, state 8697691B
+Maps/On the way|6000|seed 582498917, state 5EC97D54
+Maps/Race Against the Clock|200|seed 1969987433, state 588EFB69
+Maps/Race Against the Clock|6000|seed 33999564, state 8FB959AB
+Maps/Realm of a Dying Sun|200|seed 877575253, state 9310B6EE
+Maps/Realm of a Dying Sun|6000|seed 1146769284, state 901D16FB
+Maps/Reminiscence|200|seed 1134036333, state BE82AA2A
+Maps/Reminiscence|6000|seed 410465019, state DF767670
+Maps/Return of the King|200|seed 530945068, state 3C8E3009
+Maps/Return of the King|6000|seed 1091904946, state 8278F5A5
+Maps/Sands of Z'ha'dum|200|seed 1402268365, state AB5727A6
+Maps/Sands of Z'ha'dum|6000|seed 859885888, state 9CA22898
+Maps/Sea Scoundrels|200|seed 1332076528, state 0ECA8A8D
+Maps/Sea Scoundrels|6000|seed 1043532929, state 563E968C
+Maps/Shores in Flames|200|seed 1887377127, state 2873EC4C
+Maps/Shores in Flames|6000|seed 1670557539, state B65145AC
+Maps/Space Invaders|200|seed 1628320384, state 3E4D8057
+Maps/Space Invaders|6000|seed 413866761, state 5F291787
+Maps/The Adventurer's Journey|200|seed 431740492, state 6F0EB672
+Maps/The Adventurer's Journey|6000|seed 1902303012, state C741E85F
+Maps/The Contingency|200|seed 1800052869, state 95CE740F
+Maps/The Contingency|6000|seed 2038867246, state B7FFD2BA
+Maps/The Day of Reckoning|200|seed 397820661, state 18D380FB
+Maps/The Day of Reckoning|6000|seed 212140266, state 72B65E0E
+Maps/The Evil King|200|seed 820863599, state 28D9568F
+Maps/The Evil King|6000|seed 797686044, state BC692C8D
+Maps/The Forbidden Land|200|seed 1292895125, state 3E015A36
+Maps/The Forbidden Land|6000|seed 2089634475, state DDE1F384
+Maps/The Plow That Broke the Plains|200|seed 767205047, state A6F9341E
+Maps/The Plow That Broke the Plains|6000|seed 2084616809, state 81B6396B
+Maps/The River|200|seed 1447050696, state 28E69368
+Maps/The River|6000|seed 472958473, state D8B8D36D
+Maps/The Skull Collector|200|seed 490142350, state AF55EF92
+Maps/The Skull Collector|6000|seed 1969886200, state 616CF6D1
+Maps/Torch Bearer|200|seed 1997072512, state D8FCC075
+Maps/Torch Bearer|6000|seed 1209173497, state 3996296C
+Maps/Town Defence|200|seed 803101085, state C0F8F242
+Maps/Town Defence|6000|seed 117374487, state DF94AAAC
+Maps/Trespassers|200|seed 1714910601, state 86FACE12
+Maps/Trespassers|6000|seed 1607088847, state 2914E4B1
+Maps/True Administrator|200|seed 1137309627, state 822691E5
+Maps/True Administrator|6000|seed 1374974377, state E5870BE2
+Maps/Tumult of the Slaves|200|seed 1559615897, state 36D3E51C
+Maps/Tumult of the Slaves|6000|seed 685641156, state FEC3C481
+Maps/Tyrant's Miniature Garden|200|seed 1073210466, state E0FCBF68
+Maps/Tyrant's Miniature Garden|6000|seed 511627440, state 9BFB5CE8
+Tutorials/Battle Tutorial|200|seed 1771024152, state 23BBAB03
+Tutorials/Battle Tutorial|6000|seed 1905037902, state 27304F83
+Tutorials/Town Tutorial|200|seed 587921685, state 3FB74B3A
+Tutorials/Town Tutorial|6000|seed 1068879472, state 5FF66908
+campaign AED mission 1|200|seed 284140707, state 01A68FF0
+campaign AED mission 1|6000|seed 110422896, state C55F27A1
+campaign AED mission 2|200|seed 861174277, state 363921D6
+campaign AED mission 2|6000|seed 1412849298, state 17EE15C6
+campaign AED mission 3|200|seed 1767890160, state B47CEAEB
+campaign AED mission 3|6000|seed 260202593, state 1B0D496B
+campaign AED mission 4|200|seed 1965712119, state 23BC7E1B
+campaign AED mission 4|6000|seed 1712746749, state 3519D0EA
+campaign AED mission 5|200|seed 2107302438, state 1D206B6D
+campaign AED mission 5|6000|seed 1825890136, state CC93C90F
+campaign AED mission 6|200|seed 620635641, state 1EDD8A08
+campaign AED mission 6|6000|seed 847804708, state 05A8D92B
+campaign AED mission 7|200|seed 1517114033, state D56A08CD
+campaign AED mission 7|6000|seed 2047726481, state C55FD239
+campaign AED mission 8|200|seed 679101464, state 95A83225
+campaign AED mission 8|6000|seed 1823759488, state 67DFFF84
+campaign AED mission 9|200|seed 1038525826, state 63D6BE9E
+campaign AED mission 9|6000|seed 1075049157, state 51D05B29
+campaign AED mission 10|200|seed 808473783, state 404E2FE6
+campaign AED mission 10|6000|seed 2065295420, state E1AB3F21
+campaign AED mission 11|200|seed 355207555, state 324ED205
+campaign AED mission 11|6000|seed 1308450129, state E359BD83
+campaign AED mission 12|200|seed 361880266, state 60540975
+campaign AED mission 12|6000|seed 1838881792, state 239BDD97
+campaign HFV mission 1|200|seed 706037089, state 5A95C833
+campaign HFV mission 1|6000|seed 105981594, state B24B079F
+campaign HFV mission 2|200|seed 1510333379, state B55940D6
+campaign HFV mission 2|6000|seed 1563474452, state A4892901
+campaign HFV mission 3|200|seed 506033763, state A5D1F5B3
+campaign HFV mission 3|6000|seed 340875557, state 98890A33
+campaign HFV mission 4|200|seed 1085832875, state F13F0A72
+campaign HFV mission 4|6000|seed 2067887498, state E22E2848
+campaign HFV mission 5|200|seed 1596458983, state AC585F29
+campaign HFV mission 5|6000|seed 1967436695, state 3A9F4B87
+campaign HFV mission 6|200|seed 197140870, state E12CFA50
+campaign HFV mission 6|6000|seed 1562801018, state 720A0A1D
+campaign HFV mission 7|200|seed 837204200, state 2D599E5E
+campaign HFV mission 7|6000|seed 2022128416, state FADC32B4
+campaign HFV mission 8|200|seed 1154842024, state CEB3B255
+campaign HFV mission 8|6000|seed 1863608714, state 84BFF613
+campaign HFV mission 9|200|seed 2073072038, state FCE1714F
+campaign HFV mission 9|6000|seed 200007457, state D4B83020
+campaign HFV mission 10|200|seed 861777266, state 3E96DAF4
+campaign HFV mission 10|6000|seed 1805967190, state 5D177F79
+campaign HFV mission 11|200|seed 1881015020, state 283A1F4B
+campaign HFV mission 11|6000|seed 1283020096, state BFF2EB59
+campaign OER mission 1|200|seed 205596542, state 531C3250
+campaign OER mission 1|6000|seed 192873623, state 1042D2C8
+campaign OER mission 2|200|seed 82705043, state DE0E2733
+campaign OER mission 2|6000|seed 1155000462, state 96AFBF54
+campaign OER mission 3|200|seed 480823164, state 0AA2EE40
+campaign OER mission 3|6000|seed 736358787, state 9D1A9BBF
+campaign OER mission 4|200|seed 814717253, state 091E3DF6
+campaign OER mission 4|6000|seed 380336344, state FCA08EA2
+campaign OER mission 5|200|seed 1360257139, state 15033918
+campaign OER mission 5|6000|seed 185825569, state 013DFA81
+campaign OER mission 6|200|seed 2049386165, state 591BEDED
+campaign OER mission 6|6000|seed 2015577194, state 78ACB4ED
+campaign OER mission 7|200|seed 1266929337, state A664AF37
+campaign OER mission 7|6000|seed 585992922, state 615190A7
+campaign OER mission 8|200|seed 701573432, state FEDF42ED
+campaign OER mission 8|6000|seed 284638543, state B800C34C
+campaign OER mission 9|200|seed 560095961, state 44E63678
+campaign OER mission 9|6000|seed 1402181984, state 7FD6F3FA
+campaign OER mission 10|200|seed 847698344, state 2A914FC3
+campaign OER mission 10|6000|seed 261765760, state 9CAA29AC
+campaign OER mission 11|200|seed 1283497205, state 9D127AA1
+campaign OER mission 11|6000|seed 449655152, state A375023C
+campaign OER mission 12|200|seed 2116341909, state 09DD5204
+campaign OER mission 12|6000|seed 713907287, state 5F540FA0
+campaign OER mission 13|200|seed 704195143, state 30CEC5A3
+campaign OER mission 13|6000|seed 1043201025, state 1F320357
+campaign OER mission 14|200|seed 9803419, state 7733F863
+campaign OER mission 14|6000|seed 1961057421, state C6E71AC9
+campaign OER mission 15|200|seed 1646849432, state 013D2914
+campaign OER mission 15|6000|seed 505126866, state 391EA1B9
+campaign OER mission 16|200|seed 20650404, state 59F9B278
+campaign OER mission 16|6000|seed 591755398, state AFAC7731
+campaign OFL mission 1|200|seed 2077526892, state 0F410C6A
+campaign OFL mission 1|6000|seed 1216276687, state C8AF52DE
+campaign OFL mission 2|200|seed 911594486, state 6A0FD75D
+campaign OFL mission 2|6000|seed 1141806065, state 2CCE3A8A
+campaign OFL mission 3|200|seed 1843130330, state 8BE63ECB
+campaign OFL mission 3|6000|seed 236579052, state 7E6BC653
+campaign OFL mission 4|200|seed 471419894, state 5EB6CC4E
+campaign OFL mission 4|6000|seed 923795554, state 1BC254AB
+campaign OFL mission 5|200|seed 1741268332, state 8B178663
+campaign OFL mission 5|6000|seed 197967512, state A1D4EE00
+campaign OFL mission 6|200|seed 78083903, state 3CDBB5B7
+campaign OFL mission 6|6000|seed 451877483, state AC05CE26
+campaign OFL mission 7|200|seed 921659610, state 3AACFA1E
+campaign OFL mission 7|6000|seed 1318983395, state 67198BDF
+campaign OFL mission 8|200|seed 2072046259, state 6FD63973
+campaign OFL mission 8|6000|seed 2012850256, state 61ACE14A
+campaign OFL mission 9|200|seed 1267017423, state 72F2016D
+campaign OFL mission 9|6000|seed 1390550473, state 517E7E79
+campaign OFL mission 10|200|seed 983932971, state 2A52C26E
+campaign OFL mission 10|6000|seed 107723742, state 35DFB9CE
+campaign OFL mission 11|200|seed 173082747, state 6AD3EA56
+campaign OFL mission 11|6000|seed 359816734, state 4832879E
+campaign SUS mission 1|200|seed 1289375905, state C01B9E16
+campaign SUS mission 1|6000|seed 1220257180, state 17D60845
+campaign SUS mission 2|200|seed 366280784, state 41256E94
+campaign SUS mission 2|6000|seed 1981677020, state B14526D0
+campaign SUS mission 3|200|seed 1869450642, state 6AE2EACE
+campaign SUS mission 3|6000|seed 1008402401, state 9003A0FA
+campaign SUS mission 4|200|seed 1713758741, state 54BB9755
+campaign SUS mission 4|6000|seed 1451063454, state EDC60462
+campaign SUS mission 5|200|seed 508749519, state 1FD0E601
+campaign SUS mission 5|6000|seed 1117757971, state 1B242B87
+campaign SUS mission 6|200|seed 905333258, state C849ACB0
+campaign SUS mission 6|6000|seed 922830763, state CDC511F3
+campaign SUS mission 7|200|seed 1273397102, state 42EF9DD9
+campaign SUS mission 7|6000|seed 885986435, state 66B4D5AE
+campaign SUS mission 8|200|seed 643287150, state 0A54B69B
+campaign SUS mission 8|6000|seed 238621895, state BDA06060
+campaign SUS mission 9|200|seed 2069090609, state D88D7E9A
+campaign SUS mission 9|6000|seed 1489811251, state FDC73657
+campaign SUS mission 10|200|seed 314974534, state 046D72FF
+campaign SUS mission 10|6000|seed 455490529, state 96529752
+campaign SUS mission 11|200|seed 743051482, state E4BD893A
+campaign SUS mission 11|6000|seed 67170796, state 8613AD39
+campaign TBK mission 1|200|seed 36668208, state F3091A1A
+campaign TBK mission 1|6000|seed 293726109, state 3FA9B194
+campaign TBK mission 2|200|seed 2129300973, state A9D5106D
+campaign TBK mission 2|6000|seed 1484716831, state FD3ED04E
+campaign TBK mission 3|200|seed 2048760593, state FCCF15DA
+campaign TBK mission 3|6000|seed 1256021555, state 26D45C84
+campaign TBK mission 4|200|seed 430850253, state 494003C0
+campaign TBK mission 4|6000|seed 1503643866, state C0C47E24
+campaign TBK mission 5|200|seed 1287114315, state 4E920A6F
+campaign TBK mission 5|6000|seed 1643692867, state 242C8679
+campaign TBK mission 6|200|seed 633063279, state 87D461E8
+campaign TBK mission 6|6000|seed 2030971298, state 3E2C7873
+campaign TBK mission 7|200|seed 758973661, state 4679A97A
+campaign TBK mission 7|6000|seed 1790218337, state 30ACC8DB
+campaign TBK mission 8|200|seed 1746407392, state 7C9E3FE4
+campaign TBK mission 8|6000|seed 131575303, state 1E0215B4
+campaign TBK mission 9|200|seed 726820849, state A8BDFA36
+campaign TBK mission 9|6000|seed 1532853363, state 63A762E5
+campaign TBK mission 10|200|seed 1470290814, state 36926D86
+campaign TBK mission 10|6000|seed 2074192917, state 9CDC1359
+campaign TBK mission 11|200|seed 1058107670, state CEBFC4D7
+campaign TBK mission 11|6000|seed 810765059, state 7EF04D9C
+campaign TBK mission 12|200|seed 722447882, state 3030C4EF
+campaign TBK mission 12|6000|seed 1807670077, state 53725501
+campaign TBK mission 13|200|seed 609337585, state 8BAB5665
+campaign TBK mission 13|6000|seed 853935060, state 100F5252
+campaign TCK mission 1|200|seed 842718121, state B64CDA52
+campaign TCK mission 1|6000|seed 931871756, state 5FE07D07
+campaign TCK mission 2|200|seed 219557884, state D944C5A4
+campaign TCK mission 2|6000|seed 862357712, state C239A4D4
+campaign TCK mission 3|200|seed 2060542775, state DE9E7E9A
+campaign TCK mission 3|6000|seed 2141792081, state FE38A577
+campaign TCK mission 4|200|seed 1262471524, state EC962E98
+campaign TCK mission 4|6000|seed 843286965, state A844722C
+campaign TCK mission 5|200|seed 1876934945, state 44EEC548
+campaign TCK mission 5|6000|seed 2139422317, state 838CAC70
+campaign TCK mission 6|200|seed 442915278, state CA9925E3
+campaign TCK mission 6|6000|seed 1988486217, state 6FBFB2DD
+campaign TCK mission 7|200|seed 109946128, state 95F02088
+campaign TCK mission 7|6000|seed 1533449731, state 4B70EE4C
+campaign TCK mission 8|200|seed 1461885895, state 7A6AAF90
+campaign TCK mission 8|6000|seed 58147730, state 9C508504
+campaign TCK mission 9|200|seed 1476525666, state 057267FF
+campaign TCK mission 9|6000|seed 292425902, state 288DA713
+campaign TCK mission 10|200|seed 66772003, state D9C444CB
+campaign TCK mission 10|6000|seed 1908571835, state 19E47B29
+campaign TCK mission 11|200|seed 1224577065, state B13C5116
+campaign TCK mission 11|6000|seed 871049046, state B4BDCCAC
+campaign TCK mission 12|200|seed 2095398849, state E3196EEA
+campaign TCK mission 12|6000|seed 1232424, state DD0C0123
+campaign TCK mission 13|200|seed 2016276476, state A444E968
+campaign TCK mission 13|6000|seed 1888204914, state 62AE01E8
+campaign TCK mission 14|200|seed 14979471, state CA528BD1
+campaign TCK mission 14|6000|seed 1547285050, state 7B744DEA
+campaign TCK mission 15|200|seed 309693938, state 610D4985
+campaign TCK mission 15|6000|seed 1609571381, state 9F83F334
+campaign TCK mission 16|200|seed 1334117420, state 8A48EB5D
+campaign TCK mission 16|6000|seed 159720049, state D50211B1
+campaign TCK mission 17|200|seed 1409284026, state D0DB013B
+campaign TCK mission 17|6000|seed 1280241757, state 5A23B8AA
+campaign TCK mission 18|200|seed 1222376742, state F0A8A146
+campaign TCK mission 18|6000|seed 1634621967, state B23AA30F
+campaign TCK mission 19|200|seed 1337552751, state D6E0AB4D
+campaign TCK mission 19|6000|seed 974468184, state 3E0B3B62
+campaign TCK mission 20|200|seed 432109524, state F0A0E600
+campaign TCK mission 20|6000|seed 16502958, state F098491E
+campaign THA mission 1|200|seed 1350143981, state 171E2B8B
+campaign THA mission 1|6000|seed 602931929, state 8AF6258D
+campaign THA mission 2|200|seed 1454495432, state EAC1C4D6
+campaign THA mission 2|6000|seed 233986334, state B291A871
+campaign THA mission 3|200|seed 864877321, state D19C7B65
+campaign THA mission 3|6000|seed 757056637, state 3866AFAC
+campaign THA mission 4|200|seed 1696445504, state 4A2C52F0
+campaign THA mission 4|6000|seed 1452087959, state 984CD447
+campaign THA mission 5|200|seed 716335881, state 9BF21B20
+campaign THA mission 5|6000|seed 2005984301, state 4E7E2DF9
+campaign THA mission 6|200|seed 1260276489, state 29368D6A
+campaign THA mission 6|6000|seed 692178025, state 3F4BB569
+campaign THA mission 7|200|seed 703244949, state 9A8F1B20
+campaign THA mission 7|6000|seed 836779586, state D36BED0E
+campaign THA mission 8|200|seed 1047346799, state 2F192C2F
+campaign THA mission 8|6000|seed 310778928, state 8F237FD4
+campaign THA mission 9|200|seed 1437784630, state 8F14CE5D
+campaign THA mission 9|6000|seed 851471499, state 476B035A
+campaign THA mission 10|200|seed 215439014, state 7672D322
+campaign THA mission 10|6000|seed 492661789, state BA83A28D
+campaign TPR mission 1|200|seed 1406410094, state CCA6D9E6
+campaign TPR mission 1|6000|seed 791247749, state 118B3D44
+campaign TPR mission 2|200|seed 1372366437, state 9ECC7BB9
+campaign TPR mission 2|6000|seed 1134036333, state F7D75A0B
+campaign TPR mission 3|200|seed 667862008, state 5B1EC69C
+campaign TPR mission 3|6000|seed 1287842718, state 78ACC402
+campaign TPR mission 4|200|seed 2083593877, state 0D2F8A19
+campaign TPR mission 4|6000|seed 831293630, state 04A94E23
+campaign TPR mission 5|200|seed 215049805, state 05256CC3
+campaign TPR mission 5|6000|seed 697202257, state 1EA0D941
+campaign TPR mission 6|200|seed 970892245, state 1FB17C49
+campaign TPR mission 6|6000|seed 835611439, state EE77E240
+campaign TPR mission 7|200|seed 1103855836, state 38304FE3
+campaign TPR mission 7|6000|seed 627575562, state D1498C3D
+campaign TPR mission 8|200|seed 1419330413, state E708E18A
+campaign TPR mission 8|6000|seed 579095792, state BDE8007F
+campaign TPR mission 9|200|seed 1405755483, state 349FFB8B
+campaign TPR mission 9|6000|seed 643027232, state EFF2A59A
+campaign TPR mission 10|200|seed 1245750920, state C3589128
+campaign TPR mission 10|6000|seed 1778521141, state 41BBDC9E
+campaign TPR mission 11|200|seed 1771024152, state E313FEE0
+campaign TPR mission 11|6000|seed 1905037902, state 99E91398
+campaign TPR mission 12|200|seed 1359264056, state 651BD0B3
+campaign TPR mission 12|6000|seed 1880494438, state 6BCBB0D0
+campaign TPR mission 13|200|seed 768094285, state 992E56B6
+campaign TPR mission 13|6000|seed 641943488, state 2FC4DFDE
+campaign TPR mission 14|200|seed 717853795, state 44C19701
+campaign TPR mission 14|6000|seed 1110374671, state FAB24152
+campaign TSK mission 1|200|seed 1858765642, state 0A7D3458
+campaign TSK mission 1|6000|seed 910136030, state 4DD0D16B
+campaign TSK mission 2|200|seed 788232851, state 60B03ADA
+campaign TSK mission 2|6000|seed 391127327, state BD76CF5C
+campaign TSK mission 3|200|seed 367603950, state 25DA63D2
+campaign TSK mission 3|6000|seed 1206561374, state 8121D1DC
+campaign TSK mission 4|200|seed 1133495475, state B6D1B2AE
+campaign TSK mission 4|6000|seed 32057518, state F945E85B
+campaign TSK mission 5|200|seed 113927537, state F55CE5E9
+campaign TSK mission 5|6000|seed 1893114983, state 23A68B55
+campaign TSK mission 6|200|seed 218264607, state B5ADC754
+campaign TSK mission 6|6000|seed 1559680975, state 77E7C441
+campaign TSK mission 7|200|seed 1851645838, state 26FA0830
+campaign TSK mission 7|6000|seed 1467944583, state C2A99C8D
+campaign TSK mission 8|200|seed 1140182064, state 0CE02AAC
+campaign TSK mission 8|6000|seed 452797416, state B6000CB6
+campaign TSK mission 9|200|seed 279544472, state 71CCBDB8
+campaign TSK mission 9|6000|seed 1370029794, state 0C3781B8
+campaign TSK mission 10|200|seed 538472431, state 29174FD8
+campaign TSK mission 10|6000|seed 2033108243, state 922A8CDF
+campaign TSK mission 11|200|seed 114432506, state C1BDB312
+campaign TSK mission 11|6000|seed 1933065483, state 25A9B8AD
+campaign TSK mission 12|200|seed 1402431596, state A3031719
+campaign TSK mission 12|6000|seed 521049319, state 1BBBA780
+campaign TSK mission 13|200|seed 2098478515, state 7959515F
+campaign TSK mission 13|6000|seed 1067239411, state 834431F3
+campaign TSK mission 14|200|seed 1013680158, state 9D07B714
+campaign TSK mission 14|6000|seed 2139091323, state 8CF84EA5
+campaign TSK mission 15|200|seed 1136807364, state 2074FDAA
+campaign TSK mission 15|6000|seed 616411577, state 9B8E2989
+campaign TSK mission 16|200|seed 969345937, state DB4B7F6A
+campaign TSK mission 16|6000|seed 956214337, state 423692DF
+campaign TSK mission 17|200|seed 1292006996, state EFFD29EE
+campaign TSK mission 17|6000|seed 418502856, state FFE7E3FB
+campaign TSK mission 18|200|seed 790610697, state 04878C5A
+campaign TSK mission 18|6000|seed 1307133421, state 4A237D1F
+campaign TSK mission 19|200|seed 820241969, state FBC9514A
+campaign TSK mission 19|6000|seed 2076796713, state 4B4EA1CF
+campaign TSK mission 20|200|seed 1497478712, state CCB135E1
+campaign TSK mission 20|6000|seed 93932442, state 1C293941
+campaign VAS mission 1|200|seed 332365254, state F2AE9BFA
+campaign VAS mission 1|6000|seed 326413159, state 3FEEACE2
+campaign VAS mission 2|200|seed 484426641, state A90077C1
+campaign VAS mission 2|6000|seed 5952483, state 2A214334
+campaign VAS mission 3|200|seed 575788366, state 46EBF0FD
+campaign VAS mission 3|6000|seed 557057937, state 3314DD11
+campaign VAS mission 4|200|seed 1461279945, state 93A424BF
+campaign VAS mission 4|6000|seed 1746524663, state 6CAF1530
+campaign VAS mission 5|200|seed 1722330955, state 600E50A7
+campaign VAS mission 5|6000|seed 1010353407, state B0E807B3
+campaign VAS mission 6|200|seed 29201685, state B6B1DFCD
+campaign VAS mission 6|6000|seed 187318336, state 770DAB13
+campaign VAS mission 7|200|seed 776531043, state 2CE6D62D
+campaign VAS mission 7|6000|seed 2141319618, state 52EAE44F
+campaign VAS mission 8|200|seed 1926818416, state 43065D05
+campaign VAS mission 8|6000|seed 2011031281, state BC0EA444
+campaign VAS mission 9|200|seed 1795289992, state 8AA1B365
+campaign VAS mission 9|6000|seed 2121499337, state F655EE84
+campaign VAS mission 10|200|seed 1594999662, state D15BD82A
+campaign VAS mission 10|6000|seed 231490712, state 18A6FA41
