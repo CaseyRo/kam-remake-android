@@ -681,14 +681,14 @@ begin
 end;
 
 
-// To play and to take pictures: everything revealed, the player before the wall with 3 catapults and two groups of soldiers
+// To play and to take pictures: everything revealed, the player before the wall with 3 catapults and 72 soldiers
 procedure StartScene(const aTown: TKMWalledTown);
 begin
   StartTown(aTown);
   gHands[0].FogOfWar.RevealEverything;
-  gHands[0].AddUnitGroup(utSwordFighter, aTown.Camp, dirN, 6, 12);
-  gHands[0].AddUnitGroup(utCrossbowman, KMPoint(aTown.Camp.X, aTown.Camp.Y + 3), dirN, 6, 12);
-  gHands[0].AddUnitGroup(utCatapult, KMPoint(aTown.Camp.X, aTown.Camp.Y + 6), dirN, 3, 3);
+  gHands[0].AddUnitGroup(utSwordFighter, aTown.Camp, dirN, 12, 48);
+  gHands[0].AddUnitGroup(utCrossbowman, KMPoint(aTown.Camp.X, aTown.Camp.Y + 5), dirN, 12, 24);
+  gHands[0].AddUnitGroup(utCatapult, KMPoint(aTown.Camp.X, aTown.Camp.Y + 8), dirN, 3, 3);
   gGame.ActiveInterface.Viewport.Position := KMPointF(Tiles(aTown.Gates)[High(Tiles(aTown.Gates))]);
 end;
 

@@ -166,7 +166,7 @@ Casey's choice, so that siege weapons have walls to break. Computer players neve
 - In TSK 18 the mines and the farms are outside, so both supply roads go through the gates. In TSK 20 the doors of both watchtowers are outside.
 - **Repair:** in TSK 12 and 15 the mission has labourers and orders to repair. They made 11 damaged pieces whole within 10 minutes, for nothing. In
   TSK 18 and 20 there is no labourer. A piece that fell never comes back in any of them.
-- To see them: `ios/play_mac.sh <dir> start "scene town 12"` (15, 18, 20), with 3 catapults and 24 soldiers of the player before the wall.
+- To see them: `ios/play_mac.sh <dir> start "scene town 12"` (15, 18, 20), with 3 catapults and 72 soldiers of the player before the wall.
 
 **While nobody is before the gates** they stay open, and the towns do what they did. Averages of 6 random seeds, 3 hours of game time each, against a player
 who gets back his 32 houses every 5 minutes. In brackets the same games without the wall:
@@ -177,10 +177,10 @@ who gets back his 32 houses every 5 minutes. In brackets the same games without 
 | Weapons made | none | 1637 (1633) | 1743 (1739) | 229 (227) |
 | Soldiers trained | 116 (116) | 170 (170) | 116 (116) | 73 (72) |
 | Citizens lost | 0.3 (0.2) | 8 (7) | 6 (7) | 0.2 (0.3) |
-| First army leaves after | 86 to 91 min (89 to 91) | 108 to 132 (108 to 118) | 115 to 116 (115 to 116) | 283 min (341) |
+| First army leaves after | 86 to 91 min (89 to 91) | 108 to 132 (108 to 118) | 115 to 116 (115 to 116) | 283 and 358 min (329 and 341) |
 | Its last man is outside after | 50 s (54) | 104 s (160) | 63 s (68) | 74 s (67) |
 
-The castle of TSK 20 only attacks when 70 men are free, so its two numbers are from one longer game and from an army that was put there.
+The castle of TSK 20 only attacks when 70 men are free, so its last two numbers are from two longer games and from an army that was put there.
 
 **Soldiers of the player before a gate** keep it shut. 12 riders before every gate for 100 minutes, replaced when they fell, 3 seeds:
 
