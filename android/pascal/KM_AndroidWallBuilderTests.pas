@@ -863,6 +863,137 @@ begin
 end;
 
 
+// Between two walls and two gates there are three tiles of road, for the labourer and two serfs without work. The one with the stones has to get past them
+procedure WallBuildersCorridor;
+const
+  RUNS = 20;
+  X = 28;
+var
+  run, I, slowest, faults: Integer;
+  fault: string;
+begin
+  slowest := 0;
+  faults := 0;
+  for run := 1 to RUNS do
+  begin
+    StartArena;
+    AddTown(20, 1, 0);
+    AddWalls(0, X - 5, ROAD_Y - 1, X + 5, ROAD_Y - 1);
+    AddWalls(0, X - 5, ROAD_Y + 1, X - 1, ROAD_Y + 1);
+    AddWalls(0, X + 1, ROAD_Y + 1, X + 5, ROAD_Y + 1);
+    AddWalls(0, X - 1, ROAD_Y + 2, X + 1, ROAD_Y + 2);
+    AddWalls(0, X - 4, ROAD_Y, X - 4, ROAD_Y);
+    AddWalls(0, X, ROAD_Y, X, ROAD_Y);
+    for I := -7 to 1 do
+      if not (I in [-5, -4, -1]) then
+        gHands[0].AddUnit(utSerf, KMPoint(X + I, ROAD_Y));
+    SetKaMSeed(run);
+    PlanWalls(X, ROAD_Y + 1, X, ROAD_Y + 1);
+    Build(6000);
+    slowest := Max(slowest, Tick);
+    TestPlay(200);
+    fault := FindFault(27);
+    if fault = '' then Continue;
+    Inc(faults);
+    ALog(Format('KAMTEST run %d:%s', [run, fault]));
+    LogPlace(12, 18, 36, 25);
+  end;
+  TestMeasure('%d games, the slowest took %d ticks', [RUNS, slowest]);
+  Check(faults = 0, '%d of %d games did not end well, see the log', [faults, RUNS]);
+end;
+
+
+// Lines, blocks and rings at random between rocks and houses, also along the road. Every piece that somebody can get to has to stand in the end
+procedure WallBuildersRandom;
+const
+  RUNS = 8;
+  MAX_TICKS = 4000; // Without a new piece
+  GATE_PACE = 4;    // Only every fourth tile of the road becomes a gate. With 1 there are deep gates, too, and then idle people must be able to leave them
+
+  function Any(aMin, aMax: Integer): Integer;
+  begin
+    Result := aMin + Random(aMax - aMin + 1);
+  end;
+
+var
+  run, I, X, Y, rock, labourers, left, top, width, height, thick, ready, lastTick, total, pieces, faults: Integer;
+  HT: TKMHouseType;
+  P: TKMPoint;
+  fault: string;
+begin
+  rock := 0;
+  while not gMapElements[rock].AllBlocked do
+    Inc(rock);
+  pieces := 0;
+  faults := 0;
+  for run := 1 to RUNS do
+  begin
+    StartArena;
+    RandSeed := run;
+    labourers := Any(1, 8);
+    AddTown(600, labourers, Any(2, 10));
+    SetKaMSeed(run);
+    for I := 1 to Any(0, 60) do
+    begin
+      P := KMPoint(Any(3, 50), Any(3, 45));
+      if gTerrain.CanAddField(P.X, P.Y, ftWall) and not gTerrain.HasUnit(P) and not gTerrain.TileHasRoad(P) then
+        gTerrain.ScriptTrySetTileObject(P.X, P.Y, rock);
+    end;
+    for I := 1 to Any(0, 6) do
+    begin
+      P := KMPoint(Any(5, 48), Any(5, 45));
+      HT := TKMHouseType(Any(Ord(HOUSE_MIN), Ord(HOUSE_MAX)));
+      if not InRange(P.Y, 20, 27) // There are people
+      and not (HT in [htIronMine, htGoldMine, htStore]) and gHands[0].CanAddHousePlan(P, HT) then
+        gHands[0].AddHouse(HT, P.X, P.Y, True);
+    end;
+    for I := 1 to Any(1, 6) do
+    begin
+      left := Any(4, 44);
+      top := Any(4, 40);
+      width := Any(1, 20);
+      height := Any(1, 14);
+      thick := Any(1, 3);
+      for Y := 0 to height - 1 do
+        for X := 0 to width - 1 do
+          if (Min(X, Y) < thick) or (Min(width - 1 - X, height - 1 - Y) < thick) then
+            if ((top + Y <> ROAD_Y) or ((left + X) mod GATE_PACE = 0)) and gHands[0].CanAddFieldPlan(KMPoint(left + X, top + Y), ftWall) then
+              PlanWalls(left + X, top + Y, left + X, top + Y);
+    end;
+
+    ready := 0;
+    lastTick := Tick;
+    while (gHands[0].GetWallCount > ready) and (Tick - lastTick < MAX_TICKS) do
+    begin
+      TestPlay(20);
+      if PiecesReady > ready then
+        lastTick := Tick;
+      ready := PiecesReady;
+      if Tick mod 1000 < 20 then // There is no food
+        for I := 0 to gHands[0].Units.Count - 1 do
+          gHands[0].Units[I].Condition := UNIT_MAX_CONDITION;
+    end;
+    TestPlay(400);
+
+    total := PiecesReady;
+    Inc(pieces, total);
+    for I := 0 to gHands[0].Constructions.FieldworksList.Count - 1 do
+      with gHands[0].Constructions.FieldworksList.Fields[I] do
+        if (FieldType = ftWall) and (gHands[0].FindStoreInReach(Loc) <> nil) then
+          Inc(total);
+    fault := FindFault(total);
+    if CountAlive(utBuilder) < labourers then
+      fault := fault + ' somebody died';
+    if fault = '' then Continue;
+    Inc(faults);
+    ALog(Format('KAMTEST run %d, %d labourers:%s', [run, labourers, fault]));
+    LogPlace(1, 1, 60, 56);
+  end;
+  TestMeasure('%d pieces between rocks and houses in %d games', [pieces, RUNS]);
+  Check(faults = 0, '%d of %d games did not end well, see the log', [faults, RUNS]);
+end;
+
+
 initialization
   AddTest('walls builders ring', WallBuildersRing);
   AddTest('walls builders towns', WallBuildersTowns);
@@ -876,6 +1007,8 @@ initialization
   AddTest('walls builders shut out', WallBuildersShutOut);
   AddTest('walls builders enemy', WallBuildersEnemy);
   AddTest('walls builders gate', WallBuildersGate);
+  AddTest('walls builders corridor', WallBuildersCorridor);
+  AddTest('walls builders random', WallBuildersRandom);
 
 
 end.

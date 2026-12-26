@@ -86,7 +86,8 @@ Everywhere else the game must play tick for tick as before.
 - Who has nothing to do stands where he is until somebody pushes him. Whoever waits for a free tile has to walk there, or send him away, or he waits for
   the rest of the game (`TKMTaskBuildWall.Execute`, `TKMHouseWall.UpdateGate`).
 - Whoever waits for others near a wall must not be locked in his action (`SetActionStay`, not `SetActionLockedStay`). Nobody can push him then, and a serf
-  whose only way leads over his tile waits for him while he waits for the serf.
+  whose only way leads over his tile waits for him while he waits for the serf. And he must not push others off his tile meanwhile: on a road between two
+  walls he pushed them all back again who had made room for the serf with his stone, and that never ended.
 - **No piece may be begun that is on the only way** to an unfinished one, or home from a labourer at work. `TKMWaysHome` finds the ways from the stores outwards,
   over as few planned pieces as possible. On such a way only the last piece can be begun, so there is always one, and nobody is shut in at his work.
   The search takes 1.2 ms on an open map of 256x256 tiles and 0.3 ms with 128x128. It runs when a labourer without work could begin a piece, and before
@@ -393,7 +394,8 @@ usual test (194 items) fails when a player can build walls in the wrong mission,
 The people around a wall that is being built (`android/pascal/KM_AndroidWallBuilderTests.pas`, names with "walls builders"): 40 rings, 38 passes, the bridge of
 TSK 12, 13 rings around the store in TSK 14, 16 and 18, and walls of several rows, all with other random numbers. In the end every piece has to stand, and nobody
 may be shut out or still wait for something. Then the school of TSK 14 with too few stones for the wall, the last gate with the quarry outside, the eraser and
-an entrance in every phase of the work, a tower in the wall, people outside before the last gap is closed, a piece between two gates, and enemies.
+an entrance in every phase of the work, a tower in the wall, people outside before the last gap is closed, a piece between two gates, a road between two
+walls, and enemies. And 8 games with lines, blocks and rings at random between rocks and houses, because those found what nobody had thought of.
 
 The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
 over the sidebar and beside the map, two fingers, the eraser, the top of a wall, drawing on at a finished wall, the limit, every reason, the panel, the

@@ -672,7 +672,7 @@ end;
 function TKMTaskBuildWall.HasToWait: Boolean;
 begin
   Result := (gHands[fUnit.Owner].Constructions.GetFreeStones(fUnit.Owner) >= 0)
-            and not (gTerrain.TileHasWall(fSpot.X, fSpot.Y) and IsEnemyNear(fSpot, fUnit.Owner))
+            and not (gTerrain.TileHasWall(fUnit.Position.X, fUnit.Position.Y) and IsEnemyNear(fUnit.Position, fUnit.Owner))
             and ((fUnit.Condition > UNIT_MIN_CONDITION div 2) or (gHands[fUnit.Owner].FindInn(fUnit.Position, fUnit) = nil));
 end;
 
@@ -730,15 +730,16 @@ begin
     Exit(trTaskDone);
 
   if fPhase > 0 then
-  begin
-    // While he waits he makes room for everybody who has to pass
-    if fUnit.Position <> fSpot then
+    if fUnit.Position = fSpot then
+      fUnit.Direction := KMGetDirection(fSpot, fLoc)
+    else
+    // While he waits he makes room for everybody who has to pass, and then he goes back. But until the stones are there he pushes nobody off his tile.
+    // Between two walls he would push them all back again who make room for the serf with his stone
+    if not InRange(fPhase, WALL_PHASE_STONE, WALL_PHASE_BUILD - 1) or not gTerrain.HasUnit(fSpot) then
     begin
       fUnit.SetActionWalkToSpot(fSpot);
       Exit;
     end;
-    fUnit.Direction := KMGetDirection(fSpot, fLoc);
-  end;
 
   isGate := gTerrain.TileHasRoad(fLoc);
 
@@ -769,7 +770,10 @@ begin
         begin // This step is repeated until a serf brings the next stone
           if not HasToWait then
             Exit(trTaskDone);
-          fUnit.SetActionStay(STONE_CHECK_PACE, uaWork1);
+          if fUnit.Position = fSpot then
+            fUnit.SetActionStay(STONE_CHECK_PACE, uaWork1)
+          else
+            fUnit.SetActionStay(STONE_CHECK_PACE, uaWalk);
           fUnit.Thought := thStone;
         end;
     WALL_PHASE_BUILD, WALL_PHASE_BUILD + 1:
