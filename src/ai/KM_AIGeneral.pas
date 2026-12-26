@@ -456,7 +456,9 @@ begin
     if Attacks.CanOccur(I, MenAvailable, GroupsAvailable, gGameParams.Tick) then //Check conditions are right
     begin
       if HasMachines then
-        SendMachines(GetAttackGroup(Attacks[I]), Attacks[I]);
+        SendMachines(GetAttackGroup(Attacks[I]), Attacks[I])
+      else
+        fMachinesHeadStart := 0; //All were lost on the way
       if gGameParams.Tick < fMachinesHeadStart then Exit;
       fMachinesHeadStart := 0;
 
@@ -804,20 +806,35 @@ end;
 
 
 //Siege machines that wait at home join an attack on a house
-//They are slow, so they leave first and the soldiers follow later, to arrive together
+//They are slow, so they leave first and the soldiers follow later, to meet the first enemies together. Alone the machines would be lost
 procedure TKMGeneral.SendMachines(aSoldiers: TKMUnitGroup; const aAttack: TKMAIAttack);
 const
   HEAD_START_MAX = 2400; //On a very long way the machines rather arrive late than hold up the attack
+  ENEMY_RADIUS = 20; //From this far enemies come out to meet us
 
   //Tiles to walk until the house is in range. Mountains and rivers can make that twice the distance
-  function GetWay(aGroup: TKMUnitGroup; aHouse: TKMHouse): Single;
+  //aToEnemies: until the first enemies are close. They can also live in another town on the way
+  function GetWay(aGroup: TKMUnitGroup; aHouse: TKMHouse; out aToEnemies: Single): Single;
   var
+    I: Integer;
     nodes: TKMPointList;
+    enemy: TKMUnit;
   begin
     nodes := TKMPointList.Create;
     try
       gGame.Pathfinding.Route_Make(aGroup.Position, aHouse.PointBelowEntrance, [tpWalk], aGroup.FightMaxRange, nil, nodes);
       Result := nodes.Len;
+
+      for I := 0 to nodes.Count - 1 do
+      begin
+        enemy := gHands.GetClosestUnit(nodes[I], fOwner, atEnemy);
+        if (enemy <> nil) and (KMLength(nodes[I], enemy.Position) <= ENEMY_RADIUS) then
+        begin
+          nodes.Count := I + 1;
+          Break;
+        end;
+      end;
+      aToEnemies := nodes.Len;
     finally
       nodes.Free;
     end;
@@ -825,7 +842,7 @@ const
 
 var
   I, headStart: Integer;
-  way, waySoldiers: Single;
+  way, waySoldiers, toEnemies, soldiersToEnemies: Single;
   group: TKMUnitGroup;
   house, target: TKMHouse;
   targetUnit: TKMUnit;
@@ -848,13 +865,13 @@ begin
     or not group.CanWalkTo(target.PointBelowEntrance, group.FightMaxRange) then Continue;
 
     //The soldiers could be at the enemy already, then these machines would only arrive when all is over
-    way := GetWay(group, target);
-    waySoldiers := GetWay(aSoldiers, house);
+    way := GetWay(group, target, toEnemies);
+    waySoldiers := GetWay(aSoldiers, house, soldiersToEnemies);
     if way > 2 * waySoldiers then Continue;
 
     group.OrderAttackHouse(target, True);
 
-    headStart := Max(headStart, Round(way / gRes.Units[group.UnitType].Speed - waySoldiers / gRes.Units[aSoldiers.UnitType].Speed));
+    headStart := Max(headStart, Round(toEnemies / gRes.Units[group.UnitType].Speed - soldiersToEnemies / gRes.Units[aSoldiers.UnitType].Speed));
   end;
 
   //While the soldiers wait we only come here for machines whose target is gone, or that were just finished
@@ -870,18 +887,25 @@ var
   I: Integer;
   group, home: TKMUnitGroup;
   attackedHouse, target: TKMHouse;
+  enemy: TKMUnit;
   camp: TKMPointDir;
-  hasCamp: Boolean;
+  hasCamp, isFighting: Boolean;
 begin
   if not HasMachines then Exit;
 
   attackedHouse := nil;
+  isFighting := False;
   for I := 0 to gHands[fOwner].UnitGroups.Count - 1 do
   begin
     group := gHands[fOwner].UnitGroups[I];
-    if not group.IsDead and not IsSiegeGroup(group) and (group.Order = goAttackHouse) then
+    if group.IsDead or IsSiegeGroup(group) then Continue;
+
+    if (attackedHouse = nil) and (group.Order = goAttackHouse) then
       attackedHouse := group.OrderTargetHouse;
-    if attackedHouse <> nil then Break;
+
+    //Soldiers on an attack who are met by others fight them instead. Those who hold a position are at home
+    if (group.Order = goAttackUnit) and (fDefencePositions.FindPositionOf(group) = nil) then
+      isFighting := True;
   end;
 
   //The soldiers did not follow in the end
@@ -895,9 +919,23 @@ begin
 
     if not IsSiegeGroup(group) then Continue;
 
-    if group.Order = goAttackHouse then
+    if group.Order in [goAttackHouse, goAttackUnit] then
     begin
-      if (attackedHouse <> nil) or (fMachinesHeadStart <> 0) then Continue;
+      if group.InFight then Continue;
+
+      //Soldiers in range come before the house, or they would destroy the machines on the way
+      enemy := gTerrain.UnitsHitTestWithinRad(group.Position, group.GetAliveMember.GetFightMinRange, group.FightMaxRange, fOwner, atEnemy, dirNA, False);
+      if enemy is TKMUnitWarrior then
+      begin
+        group.OrderAttackUnit(enemy, True);
+        Continue;
+      end;
+
+      //But nobody goes after them
+      if group.Order = goAttackUnit then
+        group.OrderNone;
+
+      if (fMachinesHeadStart <> 0) or ((group.Order = goAttackHouse) and ((attackedHouse <> nil) or isFighting)) then Continue;
     end
     else
       if not group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder, wtokAIGotoDefencePos]) then Continue;
