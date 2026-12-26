@@ -41,6 +41,7 @@ I={
 335:('Road',L,[p('M7 21L10 3M17 21L14 3'),p('M12 6v2M12 11v2M12 16v2')]),
 336:('Wine field',MO,[p('M12 7c0-2 1-3.5 3-4'),c(9.5,10,2.4,'#6B4A7A'),c(14.5,10,2.4,'#6B4A7A'),c(12,14,2.4,'#6B4A7A'),c(12,18.5,2.2,'#6B4A7A')]),
 337:('Field',MO,[p('M3 9l9-5 9 5-9 5z'),p('M7.5 6.5l9 5M10.5 5l9 5M4.5 8l9 5',sw=0.7),p('M3 9v6l9 5 9-5V9')]),
+338:('Wall',W,[p('M2.5 20V7h4.5v3.2h2.8V7h4.4v3.2H17V7h4.5v13z','#E6DCC6'),p('M2.5 15h19M8.5 15v5M15.5 15v5M12 11.5V15',sw=0.7)]),
 340:('Erase',W,[p('M6 6l12 12M18 6L6 18',sw=1.3,st='#FFF6DF')]),
 # 41 is also the generic "unknown" icon (unknown ware, school in progress, stats, map-editor tab): a question mark, not a padlock
 41:('Unknown',WN,[p('M8 8a4 4 0 1 1 5.6 3.7c-1 .45-1.6 1.2-1.6 2.3v1',st='#E6D2A6'),p('M12 20h.01',sw=1.3,st='#E6D2A6')]),

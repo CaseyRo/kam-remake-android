@@ -13,7 +13,7 @@ Mod", page "10 Final - Friendly Mod"; the original spec is `docs/design-spec.md`
 | Results screen backdrop (a wooden hall with a dark hanging behind the chart), locked campaign mission | 5_7, 5_10 |
 | Sidebar, game tile, message scroll, close button, slider, arrows, tab icons, back arrow | 4_402, 404, 407, 554, 409, 52, 132, 590, 591, 439-443 |
 | Pause/end clock, all 16 animation frames; win and defeat emblems for the play-more prompt | 4_556-571, 572, 573 |
-| Build menu: 29 house icons, road/field/wine/erase, "?" (unknown/locked) | 4_301-329, 335-337, 340, 41 |
+| Build menu: 29 house icons, road/field/wine/wall/erase, "?" (unknown/locked) | 4_301-329, 335-338, 340, 41 |
 | Wares, construction stone/wood, ware groups | 4_351-378, 654, 655, 657-659 |
 | House actions: hand cart (accept, closed, take out), repair on and off | 4_37, 38, 664, 39, 40 |
 | Message tokens (text, house, group, chat, log, allies) | 4_491-496 |
@@ -110,7 +110,7 @@ Run the scripts with `tools/.venv/bin/python` (Pillow). To set up the venv: `uv 
   silhouette, linen and walnut at 58% opacity, a small padlock. `_originals/` is not in git: export 5_11 first with
   `tools/rxx_export.py <game>/data/Sprites/GUIMain.rxx 5 _originals 11`.
 - Keep every PNG at the original's width and height (`_originals/manifest.json`), except the build icons 301-329
-  and 335-337, 340, which are uniform 30x30 plates. GUI pictures are drawn centred by their pixel size
+  and 335-338, 340, which are uniform 30x30 plates. GUI pictures are drawn centred by their pixel size
   (`TKMRenderUI.WritePicture`) and ignore the pivot, so a size change needs no `.txt`. None of these sprites has a
   team-colour mask, so no `a.png` files are needed. A pivot override would be `4_<id>.txt` (X, then Y).
 - Fonts: `tools/.venv/bin/python tools/gen_fonts.py [--scale 1|1.5|2|all] [--only metal,grey] [--sheets]` rebuilds
