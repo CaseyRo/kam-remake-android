@@ -110,9 +110,9 @@ What must stay true:
   ones would move all tiles, and then single pixels change everywhere on every map.
 - In the list of sprites `TKMRenderList` the pictures of tiles are those of walls, `SendToRender` draws them with `RenderWall`.
 
-Measured on 26 Dec 2026: 300 pieces with their flags on the screen take 0.6 ms more per picture (0.6 ms without, 1.2 ms with them, Mac with M4). In the 34
-missions of The Shattered Kingdom and The Peasants Rebellion, without walls, 585 pictures are the same as before to the pixel; 27 more are not even the
-same when the game before runs twice.
+Measured on 26 Dec 2026, on a Mac with M4 that was also busy with other work: a picture without walls takes 0.6 to 0.8 ms, 300 pieces with their flags add
+0.6 to 1.2 ms, 300 sword fighters 1.5 to 1.7 ms. Not measured on an iPad. In the 34 missions of The Shattered Kingdom and The Peasants Rebellion, without
+walls, 585 pictures are the same as before to the pixel; 27 more are not even the same when the game before runs twice.
 
 To look at: `ios/play_mac.sh <dir> start "scene wall town"`, a town with gates and a breach. Also `"scene wall pieces"`, `castle` (beside the walls of
 the castle in TSK 20), `opening` (closing its entrance), `snow`, `fog`, `edges`. `android/pascal/KM_AndroidWallPictures.pas` draws such scenes from rows of
