@@ -63,7 +63,7 @@ uses
   KM_Game, KM_GameParams,
   KM_Hand, KM_HandsCollection, KM_HandTypes, KM_HandEntity,
   KM_Terrain, KM_AIFields,
-  KM_HouseBarracks,
+  KM_HouseBarracks, KM_HouseWall,
   KM_Resource, KM_ResHouses, KM_CommonUtils, KM_DevPerfLog, KM_DevPerfLogTypes,
   KM_UnitGroupTypes,
   KM_ResTypes
@@ -810,14 +810,24 @@ const
   HEAD_START_MAX = 2400; //On a very long way the machines rather arrive late than hold up the attack
 
   //Tiles to walk until the house is in range. Mountains and rivers can make that twice the distance
-  function GetWay(aGroup: TKMUnitGroup; aHouse: TKMHouse): Single;
+  //The way can lead through walls of enemies, but not through a gate of ours that is shut. Enemies wait in front of it
+  function GetWay(aGroup: TKMUnitGroup; aHouse: TKMHouse; out aLength: Single): Boolean;
   var
+    I: Integer;
     nodes: TKMPointList;
   begin
     nodes := TKMPointList.Create;
     try
-      gGame.Pathfinding.Route_Make(aGroup.Position, aHouse.PointBelowEntrance, [tpWalk], aGroup.FightMaxRange, nil, nodes);
-      Result := nodes.Len;
+      Result := (gTerrain.WallCount = 0) or aGroup.CanWalkTo(aHouse.PointBelowEntrance, aGroup.FightMaxRange);
+      if Result then
+        gGame.Pathfinding.Route_Make(aGroup.Position, aHouse.PointBelowEntrance, [tpWalk], aGroup.FightMaxRange, nil, nodes)
+      else
+      begin
+        Result := gGame.PathfindingBreach.Route_Make(fOwner, aGroup.Position, aHouse.PointBelowEntrance, aGroup.FightMaxRange, nil, nodes);
+        for I := 0 to nodes.Count - 1 do
+          Result := Result and not TKMHouseWall.IsSallyGate(fOwner, nodes[I].X, nodes[I].Y);
+      end;
+      aLength := nodes.Len;
     finally
       nodes.Free;
     end;
@@ -845,11 +855,11 @@ begin
 
     if not IsSiegeGroup(group)
     or not group.IsIdleToAI([wtokFlagPoint, wtokHaltOrder, wtokAIGotoDefencePos])
-    or not group.CanWalkTo(target.PointBelowEntrance, group.FightMaxRange) then Continue;
+    or ((gTerrain.WallCount = 0) and not group.CanWalkTo(target.PointBelowEntrance, group.FightMaxRange))
+    or not GetWay(group, target, way) then Continue;
 
     //The soldiers could be at the enemy already, then these machines would only arrive when all is over
-    way := GetWay(group, target);
-    waySoldiers := GetWay(aSoldiers, house);
+    GetWay(aSoldiers, house, waySoldiers);
     if way > 2 * waySoldiers then Continue;
 
     group.OrderAttackHouse(target, True);
