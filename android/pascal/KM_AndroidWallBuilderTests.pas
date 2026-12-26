@@ -750,10 +750,10 @@ begin
   PlayOn(100);
   Check(U.Thought <> thHome, 'he can get home and thinks of it', []);
 
-  // Not with an enemy before the gap. He comes when the labourer has begun, and does nothing
+  // Not with an enemy before the gap. He comes when the labourer has got his stones, and does nothing
   SetUp(1, U);
   U.SetActionLockedStay(100000, uaWalk);
-  while gTerrain.Land^[GAP.Y, GAP.X].TileLock <> tlFieldWork do
+  while gHands[0].FindHouse(htStore).CheckWareIn(wtStone) + Ord(TKMUnitSerf(gHands[0].Units[1]).Carry = wtStone) > 8 do
     PlayOn;
   soldier := gHands[1].AddUnitGroup(utMilitia, KMPoint(GAP.X + 4, GAP.Y), dirE, 1, 1).FlagBearer;
   soldier.SetActionLockedStay(100000, uaWalk);

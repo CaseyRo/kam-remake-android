@@ -508,9 +508,9 @@ var
 begin
   inherited Create;
 
-  // The tiles beside the map are closed, so nobody has to look where it ends
-  SetLength(fTiles, gTerrain.MapX * (gTerrain.MapY + 1));
-  for I := 0 to gTerrain.MapX - 1 do
+  // The tiles all around the map are closed, so nobody has to look where it ends. To the east of the last one of a row is the first one of the next row
+  SetLength(fTiles, gTerrain.MapX * (gTerrain.MapY + 2));
+  for I := 0 to gTerrain.MapX do
   begin
     fTiles[I].IsClosed := True;
     fTiles[gTerrain.MapY * gTerrain.MapX + I].IsClosed := True;
@@ -605,6 +605,7 @@ function TKMWaysHome.CanBegin(const aPiece: TKMPoint; out aSpot: TKMPoint): Bool
 const
   HANDICAP_ANGLE = MAX_MAP_SIZE * MAX_MAP_SIZE; // Somebody else may need the corner for the piece beside this one
   HANDICAP_ROAD = 2 * HANDICAP_ANGLE;           // Nobody can pass while he digs
+  HANDICAP_GATE = 2 * HANDICAP_ROAD;            // It can't shut
 var
   piece, tile, bid, bestBid: Integer;
   dir: TKMDirection;
@@ -612,7 +613,7 @@ var
 begin
   bestBid := MaxInt;
   piece := TileIndex(aPiece);
-  if (fTiles[piece].Order > 0) and (gTerrain.TileHasRoad(aPiece) or not (fTiles[piece].IsNeeded or fTiles[piece].IsClosed)) then
+  if (fTiles[piece].Order > 0) and not fTiles[piece].IsNeeded and not fTiles[piece].IsClosed then
     for dir := dirN to dirNW do
     begin
       P := KMGetPointInDir(aPiece, dir);
@@ -620,9 +621,10 @@ begin
 
       tile := TileIndex(P);
       if (fTiles[tile].Order = 0) or (fTiles[tile].Pieces >= fTiles[piece].Pieces) or fTiles[tile].IsTaken or not IsOpen(tile)
-      or (gTerrain.Land^[P.Y, P.X].TileLock <> tlNone) or gTerrain.TileIsLocked(P) then Continue;
+      or not (gTerrain.Land^[P.Y, P.X].TileLock in [tlNone, tlGate]) or gTerrain.TileIsLocked(P) then Continue;
 
-      bid := fTiles[tile].Order + HANDICAP_ANGLE * Ord(KMStepIsDiag(aPiece, P)) + HANDICAP_ROAD * Ord(gTerrain.TileHasRoad(P));
+      bid := fTiles[tile].Order + HANDICAP_ANGLE * Ord(KMStepIsDiag(aPiece, P)) + HANDICAP_ROAD * Ord(gTerrain.TileHasRoad(P))
+             + HANDICAP_GATE * Ord(gTerrain.TileHasWall(P.X, P.Y));
       if bid < bestBid then
       begin
         bestBid := bid;

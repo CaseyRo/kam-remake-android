@@ -667,10 +667,12 @@ begin
 end;
 
 
-// Is it still worth waiting for the next stone? Not when somebody else needs all that are left, or when he starves meanwhile
+// Is it still worth waiting for the next stone? Not when somebody else needs all that are left, or when he starves meanwhile.
+// And in a gate not when an enemy comes, because it has to shut
 function TKMTaskBuildWall.HasToWait: Boolean;
 begin
   Result := (gHands[fUnit.Owner].Constructions.GetFreeStones(fUnit.Owner) >= 0)
+            and not (gTerrain.TileHasWall(fSpot.X, fSpot.Y) and IsEnemyNear(fSpot, fUnit.Owner))
             and ((fUnit.Condition > UNIT_MIN_CONDITION div 2) or (gHands[fUnit.Owner].FindInn(fUnit.Position, fUnit) = nil));
 end;
 

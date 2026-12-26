@@ -8,17 +8,25 @@ of their own. What was left out on purpose is at the end.
 
 ## Rules
 
-- **Planned like a road, stands like a house.** Every piece is one tile. A labourer walks to it, digs, and serfs bring him 2 stones, off the road too.
-  Then it is a house of the type `htWall` with 150 health: it can be selected, demolished and attacked like any other. As on a road, a labourer waits
-  on his tile for the stones, however long they take.
+- **Planned like a road, stands like a house.** Every piece is one tile. A labourer stands beside it and digs, and serfs bring him 2 stones, off the road
+  too. Then it is a house of the type `htWall` with 150 health: it can be selected, demolished and attacked like any other.
+- **Repairs, roads, fields and houses come first.** A labourer takes a piece of wall only when none of them needs him, and only when the stores have 2 stones
+  for it that nobody else needs: no house that is planned or being built, and no labourer at another piece. Until then the plan waits. When stones get
+  scarce later, for example because the player plans a house, a labourer who still waits for his stones gives up and is free again.
+- **The plan stays until the piece stands.** So the eraser works at any time: the labourer is free at once, stones that he already had are lost. When he
+  starves somebody else goes on. But nobody begins a piece while an enemy soldier is within 5 tiles, and when an enemy kills him the plan is gone.
 - **A piece on a road is a gate.** Nobody has to choose: where a line of wall crosses a finished road, the road stays and goes through the gate. On a
   planned road there can be no wall yet.
 - **Where:** on every tile where somebody can walk, also beside rocks and water where no road can be. Not on a corn field or vineyard, on a tree or
-  another thing that cannot be cleared away, or in front of the entrance of a house, a planned one included. Houses may stand right beside a wall, but
-  not with their entrance in front of it. The ground is not flattened.
+  another thing that cannot be cleared away, or in front of the entrance of a house, a planned one and that of an ally included. Houses may stand right
+  beside a wall, but not with their entrance in front of it, whether it is planned, being built or finished. The ground is not flattened.
 - **At most 300 per player**, plans and building sites included.
-- The labourer steps off to the tile nearest to a store that he can reach from there, so a ring around the town does not lock him out. Idle people who
-  stand around him have to make room. The wall appears when nobody is on its tile. A gate may appear around somebody.
+- **Nobody gets shut out by his own work.** The labourer stands on the side from which he gets to a store when all pieces stand that are planned or being
+  built now. While he waits he lets everybody pass. In a wall of several rows, or with work behind the wall, the pieces farthest from the stores come first.
+- **Before the last gap is closed the people outside come home**: whoever has nothing to do is sent to the store, and for those who are busy the labourer waits,
+  but not longer than 2 minutes and not with an enemy within 5 tiles. Those whose house is outside stay there, and so do soldiers.
+- A wall appears when nobody is on its tile, whoever stands there idle has to make room. A gate may appear around somebody.
+- **Who is shut out shows it**: he thinks of his home, as somebody does who can't get to his house, and later of food. The player has to tear down a piece.
 - **The gate shuts when an enemy soldier or siege machine is within 5 tiles**, but never on somebody: it waits until he is through. A citizen without
   work would never go, so he is sent home to the store. A soldier stays, because his player has put him there. It opens 30 ticks after the last enemy
   was seen. While it is shut nobody passes, the people of its owner neither. Allies and enemy citizens leave it open.
@@ -60,6 +68,8 @@ Everywhere else the game must play tick for tick as before.
 | Tile locks `tlWall` (wall, shut gate) and `tlGate` (open gate), `SetWallLock`, `TileHasWall`, `TileIsClear`, `WallCount` | `terrain/KM_Terrain.pas` |
 | Which tiles: `CanPlaceWall`, asked through `CanAddField(X, Y, ftWall)` | `terrain/KM_Terrain.pas` |
 | Plans `ftWall`, the limit, planned houses: `CanAddFieldPlan`, `GetWallCount` | `hands/KM_Hand.pas` |
+| Who builds which piece, and when: `AssignWalls`, `GetFreeStones` | `hands/KM_HandConstructions.pas` |
+| Where he stands, which pieces have to wait, who would be shut out: `TKMWaysHome` | `houses/KM_HouseWall.pas` |
 | Building: `TKMTaskBuildWall` | `units/tasks/KM_UnitTaskBuild.pas` |
 | Cursor for drawing walls: `cmWall`, drawn in `RenderForegroundUI` | `common/KM_Defaults.pas`, `render/KM_RenderPool.pas` |
 
@@ -73,7 +83,13 @@ Everywhere else the game must play tick for tick as before.
 - Every new check in shared code asks `gTerrain.WallCount` or `TileHasWall` first, so that a game without walls does exactly what it did.
 - A unit that stands on a tile where nobody can walk gets killed or stuck. So a tile is only closed after `TileIsClear`.
 - Who has nothing to do stands where he is until somebody pushes him. Whoever waits for a free tile has to walk there, or send him away, or he waits for
-  the rest of the game (`TKMTaskBuildWall.FindSpotAside`, `TKMHouseWall.UpdateGate`).
+  the rest of the game (`TKMTaskBuildWall.Execute`, `TKMHouseWall.UpdateGate`).
+- Whoever waits for others near a wall must not be locked in his action (`SetActionStay`, not `SetActionLockedStay`). Nobody can push him then, and a serf
+  whose only way leads over his tile waits for him while he waits for the serf.
+- **No piece may be begun that is on the only way** to an unfinished one, or home from a labourer at work. `TKMWaysHome` finds the ways from the stores outwards,
+  over as few planned pieces as possible. On such a way only the last piece can be begun, so there is always one, and nobody is shut in at his work.
+  The search takes 1.2 ms on an open map of 256x256 tiles and 0.3 ms with 128x128. It runs when a labourer without work could begin a piece, and before
+  a piece is closed.
 - The terrain can tell 255 separate areas apart and stops the game with an assertion at the next one. The limit of 300 pieces keeps players away from that.
 - While a labourer works on a piece its tile is locked with `tlFieldWork`. `tlRoadWork` would tell the road planning of the AI that a road comes there.
 - The gate only sees enemies on tiles that its owner sees, therefore `WALL_SIGHT` is larger than `GATE_GUARD_RADIUS`.
@@ -143,7 +159,7 @@ characters.
   that had to be left out keep a red cross until the next line. Those where nobody can walk do not: rocks and water close the wall themselves.
 - **On a road that is only planned** there can be no wall, it would cut the road. The tile gets the cross and "The road must be finished first". When the
   road is there the cross goes away, and one more tap plans the gate. For a gate in a finished wall: tear the piece down, lay the road, draw it again.
-- **The eraser** tears down walls and their plans at once, also by dragging. A piece on which a labourer is at work gets finished first, as with roads.
+- **The eraser** tears down walls and their plans at once, also by dragging, and also the pieces at which labourers are at work.
 - **The panel** (`KM_GUIGameHouse.pas`) has the title "Wall" or "Gate", health, repair and demolishing. Repair is switched for the whole wall that hangs
   together, the state of a gate for the whole gate (`TKMHouseWall.GetConnected`). Demolishing takes this piece only, without a question. The three states
   have pictures of their own (`GATE_MODES`): those of the delivery modes are doors in the original look, but wheelbarrows in the Friendly Mod.
@@ -194,6 +210,8 @@ one beside it loses 18 health until it falls. Bolts always hit. Own shots do the
   He never works in a gate, because it could not shut then.
 - For a wall the usual rules did not work: labourers only took a repair when they could walk to the tile below the house, which is often the next piece
   (`TKMRepairList.FindBestJob`, `TKMHandConstructions.GetBestWorkerForWall`), and stopped after 5 blows when there was no other tile to go to.
+- **Other houses can be part of a wall**, for example a watchtower. Labourers also build and repair them from their own side as long as there is a tile for them
+  (`TKMUnitWorker.PickRandomSpot`). Before that they ran through the gate after every 5 blows, and it took twice as long.
 
 ## Computer opponents
 
@@ -370,6 +388,11 @@ closed ring, somebody on the tile, a crowd around it, the edges of the map, the 
 replay, and a player who draws, removes and switches at random for 36,000 ticks. Then the missions 11 to 20 with walls of all players strewn over the map. After every tick it checks that nobody
 is inside a wall and that the terrain and the houses agree about the walls, now and then also that the terrain knows which places are connected. The
 usual test (194 items) fails when a player can build walls in the wrong mission, or when a mission no longer ends like before.
+
+The people around a wall that is being built (`android/pascal/KM_AndroidWallBuilderTests.pas`, names with "walls builders"): 40 rings, 38 passes, the bridge of
+TSK 12, 13 rings around the store in TSK 14, 16 and 18, and walls of several rows, all with other random numbers. In the end every piece has to stand, and nobody
+may be shut out or still wait for something. Then the school of TSK 14 with too few stones for the wall, the last gate with the quarry outside, the eraser and
+an entrance in every phase of the work, a tower in the wall, people outside before the last gap is closed, and enemies.
 
 The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
 over the sidebar and beside the map, two fingers, the eraser, the top of a wall, drawing on at a finished wall, the limit, every reason, the panel, the
