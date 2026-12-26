@@ -903,6 +903,37 @@ begin
 end;
 
 
+// Without stones a plan waits for a long time. Meanwhile no woodcutter plants a tree there
+procedure WallBuildersTrees;
+const
+  LEFT = 20;
+  TOP = 28;
+  RIGHT = 40;
+  BOTTOM = 40;
+var
+  X, Y, plans, trees: Integer;
+begin
+  StartArena;
+  AddTown(0, 0, 0);
+  gHands[0].AddHouse(htWoodcutters, 30, TOP - 2, False);
+  gHands[0].AddUnit(utWoodcutter, KMPoint(28, TOP - 1));
+  PlanWalls(LEFT, TOP, RIGHT, BOTTOM);
+  plans := gHands[0].GetWallCount;
+  TestPlay(10000);
+  trees := 0;
+  for Y := TOP - 12 to BOTTOM do
+    for X := LEFT - 5 to RIGHT + 5 do
+      if gTerrain.Land^[Y, X].TreeAge > 0 then
+      begin
+        Inc(trees);
+        Check(gHands[0].Constructions.FieldworksList.HasField(KMPoint(X, Y)) <> ftWall, 'a tree on the planned piece at %d:%d', [X, Y]);
+        Check(not (InRange(X, LEFT, RIGHT) and InRange(Y, TOP, BOTTOM)), 'a tree at %d:%d, where a piece was planned', [X, Y]);
+      end;
+  Check(trees > 0, 'he plants nothing', []);
+  TestMeasure('%d trees beside %d planned pieces', [trees, plans]);
+end;
+
+
 // Lines, blocks and rings at random between rocks and houses, also along the road. Every piece that somebody can get to has to stand in the end
 procedure WallBuildersRandom;
 const
@@ -1008,6 +1039,7 @@ initialization
   AddTest('walls builders enemy', WallBuildersEnemy);
   AddTest('walls builders gate', WallBuildersGate);
   AddTest('walls builders corridor', WallBuildersCorridor);
+  AddTest('walls builders trees', WallBuildersTrees);
   AddTest('walls builders random', WallBuildersRandom);
 
 

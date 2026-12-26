@@ -11,8 +11,8 @@ of their own. What was left out on purpose is at the end.
 - **Planned like a road, stands like a house.** Every piece is one tile. A labourer stands beside it and digs, and serfs bring him 2 stones, off the road
   too. Then it is a house of the type `htWall` with 150 health: it can be selected, demolished and attacked like any other.
 - **Repairs, roads, fields and houses come first.** A labourer takes a piece of wall only when none of them needs him, and only when the stores have 2 stones
-  for it that nobody else needs: no house that is planned or being built, and no labourer at another piece. Until then the plan waits. When stones get
-  scarce later, for example because the player plans a house, a labourer who still waits for his stones gives up and is free again.
+  for it that nobody else needs: no house that is planned or being built, and no labourer at another piece. Until then the plan waits, and no woodcutter
+  plants a tree there. When stones get scarce later, for example because the player plans a house, a labourer who still waits for his gives up and is free.
 - **The plan stays until the piece stands.** So the eraser works at any time: the labourer is free at once, stones that he already had are lost. When he
   starves somebody else goes on. But nobody begins a piece while an enemy soldier is within 5 tiles, and when an enemy kills him the plan is gone.
 - **A piece on a road is a gate.** Nobody has to choose: where a line of wall crosses a finished road, the road stays and goes through the gate. On a
@@ -395,7 +395,7 @@ The people around a wall that is being built (`android/pascal/KM_AndroidWallBuil
 TSK 12, 13 rings around the store in TSK 14, 16 and 18, and walls of several rows, all with other random numbers. In the end every piece has to stand, and nobody
 may be shut out or still wait for something. Then the school of TSK 14 with too few stones for the wall, the last gate with the quarry outside, the eraser and
 an entrance in every phase of the work, a tower in the wall, people outside before the last gap is closed, a piece between two gates, a road between two
-walls, and enemies. And 8 games with lines, blocks and rings at random between rocks and houses, because those found what nobody had thought of.
+walls, a woodcutter beside planned walls, and enemies. And 8 games with lines, blocks and rings at random between rocks and houses, because those found what nobody had thought of.
 
 The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
 over the sidebar and beside the map, two fingers, the eraser, the top of a wall, drawing on at a finished wall, the limit, every reason, the panel, the

@@ -688,10 +688,12 @@ begin
     gsWoodCutterPlant: begin
                           //Woodcutters should not plant trees on our own or our ally's house plans
                           //(it's very annoying if they do)
+                          //Nor on a planned wall. That can wait for a long time, and would have a hole then
                           Result := True;
                           for I := 0 to gHands.Count - 1 do
                             if gHands[Owner].Alliances[I] = atAlly then
-                              Result := Result and not gHands[I].Constructions.HousePlanList.HasPlan(aLoc);
+                              Result := Result and not gHands[I].Constructions.HousePlanList.HasPlan(aLoc)
+                                        and (gHands[I].Constructions.FieldworksList.HasField(aLoc) <> ftWall);
                         end;
     else Result := True;
   end;
