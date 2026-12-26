@@ -85,11 +85,12 @@ mission blocks it (`!BLOCK_HOUSE 23`). The Remake's scripts of these missions bl
 the original order, but never the workshop. Without more, no player could ever build one, so `HouseAllow(hand, 23, False)` is ignored there.
 
 Permissions in other missions and scripts do not count (decided 25 Dec 2026, other campaigns stay as they are): The Cruel King 9, 13, 17 and 20
-grant the workshop to the player. And 14 missions and maps already have workshops standing, mostly in computer towns, where they do nothing: The Cruel King
-7, 10, 11, 12, 15, 17, City of the Scorching Sun, Immortals, Intermediary, Krolm's Anvil, Race Against the Clock, The Day of Reckoning, The Evil
-King, Trespassers. They stay idle, and these missions must play exactly as before.
+grant the workshop to the player. And 12 missions and maps already have workshops standing, where they do nothing: The Cruel King 7, 10, 11, 15, 17,
+City of the Scorching Sun, Immortals, Krolm's Anvil, Race Against the Clock, The Day of Reckoning, The Evil King, Trespassers (two more, The Cruel
+King 12 and Intermediary, only have ruins). They belong to computer players, except in Race Against the Clock. They stay idle, and these missions must
+play exactly as before.
 
-`TKMHandLocks.SiegeAllowed` is the one place with this rule. Everything that builds, orders or trains asks it.
+`TKMHandLocks.SiegeAllowed` is the one place with this rule. Everything that builds a workshop, orders machines or sets the flag asks it.
 
 The Peasants Rebellion mission 13: the player's group of 6 crossbowmen at 12,81 becomes 3 catapults and 3 ballistas. Version
 1.60 of the original replaced the siege equipment there with crossbowmen; that it was this group is inferred from its odd size.
