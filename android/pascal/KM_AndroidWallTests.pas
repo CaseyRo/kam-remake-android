@@ -926,6 +926,46 @@ begin
 end;
 
 
+// The real missions with their computer players, and walls of everybody strewn over the map. Nothing sensible is expected of them, only that the game goes on
+procedure WallsInMissions;
+const
+  TICKS = 2000;
+  LINES = 25; // For each player
+  LINE_MAX = 12;
+var
+  mission, I, K, N, X, Y, pieces, gates: Integer;
+  down: Boolean;
+begin
+  for mission := SIEGE_MISSION to 20 do
+  begin
+    gGameApp.NewGameCampaignMap('TSK', mission - 1);
+    Check(gGame <> nil, 'TSK %d does not start', [mission]);
+    RandSeed := mission;
+    pieces := 0;
+    gates := 0;
+    for I := 0 to gHands.Count - 1 do
+      for K := 1 to LINES do
+      begin
+        X := 1 + Random(gTerrain.MapX - 1);
+        Y := 1 + Random(gTerrain.MapY - 1);
+        down := Random(2) = 0;
+        for N := 1 to LINE_MAX do
+        begin
+          if gTerrain.CanAddField(X, Y, ftWall) and gTerrain.TileIsClear(KMPoint(X, Y)) then
+          begin
+            Inc(pieces);
+            Inc(gates, Ord(TKMHouseWall(gHands[I].AddHouse(htWall, X, Y, False)).IsGate));
+          end;
+          Inc(X, Ord(not down));
+          Inc(Y, Ord(down));
+        end;
+      end;
+    PlayOn(TICKS);
+    TestMeasure('TSK %d with %d pieces and %d gates', [mission, pieces, gates]);
+  end;
+end;
+
+
 // The Shattered Kingdom 12: a corner of wall with a gate that is open until the enemy comes, and one that is kept shut.
 // Labourers build the next side of it
 procedure StartWallScene;
@@ -972,6 +1012,7 @@ initialization
   AddTest('walls save and load', WallsSaveLoad);
   AddTest('walls replay', WallsReplay);
   AddTest('walls chaos', WallsChaos);
+  AddTest('walls in the missions', WallsInMissions);
   AddTest('scene walls', StartWallScene);
 
 
