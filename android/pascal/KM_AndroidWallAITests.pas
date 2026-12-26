@@ -170,6 +170,33 @@ begin
 end;
 
 
+// A gap of one tile, closed by the only piece of wall on the map. When it has fallen they go on, although there is no wall any more
+procedure ComputerLastPiece;
+const
+  MAX_TICKS = 2500;
+var
+  Y, rock: Integer;
+  store: TKMHouse;
+begin
+  StartWar;
+  rock := GetRock;
+  for Y := 1 to gTerrain.MapY - 1 do
+    if Y <> MID_Y then
+      Check(gTerrain.ScriptTrySetTileObject(BARRIER_X, Y, rock), 'no rock at %d', [Y]);
+  AddWalls(0, BARRIER_X, MID_Y, BARRIER_X, MID_Y);
+  store := gHands[0].AddHouse(htStore, 48, MID_Y - 1, False);
+  gHands[COMPUTER].AddUnitGroup(utSwordFighter, KMPoint(20, MID_Y), dirE, 3, 9);
+  PlayOn;
+  gHands[COMPUTER].UnitGroups[0].OrderAttackHouse(store, True);
+  while not store.IsDestroyed do
+  begin
+    Check(Tick < MAX_TICKS, 'after %d ticks the soldiers are at %s, %d pieces stand', [Tick, gHands[COMPUTER].UnitGroups[0].Position.ToString, gTerrain.WallCount]);
+    PlayOn;
+  end;
+  TestMeasure('store destroyed after %d ticks', [Tick]);
+end;
+
+
 // Archers of the player shoot over the wall at those who break it, and there is a way to them through a gate far away. The soldiers go on breaking,
 // they don't run after everybody who hits them
 procedure ComputerUnderFire;
@@ -1337,6 +1364,7 @@ end;
 initialization
   AddTest('walls computer breaks through', ComputerBreaksWall);
   AddTest('walls computer in a pass', ComputerInPass);
+  AddTest('walls computer last piece', ComputerLastPiece);
   AddTest('walls computer under fire', ComputerUnderFire);
   AddTest('walls computer detour', ComputerDetour);
   AddTest('walls computer at gates', ComputerAtGates);

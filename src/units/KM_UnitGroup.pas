@@ -1472,7 +1472,8 @@ var
   pushbackLimit: Word;
   pushbackLimitReached: Boolean;
 begin
-  if (gTerrain.WallCount > 0) and CheckObstacle then Exit;
+  //Our obstacle can have been the last wall on the map
+  if ((gTerrain.WallCount > 0) or IsAtObstacle) and CheckObstacle then Exit;
 
   orderExecuted := False;
 
