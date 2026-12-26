@@ -393,7 +393,7 @@ usual test (194 items) fails when a player can build walls in the wrong mission,
 The people around a wall that is being built (`android/pascal/KM_AndroidWallBuilderTests.pas`, names with "walls builders"): 40 rings, 38 passes, the bridge of
 TSK 12, 13 rings around the store in TSK 14, 16 and 18, and walls of several rows, all with other random numbers. In the end every piece has to stand, and nobody
 may be shut out or still wait for something. Then the school of TSK 14 with too few stones for the wall, the last gate with the quarry outside, the eraser and
-an entrance in every phase of the work, a tower in the wall, people outside before the last gap is closed, and enemies.
+an entrance in every phase of the work, a tower in the wall, people outside before the last gap is closed, a piece between two gates, and enemies.
 
 The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
 over the sidebar and beside the map, two fingers, the eraser, the top of a wall, drawing on at a finished wall, the limit, every reason, the panel, the
