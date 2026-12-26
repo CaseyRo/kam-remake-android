@@ -33,9 +33,9 @@ const
   TICKS_PER_FRAME = 20;   // fast forward, but still render every frame
   MAX_ITEM_TIME_MS = 120000;
 
-  SIEGE_TESTS: array [0..11] of string = (
+  SIEGE_TESTS: array [0..12] of string = (
     'workshop', 'flag', 'catapult at a house', 'ballista at a house', 'catapult at soldiers', 'ballista at soldiers', 'melee', 'hunger',
-    'save and load', 'availability', 'TPR 13', 'computer player');
+    'save and load', 'replay', 'availability', 'TPR 13', 'computer player');
   SIEGE_SAVE = 'siegetest'; // Folder in Saves for what the siege tests write
 
 type
@@ -82,6 +82,7 @@ type
     procedure SiegeMelee;
     procedure SiegeHunger;
     procedure SiegeSaveLoad;
+    procedure SiegeReplay;
     procedure SiegeAvailability;
     procedure SiegeTPR13;
     procedure SiegeComputerPlayer;
@@ -806,6 +807,47 @@ begin
 end;
 
 
+// The replay of a game with orders to the workshop, its flag and the machines goes exactly like the game
+procedure TKMSelfTest.SiegeReplay;
+const
+  FLAG: TKMPoint = (X: 34; Y: 34);
+  TICK_ORDERS = 20;
+  TICKS = 2000;
+var
+  I, K: Integer;
+  played: array [0..TICKS] of Cardinal;
+begin
+  // A replay starts from the mission, so all of it has to be in there: a workshop with wares and a carpenter, both machines, a store of the enemy
+  StartMission(SIEGE_MISSION, '!SET_HOUSE 23 23 19 !ADD_WARE_TO_LAST 2 5 !ADD_WARE_TO_LAST 6 5 !SET_UNIT 5 23 21 ' +
+               '!SET_GROUP 28 39 37 2 1 3 !SET_GROUP 29 39 41 2 1 3 !SET_CURR_PLAYER 1 !SET_HOUSE 11 47 40 !SET_CURR_PLAYER 0', '');
+  Check(gGame <> nil, 'the mission does not start: %s', [fError]);
+  for I := 0 to TICKS do
+  begin
+    if I = TICK_ORDERS then
+    begin
+      gGame.GameInputProcess.CmdHouse(gicHouseSiegeWorkshopRally, gHands[0].Houses[0], FLAG);
+      gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, gHands[0].Houses[0], 1, 1);
+      for K := 0 to gHands[0].UnitGroups.Count - 1 do
+        gGame.GameInputProcess.CmdArmy(gicArmyAttackHouse, gHands[0].UnitGroups[K], gHands[1].Houses[0]);
+    end;
+    played[I] := GameChecksum;
+    Play(1);
+  end;
+  Check((CountUnits(gHands[0], utCatapult) = 4) and (gHands[1].Stats.GetHouseQty(htStore) = 0), 'the orders were not carried out: %d catapults, %d stores',
+        [CountUnits(gHands[0], utCatapult), gHands[1].Stats.GetHouseQty(htStore)]);
+  gGame.SaveAndWait(SIEGE_SAVE);
+
+  gGameApp.NewGameReplay(UnicodeString(ExeDir + SAVES_FOLDER_NAME + PathDelim + SIEGE_SAVE + PathDelim + SIEGE_SAVE + EXT_SAVE_BASE_DOT));
+  Check(gGame <> nil, 'the replay does not start: %s', [fError]);
+  for I := 0 to TICKS do
+  begin
+    Check(played[I] = GameChecksum, 'the replay is different after %d ticks', [I]);
+    Play(1);
+  end;
+  Measure('the same for %d ticks, in which a catapult was built and a store destroyed', [TICKS]);
+end;
+
+
 // Where the original game had siege weapons, for everybody in the mission
 function SiegeWeaponsIn(const aItem: TKMTestItem): Boolean;
 begin
@@ -958,9 +1000,10 @@ begin
     6:  SiegeMelee;
     7:  SiegeHunger;
     8:  SiegeSaveLoad;
-    9:  SiegeAvailability;
-    10: SiegeTPR13;
-    11: SiegeComputerPlayer;
+    9:  SiegeReplay;
+    10: SiegeAvailability;
+    11: SiegeTPR13;
+    12: SiegeComputerPlayer;
   end;
 end;
 
