@@ -611,6 +611,12 @@ var
     PowerLeft := PowerLeft - Ally.Groups[aGroupIdx].Count;
     CCT[aCCTIdx].CounterWeight.Opportunity := CCT[aCCTIdx].CounterWeight.Opportunity + Ally.Groups[aGroupIdx].Count;
   end;
+
+  // Can soldiers get from this area to the target? Walls divide areas, too, but they can be broken
+  function CanGetTo(aWalkableID: Byte; const aTarget: TKMPoint): Boolean;
+  begin
+    Result := (gTerrain.WallCount > 0) or (aWalkableID = gTerrain.GetWalkConnectID(aTarget));
+  end;
 const
   PRIO_1_MIN_DISTANCE = 20;
   GAIN_GROUPS_PER_A_HOUSE = 3;
@@ -784,8 +790,8 @@ begin
       begin
         // Target = city (clusters with houses) OR every cluster if there are no houses
         for M := Low(CCT) to High(CCT) do
-          if ((CCT[M].Cluster.HousesCount > 0) AND (WalkableID = gTerrain.GetWalkConnectID(KMPointBelow(Enemy.Houses[ CCT[M].Cluster.Houses[0] ].Entrance))))
-            OR ((Enemy.HousesCount = 0)        AND (WalkableID = gTerrain.GetWalkConnectID(             Enemy.Groups[ CCT[M].Cluster.Groups[0] ].Position ))) then
+          if ((CCT[M].Cluster.HousesCount > 0) AND CanGetTo(WalkableID, KMPointBelow(Enemy.Houses[ CCT[M].Cluster.Houses[0] ].Entrance)))
+            OR ((Enemy.HousesCount = 0)        AND CanGetTo(WalkableID,              Enemy.Groups[ CCT[M].Cluster.Groups[0] ].Position )) then
           begin
             Distance := KMDistanceSqr(CCT[M].CenterPoint, CenterPoints[L]);
             if (Distance < BestDistance) then
