@@ -34,7 +34,6 @@ type
     fEnemySeenTick: Cardinal; // The last time that an enemy soldier was near the gate, 0 = never
     fLastHitTick: Cardinal;
     fSallyUntilTick: Cardinal;
-    function IsEnemyNear: Boolean;
     procedure UpdateGate(aTick: Cardinal);
   public
     constructor Load(LoadStream: TKMemoryStream); override;
@@ -65,12 +64,41 @@ type
   end;
 
 
+  // The ways from everywhere to the stores of a player, as they will be when every piece of wall stands at which somebody is at work now.
+  // They lead over a piece that is only planned when there is no other way. So they tell
+  // - where a labourer has to stand to be on the right side of the wall when it is finished
+  // - which pieces have to wait, because the only way to other work, or to a labourer, leads over them
+  // - who would be shut out
+  TKMWaysHome = class
+  private
+    fTiles: array of record
+      Order: Integer;    // In which the tiles were found, beginning at the stores. 0 = there is no way
+      Next: Integer;     // The next tile on the way, 0 = here is a store
+      Pieces: Integer;   // How many unfinished pieces are on the way, this tile included
+      IsPiece: Boolean;  // Planned or being built, also a gate
+      IsClosed: Boolean; // Being built. A gate stays open
+      IsNeeded: Boolean; // On the way of somebody who builds, or will build
+      IsTaken: Boolean;  // Here stands a labourer who builds a piece
+    end;
+    procedure Need(aTile: Integer);
+    function IsOpen(aTile: Integer): Boolean;
+  public
+    constructor Create(aHand: TKMHandID);
+    function HasWay(const aLoc: TKMPoint): Boolean;
+    function CanBegin(const aPiece: TKMPoint; out aSpot: TKMPoint): Boolean;
+    procedure SetBegun(const aPiece, aSpot: TKMPoint);
+  end;
+
+
 function IsOnSide(const aSide: TBooleanArray; const aLoc: TKMPoint): Boolean;
+function GetSideOfWalls(const aFrom: TKMPoint): TBooleanArray;
+function IsEnemyNear(const aLoc: TKMPoint; aHand: TKMHandID): Boolean;
 
 
 implementation
 uses
-  KM_GameParams, KM_HandsCollection, KM_RenderPool, KM_Resource, KM_ResTypes, KM_ResUnits, KM_Terrain, KM_UnitWarrior;
+  KM_GameParams, KM_HandConstructions, KM_HandsCollection, KM_RenderPool, KM_Resource, KM_ResTypes, KM_ResUnits, KM_Terrain, KM_UnitTaskBuild,
+  KM_UnitWarrior;
 
 const
   SIDES: array [0..3] of TKMDirection = (dirN, dirE, dirS, dirW);
@@ -357,10 +385,10 @@ begin
 end;
 
 
-function TKMHouseWall.IsEnemyNear: Boolean;
+function IsEnemyNear(const aLoc: TKMPoint; aHand: TKMHandID): Boolean;
 begin
   // Without a soldier it returns a citizen, but those do no harm and may pass
-  Result := TObject(gTerrain.UnitsHitTestWithinRad(Position, 0, GATE_GUARD_RADIUS, Owner, atEnemy, dirNA, False, False)) is TKMUnitWarrior;
+  Result := TObject(gTerrain.UnitsHitTestWithinRad(aLoc, 0, GATE_GUARD_RADIUS, aHand, atEnemy, dirNA, False, False)) is TKMUnitWarrior;
 end;
 
 
@@ -383,7 +411,7 @@ procedure TKMHouseWall.UpdateGate(aTick: Cardinal);
 var
   shut: Boolean;
 begin
-  if IsEnemyNear then
+  if IsEnemyNear(Position, Owner) then
     fEnemySeenTick := aTick;
 
   case DeliveryMode of
@@ -422,6 +450,187 @@ begin
   // An open gate lies on the ground, see TKMRenderTerrain.RenderWallGround
   if IsShut then
     gRenderPool.AddWall(Position, 2 * GetHealth < MaxHealth, gHands[Owner].GameFlagColor);
+end;
+
+
+{ TKMWaysHome }
+function TileIndex(const aLoc: TKMPoint): Integer;
+begin
+  Result := aLoc.Y * gTerrain.MapX + aLoc.X;
+end;
+
+
+constructor TKMWaysHome.Create(aHand: TKMHandID);
+var
+  tiles, crossings: array of Integer;
+  tileCount, crossingCount: Integer;
+
+  procedure Add(aTile: Integer);
+  begin
+    tiles[tileCount] := aTile;
+    Inc(tileCount);
+    fTiles[aTile].Order := tileCount;
+  end;
+
+  procedure Visit(aTile, aNext: Integer);
+  begin
+    fTiles[aTile].Next := aNext;
+    fTiles[aTile].Pieces := fTiles[aNext].Pieces + Ord(fTiles[aTile].IsPiece);
+    if fTiles[aTile].IsPiece then
+    begin
+      crossings[crossingCount] := aTile;
+      Inc(crossingCount);
+    end
+    else
+      Add(aTile);
+  end;
+
+  procedure VisitAround(aTile: Integer);
+  var
+    I, K, X, Y, tile: Integer;
+  begin
+    X := aTile mod gTerrain.MapX;
+    Y := aTile div gTerrain.MapX;
+    for I := -1 to 1 do
+      for K := -1 to 1 do
+      begin
+        tile := aTile + I * gTerrain.MapX + K;
+        // Most of them are known already, so ask for that first
+        if (fTiles[tile].Order = 0) and (fTiles[tile].Pieces = 0) and not fTiles[tile].IsClosed
+        and (tpWalk in gTerrain.Land^[Y + I, X + K].Passability) and gTerrain.CanWalkDiagonally(KMPoint(X, Y), X + K, Y + I) then
+          Visit(tile, aTile);
+      end;
+  end;
+
+var
+  I, first: Integer;
+  fieldworks: TKMFieldworksList;
+  store: TKMHouse;
+  loc: TKMPoint;
+begin
+  inherited Create;
+
+  // The tiles beside the map are closed, so nobody has to look where it ends
+  SetLength(fTiles, gTerrain.MapX * (gTerrain.MapY + 1));
+  for I := 0 to gTerrain.MapX - 1 do
+  begin
+    fTiles[I].IsClosed := True;
+    fTiles[gTerrain.MapY * gTerrain.MapX + I].IsClosed := True;
+  end;
+  for I := 1 to gTerrain.MapY - 1 do
+    fTiles[I * gTerrain.MapX].IsClosed := True;
+
+  fieldworks := gHands[aHand].Constructions.FieldworksList;
+  for I := 0 to fieldworks.Count - 1 do
+    if fieldworks.Fields[I].FieldType = ftWall then
+    begin
+      loc := fieldworks.Fields[I].Loc;
+      fTiles[TileIndex(loc)].IsPiece := True;
+      fTiles[TileIndex(loc)].IsClosed := (fieldworks.Fields[I].JobStatus = jsTaken) and not gTerrain.TileHasRoad(loc);
+    end;
+
+  SetLength(tiles, Length(fTiles));
+  SetLength(crossings, fieldworks.Count);
+  tileCount := 0;
+  crossingCount := 0;
+
+  I := 1;
+  store := gHands[aHand].FindHouse(htStore, I);
+  while store <> nil do
+  begin
+    if gTerrain.CheckPassability(store.PointBelowEntrance, tpWalk) and not HasWay(store.PointBelowEntrance) then
+      Visit(TileIndex(store.PointBelowEntrance), 0);
+    Inc(I);
+    store := gHands[aHand].FindHouse(htStore, I);
+  end;
+
+  first := 0;
+  repeat
+    while first < tileCount do
+    begin
+      VisitAround(tiles[first]);
+      Inc(first);
+    end;
+
+    // Everything is found that can be reached without one more piece
+    for I := 0 to crossingCount - 1 do
+      Add(crossings[I]);
+    crossingCount := 0;
+  until first = tileCount;
+
+  for I := 0 to fieldworks.Count - 1 do
+    if fieldworks.Fields[I].FieldType = ftWall then
+      if fieldworks.Fields[I].JobStatus = jsTaken then
+        SetBegun(fieldworks.Fields[I].Loc, TKMTaskBuildWall(fieldworks.Fields[I].Worker.Task).Spot)
+      else
+        Need(fTiles[TileIndex(fieldworks.Fields[I].Loc)].Next);
+end;
+
+
+procedure TKMWaysHome.Need(aTile: Integer);
+begin
+  while (aTile > 0) and not fTiles[aTile].IsNeeded do
+  begin
+    fTiles[aTile].IsNeeded := True;
+    aTile := fTiles[aTile].Next;
+  end;
+end;
+
+
+// Has nobody begun a piece on the way since it was found?
+function TKMWaysHome.IsOpen(aTile: Integer): Boolean;
+begin
+  while (aTile > 0) and not fTiles[aTile].IsClosed do
+    aTile := fTiles[aTile].Next;
+  Result := aTile = 0;
+end;
+
+
+function TKMWaysHome.HasWay(const aLoc: TKMPoint): Boolean;
+begin
+  Result := fTiles[TileIndex(aLoc)].Order > 0;
+end;
+
+
+// Can somebody begin this piece now, and where would he stand? Beside it, on a tile with fewer unfinished pieces on the way home. That is no tile of another
+// piece, except in a wall of several rows. When all these tiles are taken the piece has to wait
+function TKMWaysHome.CanBegin(const aPiece: TKMPoint; out aSpot: TKMPoint): Boolean;
+const
+  HANDICAP_ANGLE = MAX_MAP_SIZE * MAX_MAP_SIZE; // Somebody else may need the corner for the piece beside this one
+  HANDICAP_ROAD = 2 * HANDICAP_ANGLE;           // Nobody can pass while he digs
+var
+  piece, tile, bid, bestBid: Integer;
+  dir: TKMDirection;
+  P: TKMPoint;
+begin
+  bestBid := MaxInt;
+  piece := TileIndex(aPiece);
+  if (fTiles[piece].Order > 0) and (gTerrain.TileHasRoad(aPiece) or not (fTiles[piece].IsNeeded or fTiles[piece].IsClosed)) then
+    for dir := dirN to dirNW do
+    begin
+      P := KMGetPointInDir(aPiece, dir);
+      if not gTerrain.TileInMapCoords(P.X, P.Y) or not gTerrain.CanWalkDiagonally(aPiece, P.X, P.Y) then Continue;
+
+      tile := TileIndex(P);
+      if (fTiles[tile].Order = 0) or (fTiles[tile].Pieces >= fTiles[piece].Pieces) or fTiles[tile].IsTaken or not IsOpen(tile)
+      or (gTerrain.Land^[P.Y, P.X].TileLock <> tlNone) or gTerrain.TileIsLocked(P) then Continue;
+
+      bid := fTiles[tile].Order + HANDICAP_ANGLE * Ord(KMStepIsDiag(aPiece, P)) + HANDICAP_ROAD * Ord(gTerrain.TileHasRoad(P));
+      if bid < bestBid then
+      begin
+        bestBid := bid;
+        aSpot := P;
+      end;
+    end;
+  Result := bestBid < MaxInt;
+end;
+
+
+procedure TKMWaysHome.SetBegun(const aPiece, aSpot: TKMPoint);
+begin
+  fTiles[TileIndex(aPiece)].IsClosed := not gTerrain.TileHasRoad(aPiece);
+  fTiles[TileIndex(aSpot)].IsTaken := True;
+  Need(TileIndex(aSpot));
 end;
 
 

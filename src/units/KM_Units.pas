@@ -2078,12 +2078,6 @@ begin
   then
     Result := tpWorker; //Special mode that allows us to walk on building sites
 
-  //Stepping off a piece of wall before it is closed
-  if (fType = utBuilder) and (fTask is TKMTaskBuildWall)
-  and TKMTaskBuildWall(fTask).LeavingTile
-  then
-    Result := tpWorker;
-
   //Miners at work need to go off roads
   if (fType in [utWoodcutter, utFarmer, utFisher, utStonemason])
   and (fTask is TKMTaskMining)

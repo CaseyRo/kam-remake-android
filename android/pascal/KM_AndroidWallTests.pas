@@ -549,14 +549,15 @@ begin
   Check(not soldier.IsDead, 'the soldier on the plan died', []);
   gGame.GameInputProcess.CmdBuild(gicBuildRemoveHouse, WALL);
 
-  // As soon as the labourer steps off, nobody can come onto the tile anymore. So put somebody there
+  // Now it is somebody who is busy there and does not go
   PlanWalls(WALL.X, WALL.Y, WALL.X, WALL.Y);
   start := Tick;
   repeat
-    Check(Tick - start < 2000, 'the labourer does not leave the tile', []);
+    Check(Tick - start < 2000, 'the labourer gets no stones', []);
     PlayOn;
-  until (gTerrain.Land^[WALL.Y, WALL.X].TileLock = tlDigged) and (gTerrain.Land^[WALL.Y, WALL.X].IsUnit = nil);
+  until (StoneCount = 0) and (gTerrain.Land^[WALL.Y, WALL.X].IsUnit = nil);
   serf := gHands[0].AddUnit(utSerf, WALL, False);
+  serf.SetActionLockedStay(100000, uaWalk);
   PlayOn(300);
   Check((gHands[0].Stats.GetHouseQty(htWall) = 0) and (serf.Position = WALL), 'the wall was finished around somebody', []);
   serf.Kill(HAND_NONE, False, False);
@@ -566,7 +567,7 @@ begin
 end;
 
 
-// Idle people stand on every tile around the labourer when he is done. They never go away by themselves, he has to push somebody aside
+// Idle people stand on the tile and on every other one around it when the labourer is done. They never go away by themselves, he has to push them aside
 procedure WallsCrowd;
 
   // Returns after how many ticks the piece stands
@@ -586,9 +587,12 @@ procedure WallsCrowd;
       Check(Tick < 2000, 'the labourer at %s gets no stones', [aLoc.ToString]);
       PlayOn;
     end;
-    for dir := dirN to dirNW do
+    for dir := dirNA to dirNW do
     begin
-      P := KMGetPointInDir(aLoc, dir);
+      P := aLoc;
+      if dir <> dirNA then
+        P := KMGetPointInDir(aLoc, dir);
+      if gTerrain.HasUnit(P) then Continue; // The labourer, and the serf who brought the stone
       if aCrowd in [WARRIOR_MIN .. WARRIOR_MAX] then
         gHands[0].AddUnitGroup(aCrowd, P, dirS, 1, 1)
       else
@@ -827,7 +831,7 @@ begin
     played[Tick] := GameChecksum;
   end;
   whole := WholeSaveChecksum;
-  Check(phases = [0..9], 'not every phase of the building task was saved', []);
+  Check(phases = [0..8], 'not every phase of the building task was saved', []);
   Check(gHands[0].GetWallCount = 16, '%d pieces, should be 16', [gHands[0].GetWallCount]);
 
   for I := 0 to High(savedAt) do

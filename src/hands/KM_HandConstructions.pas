@@ -128,6 +128,7 @@ type
     property Fields: TKMFieldPlanArray read fFields;
 
     //Game events
+    function IsOpen(aIndex: Integer): Boolean; //Can somebody take the job? Not for walls, see TKMHandConstructions.AssignWalls
     function BestBid(aWorker: TKMUnitWorker): Integer; //Calculate best bid for a given worker
     function GetAvailableJobsCount:Integer;
     procedure GiveTask(aIndex: Integer; aWorker: TKMUnitWorker); //Assign worker to a field
@@ -193,11 +194,13 @@ type
     procedure AssignHousePlans;
     procedure AssignHouses;
     procedure AssignRepairs;
+    procedure AssignWalls;
   public
     constructor Create;
     destructor Destroy; override;
 
     procedure AddWorker(aWorker: TKMUnitWorker);
+    function GetFreeStones(aHand: TKMHandID): Integer;
 
     property FieldworksList: TKMFieldworksList read fFieldworksList;
     property HouseList: TKMHouseList read fHouseList;
@@ -215,7 +218,7 @@ implementation
 uses
   Math,
   KM_Entity,
-  KM_GameUIDTracker, KM_HandsCollection, KM_Resource;
+  KM_GameUIDTracker, KM_HandsCollection, KM_Resource, KM_Terrain, KM_UnitTaskBuild;
 
 
 const
@@ -388,6 +391,12 @@ end;
 
 
 { TKMFieldworksList }
+function TKMFieldworksList.IsOpen(aIndex: Integer): Boolean;
+begin
+  Result := (fFields[aIndex].JobStatus = jsOpen) and (fFields[aIndex].FieldType <> ftWall);
+end;
+
+
 function TKMFieldworksList.BestBid(aWorker: TKMUnitWorker): Integer;
 var
   I: Integer;
@@ -396,7 +405,7 @@ begin
   Result := -1;
   bestBid := MaxSingle;
   for I := 0 to fFieldsCount - 1 do
-  if (fFields[I].JobStatus = jsOpen)
+  if IsOpen(I)
   and aWorker.CanWalkTo(fFields[I].Loc, 0) then
   begin
     newBid := aWorker.Position.GetLengthDiag(fFields[I].Loc);
@@ -415,7 +424,7 @@ var
 begin
   Result := 0;
   for I := 0 to fFieldsCount - 1 do
-    if fFields[I].JobStatus = jsOpen then
+    if IsOpen(I) then
       inc(Result);
 end;
 
@@ -441,7 +450,9 @@ var
   I: Integer;
 begin
   for I := 0 to fFieldsCount - 1 do
-  if (fFields[I].FieldType <> ftNone) and KMInRect(fFields[I].Loc, aRect) then
+  if (fFields[I].FieldType <> ftNone) and KMInRect(fFields[I].Loc, aRect)
+  //The plan of a piece of wall stays until it is finished, but one sees that somebody is at work there
+  and ((fFields[I].FieldType <> ftWall) or (gTerrain.Land^[fFields[I].Loc.Y, fFields[I].Loc.X].TileLock <> tlFieldWork)) then
     aList.Add(fFields[I].Loc, Byte(fFields[I].FieldType));
 
   if aIncludeFake then
@@ -1315,7 +1326,7 @@ begin
   end
   else
     for I := 0 to fFieldworksList.fFieldsCount - 1 do
-      if fFieldworksList.fFields[I].JobStatus = jsOpen then
+      if fFieldworksList.IsOpen(I) then
       begin
         bestWorker := GetBestWorker(fFieldworksList.fFields[I].Loc);
         if bestWorker <> nil then fFieldworksList.GiveTask(I, bestWorker);
@@ -1416,6 +1427,101 @@ begin
 end;
 
 
+//Stones in the stores that nobody waits for, neither a house, planned or being built, nor a labourer at a piece of wall
+function TKMHandConstructions.GetFreeStones(aHand: TKMHandID): Integer;
+var
+  I: Integer;
+  H: TKMHouse;
+begin
+  Result := -fHousePlanList.GetPlansStoneDemands;
+
+  for I := 0 to gHands[aHand].Houses.Count - 1 do
+  begin
+    H := gHands[aHand].Houses[I];
+    if H.IsDestroyed then Continue;
+
+    if not H.IsComplete then
+      Dec(Result, gRes.Houses[H.HouseType].StoneCost - H.GetBuildStoneDelivered)
+    else
+    if H.HouseType = htStore then
+      Inc(Result, H.CheckWareIn(wtStone));
+  end;
+
+  for I := 0 to fFieldworksList.fFieldsCount - 1 do
+    if (fFieldworksList.fFields[I].FieldType = ftWall) and (fFieldworksList.fFields[I].JobStatus = jsTaken) then
+      Dec(Result, TKMTaskBuildWall(fFieldworksList.fFields[I].Worker.Task).GetStonesMissing);
+
+  //What a serf carries is on its way to somebody who waits, or to a store
+  for I := 0 to gHands[aHand].Units.Count - 1 do
+    if (gHands[aHand].Units[I] is TKMUnitSerf) and (TKMUnitSerf(gHands[aHand].Units[I]).Carry = wtStone) then
+      Inc(Result);
+end;
+
+
+//Labourers with nothing else to do build walls, as many pieces at a time as there are stones for. So nobody stands there waiting for stones that do not come,
+//and a long wall takes neither the stones nor the labourers from a house
+procedure TKMHandConstructions.AssignWalls;
+var
+  ways: TKMWaysHome;
+
+  //The labourer and the piece that are closest to each other
+  function FindBestJob(out aJobID: Integer; out aWorker: TKMUnitWorker; out aSpot: TKMPoint): Boolean;
+  var
+    I, K: Integer;
+    newBid, bestBid: Single;
+    spot: TKMPoint;
+  begin
+    aWorker := nil;
+    bestBid := MaxSingle;
+    for I := 0 to fFieldworksList.fFieldsCount - 1 do
+      if (fFieldworksList.fFields[I].FieldType = ftWall) and (fFieldworksList.fFields[I].JobStatus = jsOpen) then
+        for K := 0 to fWorkersCount - 1 do
+          if fWorkers[K].Worker.IsIdle then
+          begin
+            newBid := fWorkers[K].Worker.Position.GetLengthDiag(fFieldworksList.fFields[I].Loc);
+            if (newBid < bestBid) and ways.CanBegin(fFieldworksList.fFields[I].Loc, spot) and fWorkers[K].Worker.CanWalkTo(spot, 0) then
+            begin
+              bestBid := newBid;
+              aJobID := I;
+              aWorker := fWorkers[K].Worker;
+              aSpot := spot;
+            end;
+          end;
+    Result := aWorker <> nil;
+  end;
+
+var
+  I, jobID, planCount, stones: Integer;
+  worker: TKMUnitWorker;
+  spot: TKMPoint;
+begin
+  planCount := 0;
+  for I := 0 to fFieldworksList.fFieldsCount - 1 do
+    if (fFieldworksList.fFields[I].FieldType = ftWall) and (fFieldworksList.fFields[I].JobStatus = jsOpen) then
+      if gTerrain.CanAddField(fFieldworksList.fFields[I].Loc.X, fFieldworksList.fFields[I].Loc.Y, ftWall) then
+        Inc(planCount)
+      else
+        fFieldworksList.CloseField(I); //This plan is not valid anymore
+  if (planCount = 0) or (GetIdleWorkerCount = 0) then Exit;
+
+  stones := GetFreeStones(fWorkers[0].Worker.Owner);
+  if stones < WALL_STONE_COST then Exit;
+
+  ways := TKMWaysHome.Create(fWorkers[0].Worker.Owner);
+  try
+    while (stones >= WALL_STONE_COST) and FindBestJob(jobID, worker, spot) do
+    begin
+      fFieldworksList.GiveTask(jobID, worker);
+      TKMTaskBuildWall(worker.Task).Spot := spot;
+      ways.SetBegun(fFieldworksList.fFields[jobID].Loc, spot);
+      Dec(stones, WALL_STONE_COST);
+    end;
+  finally
+    ways.Free;
+  end;
+end;
+
+
 procedure TKMHandConstructions.UpdateState;
 begin
   HouseList.UpdateState;
@@ -1445,6 +1551,7 @@ begin
   AssignHousePlans;
   AssignFieldworks;
   AssignHouses;
+  AssignWalls;
 end;
 
 

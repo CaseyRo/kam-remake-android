@@ -236,6 +236,7 @@ type
     function FindInn(Loc: TKMPoint; aUnit: TKMUnit; UnitIsAtHome: Boolean = False): TKMHouseInn;
     function FindHouse(aType: TKMHouseType; const aPosition: TKMPoint; Index: Byte = 1): TKMHouse; overload;
     function FindHouse(aType: TKMHouseType; Index: Byte=1): TKMHouse; overload;
+    function FindStoreInReach(const aLoc: TKMPoint): TKMHouse;
     function FindHousesInRadius(const aLoc: TKMPoint; aSqrRadius: Single; aTypes: TKMHouseTypeSet = HOUSES_VALID; aOnlyCompleted: Boolean = True): TKMHouseArray;
     function FindCityCenter: TKMPoint;
     function HitTest(X,Y: Integer): TObject;
@@ -1468,6 +1469,26 @@ end;
 function TKMHand.FindHouse(aType: TKMHouseType; Index: Byte=1): TKMHouse;
 begin
   Result := fHouses.FindHouse(aType, 0, 0, Index);
+end;
+
+
+//The closest store that somebody can get to from here
+function TKMHand.FindStoreInReach(const aLoc: TKMPoint): TKMHouse;
+var
+  I: Integer;
+  store: TKMHouse;
+begin
+  Result := nil;
+  I := 1;
+  store := FindHouse(htStore, I);
+  while store <> nil do
+  begin
+    if gTerrain.RouteCanBeMade(aLoc, store.PointBelowEntrance, tpWalk)
+    and ((Result = nil) or (KMLengthSqr(aLoc, store.PointBelowEntrance) < KMLengthSqr(aLoc, Result.PointBelowEntrance))) then
+      Result := store;
+    Inc(I);
+    store := FindHouse(htStore, I);
+  end;
 end;
 
 

@@ -50,7 +50,7 @@ uses
   Math, SysUtils,
   KM_Cursor, KM_Defaults, KM_Game, KM_GameInputProcess, KM_GameParams,
   KM_Hand, KM_HandConstructions, KM_HandsCollection, KM_Houses, KM_HouseWall,
-  KM_RenderUI, KM_ResFonts, KM_ResHouses, KM_Resource, KM_ResTypes, KM_Sound, KM_Terrain, KM_Units, KM_UnitTaskBuild;
+  KM_RenderUI, KM_ResFonts, KM_ResHouses, KM_Resource, KM_ResTypes, KM_Sound, KM_Terrain;
 
 
 function IsExplored(const aLoc: TKMPoint): Boolean;
@@ -73,18 +73,8 @@ end;
 
 // A piece that is planned, being built or finished. The player must not learn of walls where he was not yet
 function HasPiece(const aLoc: TKMPoint): Boolean;
-
-  // While the labourer is at work there is no plan anymore and no wall yet
-  function IsBeingBuilt: Boolean;
-  var
-    U: TKMUnit;
-  begin
-    U := gTerrain.Land^[aLoc.Y, aLoc.X].IsUnit;
-    Result := (gTerrain.Land^[aLoc.Y, aLoc.X].TileLock in [tlFieldWork, tlDigged]) and (U <> nil) and (U.Task is TKMTaskBuildWall);
-  end;
-
 begin
-  Result := IsExplored(aLoc) and (gTerrain.TileHasWall(aLoc.X, aLoc.Y) or IsPlanned(aLoc) or IsBeingBuilt);
+  Result := IsExplored(aLoc) and (gTerrain.TileHasWall(aLoc.X, aLoc.Y) or IsPlanned(aLoc));
 end;
 
 

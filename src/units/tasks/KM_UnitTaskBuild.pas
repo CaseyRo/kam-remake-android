@@ -66,20 +66,27 @@ type
   end;
 
   // One piece of a wall. On a road it is a gate, the road stays as it is
+  //
+  // The labourer stands beside the piece, on the side of the stores (see TKMWaysHome). So the wall does not shut him out, and nobody has to get out of his way.
+  // The plan stays until the piece is finished. So it can be erased at any time, and when the labourer dies somebody else goes on
   TKMTaskBuildWall = class(TKMTaskBuild)
   private
     fLoc: TKMPoint;
+    fSpot: TKMPoint; // Where he stands
     fBuildID: Integer;
     fDemandSet: Boolean;
     fTileLockSet: Boolean;
-    function FindSpotAside(out aSpot: TKMPoint): Boolean;
+    function HasToWait: Boolean;
+    function IsSomebodyOutside: Boolean;
   public
     constructor Create(aWorker: TKMUnitWorker; const aLoc: TKMPoint; aID: Integer);
     constructor Load(LoadStream: TKMemoryStream); override;
     destructor Destroy; override;
+    property Spot: TKMPoint read fSpot write fSpot;
     function WalkShouldAbandon: Boolean; override;
     procedure CancelThePlan; override;
-    function LeavingTile: Boolean;
+    function GetStonesMissing: Integer;
+    function CanTakeStone: Boolean;
     function Execute: TKMTaskResult; override;
     procedure Save(SaveStream: TKMemoryStream); override;
     procedure Paint; override;
@@ -156,7 +163,7 @@ uses
   KM_HandLogistics, KM_HandsCollection, KM_Resource, KM_ResMapElements,
   KM_Game, KM_RenderPool,
   KM_Hand, KM_HandTypes, KM_HandEntity, KM_HouseWall,
-  KM_ScriptingEvents;
+  KM_ScriptingEvents, KM_UnitActionWalkTo, KM_UnitWarrior;
 
 
 { TKMTaskBuild }
@@ -578,12 +585,10 @@ end;
 
 { TKMTaskBuildWall }
 const
-  // Warning! WALL_PHASE_STONE is hardcoded in KM_UnitTaskDelivery
   // Every stone brings the task one phase on, also when two serfs arrive at once
   WALL_PHASE_STONE = 4;
   WALL_PHASE_BUILD = WALL_PHASE_STONE + WALL_STONE_COST;
-  WALL_PHASE_LEAVE = WALL_PHASE_BUILD + 2;
-  WALL_PHASE_CLOSE = WALL_PHASE_LEAVE + 1;
+  WALL_PHASE_CLOSE = WALL_PHASE_BUILD + 2;
 
 
 constructor TKMTaskBuildWall.Create(aWorker: TKMUnitWorker; const aLoc: TKMPoint; aID: Integer);
@@ -592,6 +597,7 @@ begin
 
   fType := uttBuildWall;
   fLoc := aLoc;
+  fSpot := aWorker.Position; // TKMHandConstructions.AssignWalls knows a better one
   fBuildID := aID;
   fDemandSet := False;
   fTileLockSet := False;
@@ -605,6 +611,7 @@ begin
 
   LoadStream.CheckMarker('TaskBuildWall');
   LoadStream.Read(fLoc);
+  LoadStream.Read(fSpot);
   LoadStream.Read(fBuildID);
   LoadStream.Read(fDemandSet);
   LoadStream.Read(fTileLockSet);
@@ -619,18 +626,14 @@ begin
   if fTileLockSet then
     gTerrain.UnlockTile(fLoc);
 
-  if fUnit <> nil then
-    if fBuildID = -1 then
-      gHands[fUnit.Owner].Stats.HouseEnded(htWall)
+  // Not finished. While the game exits some of the hands are gone, and CanAddField looks for the houses of all of them
+  if (fUnit <> nil) and (fBuildID <> -1) and (gGame <> nil) and not gGame.IsExiting then
+    if gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWall) then
+      // Allow other workers to take this task
+      gHands[fUnit.Owner].Constructions.FieldworksList.ReOpenField(fBuildID)
     else
-    // Yet unstarted. While the game exits some of the hands are gone, and CanAddField looks for the houses of all of them
-    if (gGame <> nil) and not gGame.IsExiting then
-      if gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWall) then
-        // Allow other workers to take this task
-        gHands[fUnit.Owner].Constructions.FieldworksList.ReOpenField(fBuildID)
-      else
-        // This plan is not valid anymore
-        gHands[fUnit.Owner].Constructions.FieldworksList.CloseField(fBuildID);
+      // This plan is not valid anymore
+      CancelThePlan;
 
   inherited;
 end;
@@ -639,121 +642,113 @@ end;
 function TKMTaskBuildWall.WalkShouldAbandon: Boolean;
 begin
   // Walk should abandon if something else was built there before we arrived
-  Result := (fBuildID <> -1) and not gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWall);
+  Result := not fTileLockSet and not gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWall);
 end;
 
 
 procedure TKMTaskBuildWall.CancelThePlan;
 begin
-  // An enemy tower can also stop the worker when he leaves the tile, long after the plan was closed
-  if fBuildID = -1 then Exit;
-
   gHands[fUnit.Owner].Constructions.FieldworksList.CloseField(fBuildID);
-  gHands[fUnit.Owner].Stats.HouseStarted(htWall); // It no longer counts as a plan, see TKMHand.GetWallCount
   fBuildID := -1;
 end;
 
 
-// The tile is closed for everybody else by then, but the worker still has to get off it
-function TKMTaskBuildWall.LeavingTile: Boolean;
+function TKMTaskBuildWall.GetStonesMissing: Integer;
 begin
-  Result := fPhase >= WALL_PHASE_LEAVE;
+  Result := EnsureRange(WALL_PHASE_BUILD - fPhase, 0, WALL_STONE_COST);
 end;
 
 
-// Choose the side of the wall on which the worker will be: the one nearest to home, because the wall might cut him off
-function TKMTaskBuildWall.FindSpotAside(out aSpot: TKMPoint): Boolean;
-const
-  NO_WAY = 1000000; // Farther than any store on any map
-
-  function DistanceToStore(const aLoc: TKMPoint): Integer;
-  var
-    I: Integer;
-    store: TKMHouse;
-  begin
-    Result := NO_WAY;
-    I := 1;
-    store := gHands[fUnit.Owner].FindHouse(htStore, I);
-    while store <> nil do
-    begin
-      if gTerrain.RouteCanBeMade(aLoc, store.PointBelowEntrance, tpWalk) then
-        Result := Min(Result, KMLengthSqr(aLoc, store.PointBelowEntrance));
-      Inc(I);
-      store := gHands[fUnit.Owner].FindHouse(htStore, I);
-    end;
-  end;
-
-  // Otherwise the walk ends at once, see TKMUnitActionWalkTo.CheckForObstacle
-  function IsAwayFromTowers(const aLoc: TKMPoint): Boolean;
-  var
-    distance: Single;
-  begin
-    distance := gHands.DistanceToEnemyTowers(aLoc, fUnit.Owner);
-    Result := (distance > WATCHTOWER_RANGE_MAX) or (distance >= gHands.DistanceToEnemyTowers(fLoc, fUnit.Owner));
-  end;
-
-  // Who has nothing to do stands there for ever, but makes room when somebody walks to his tile
-  function IsTakenByIdler(const aLoc: TKMPoint): Boolean;
-  var
-    U: TKMUnit;
-  begin
-    if not gTerrain.CheckPassability(aLoc, tpWalk) or not gTerrain.CanWalkDiagonally(fLoc, aLoc.X, aLoc.Y) then Exit(False);
-
-    U := gTerrain.UnitsHitTest(aLoc.X, aLoc.Y);
-    Result := (U <> nil) and U.IsIdle;
-  end;
-
-var
-  dir: TKMDirection;
-  loc: TKMPoint;
-  cost, bestCost: Integer;
-  isTaken: Boolean;
+// Has he finished digging, and is he not just between two tiles, because somebody has pushed him aside?
+function TKMTaskBuildWall.CanTakeStone: Boolean;
 begin
-  bestCost := MaxInt;
-  for dir := dirN to dirNW do
-  begin
-    loc := KMGetPointInDir(fLoc, dir);
-    isTaken := IsTakenByIdler(loc);
-    if not isTaken and not fUnit.CanStepTo(loc.X, loc.Y, tpWalk) then Continue;
+  Result := (fPhase >= WALL_PHASE_STONE)
+            and not ((fUnit.Action is TKMUnitActionWalkTo) and not TKMUnitActionWalkTo(fUnit.Action).CanAbandonExternal);
+end;
 
-    cost := DistanceToStore(loc) + 4 * NO_WAY * Ord(not IsAwayFromTowers(loc)) + NO_WAY div 4 * Ord(isTaken);
-    // Better not in a gate and not where the next piece is being built
-    if gTerrain.Land^[loc.Y, loc.X].TileLock <> tlNone then
-      Inc(cost, NO_WAY div 2);
 
-    if cost < bestCost then
+// Is it still worth waiting for the next stone? Not when somebody else needs all that are left, or when he starves meanwhile
+function TKMTaskBuildWall.HasToWait: Boolean;
+begin
+  Result := (gHands[fUnit.Owner].Constructions.GetFreeStones(fUnit.Owner) >= 0)
+            and ((fUnit.Condition > UNIT_MIN_CONDITION div 2) or (gHands[fUnit.Owner].FindInn(fUnit.Position, fUnit) = nil));
+end;
+
+
+// Would this piece shut somebody out who can still get to a store? Whoever has nothing to do is sent there. Those who live outside stay there,
+// and when an enemy is near the wall is closed at once, like a gate
+function TKMTaskBuildWall.IsSomebodyOutside: Boolean;
+var
+  I: Integer;
+  U: TKMUnit;
+  loc: TKMPoint;
+  store: TKMHouse;
+  ways: TKMWaysHome;
+begin
+  Result := False;
+  if IsEnemyNear(fLoc, fUnit.Owner) then Exit;
+
+  ways := TKMWaysHome.Create(fUnit.Owner);
+  try
+    for I := 0 to gHands[fUnit.Owner].Units.Count - 1 do
     begin
-      bestCost := cost;
-      aSpot := loc;
+      U := gHands[fUnit.Owner].Units[I];
+      if U.IsDeadOrDying or (U is TKMUnitWarrior) or ((U.Home <> nil) and not ways.HasWay(U.Home.PointBelowEntrance)) then Continue;
+
+      loc := U.Position;
+      if not U.Visible then
+        loc := KMPointBelow(loc); // He is in a house
+      if ways.HasWay(loc) then Continue;
+
+      store := gHands[fUnit.Owner].FindStoreInReach(loc);
+      if store = nil then Continue;
+
+      Result := True;
+      if U.IsIdle and U.Visible then
+        U.SetActionWalkToSpot(store.PointBelowEntrance);
     end;
+  finally
+    ways.Free;
   end;
-  Result := bestCost < MaxInt;
 end;
 
 
 function TKMTaskBuildWall.Execute: TKMTaskResult;
+const
+  STONE_CHECK_PACE = 30;
+  CLOSE_CHECK_PACE = 10;
+  PATIENCE = 1200 div CLOSE_CHECK_PACE; // For people outside. Some are busy, and some have a long way
 var
   isGate: Boolean;
-  spot: TKMPoint;
+  U: TKMUnit;
 begin
   Result := trTaskContinues;
 
   if WalkShouldAbandon then
     Exit(trTaskDone);
 
+  if fPhase > 0 then
+  begin
+    // While he waits he makes room for everybody who has to pass
+    if fUnit.Position <> fSpot then
+    begin
+      fUnit.SetActionWalkToSpot(fSpot);
+      Exit;
+    end;
+    fUnit.Direction := KMGetDirection(fSpot, fLoc);
+  end;
+
   isGate := gTerrain.TileHasRoad(fLoc);
 
   case fPhase of
     0:  begin
-          fUnit.SetActionWalkToSpot(fLoc);
+          fUnit.SetActionWalkToSpot(fSpot);
           fUnit.Thought := thBuild;
         end;
     1:  begin
           fUnit.Thought := thNone;
           gTerrain.SetTileLock(fLoc, tlFieldWork); // tlRoadWork would tell the road planning of the AI that there will be a road
           fTileLockSet := True;
-
-          CancelThePlan;
 
           gHands[fUnit.Owner].Deliveries.Queue.AddDemand(nil, fUnit, wtStone, WALL_STONE_COST, dtOnce, diHigh4);
           fDemandSet := True;
@@ -770,7 +765,9 @@ begin
         end;
     WALL_PHASE_STONE .. WALL_PHASE_BUILD - 1:
         begin // This step is repeated until a serf brings the next stone
-          fUnit.SetActionLockedStay(30, uaWork1);
+          if not HasToWait then
+            Exit(trTaskDone);
+          fUnit.SetActionStay(STONE_CHECK_PACE, uaWork1);
           fUnit.Thought := thStone;
         end;
     WALL_PHASE_BUILD, WALL_PHASE_BUILD + 1:
@@ -781,33 +778,24 @@ begin
             gTerrain.IncDigState(fLoc);
           fUnit.SetActionLockedStay(11, uaWork2, False);
         end;
-    WALL_PHASE_LEAVE:
-        begin
-          // Shut in by other walls he would be stuck in his own one. The tile stays free then
-          if gTerrain.CheckAnimalIsStuck(fLoc, tpWalk, False) then
-            Exit(trTaskDone);
-
-          // From now on nobody else comes onto the tile
-          if not isGate and (gTerrain.Land^[fLoc.Y, fLoc.X].TileLock <> tlDigged) then
-            gTerrain.SetTileLock(fLoc, tlDigged);
-
-          if FindSpotAside(spot) then
-            fUnit.SetActionWalkToSpot(spot)
-          else
-          begin
-            fUnit.SetActionLockedStay(10, uaWalk); // Everybody around is busy at the moment
-            Exit;
-          end;
-        end;
     WALL_PHASE_CLOSE:
         begin
           // An open gate can appear around somebody, a wall can't
-          if not isGate and not gTerrain.TileIsClear(fLoc) then
+          if not isGate then
           begin
-            fUnit.SetActionLockedStay(5, uaWalk);
-            Exit;
+            U := gTerrain.UnitsHitTest(fLoc.X, fLoc.Y);
+            if (U <> nil) and U.IsIdle and (gHands.CheckAlliance(U.Owner, fUnit.Owner) = atAlly) then
+              U.SetActionWalkPushed(gTerrain.GetOutOfTheWay(U, KMPOINT_ZERO, tpWalk));
+
+            if not gTerrain.TileIsClear(fLoc) or ((fPhase2 < PATIENCE) and IsSomebodyOutside) then
+            begin
+              fPhase2 := Min(fPhase2 + 1, PATIENCE);
+              fUnit.SetActionStay(CLOSE_CHECK_PACE, uaWalk);
+              Exit;
+            end;
           end;
 
+          CancelThePlan;
           fTileLockSet := False; // The lock of the wall replaces ours
           gHands[fUnit.Owner].AddHouse(htWall, fLoc.X, fLoc.Y, False);
           Result := trTaskDone;
@@ -825,6 +813,7 @@ begin
 
   SaveStream.PlaceMarker('TaskBuildWall');
   SaveStream.Write(fLoc);
+  SaveStream.Write(fSpot);
   SaveStream.Write(fBuildID);
   SaveStream.Write(fDemandSet);
   SaveStream.Write(fTileLockSet);
