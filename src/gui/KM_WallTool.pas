@@ -15,6 +15,7 @@ type
     fLoc: TKMPoint;       // Where the stretch ends that is being drawn, or that was the last one
     fPieceCount: Integer; // Planned in this stretch
     fGaps: TKMPointList;  // Tiles of this stretch without a piece, except where nobody can walk anyway
+    fMayGoOn: Boolean;    // It began on a plan. The first step to free ground goes on from there, everything else erases
     fIsOnTop: Boolean;    // This stretch goes where its top is to be under the mouse, not where it is to stand
     fFallen: TKMPoint;    // The finished piece that this movement erased last
     fMadeSound: Boolean;
@@ -296,11 +297,17 @@ begin
   fGaps.Clear;
   fMadeSound := False;
 
+  // As with roads whoever starts on a plan erases. But not at once: a wall can be longer than the screen, and he goes on at its end
+  fMayGoOn := (gCursor.Mode = cmWall) and IsPlanned(gCursor.AdjustedCell);
+  if fMayGoOn then
+  begin
+    gCursor.Tag1 := Byte(cfmErase);
+    fLoc := gCursor.AdjustedCell;
+    Exit(False);
+  end;
+
   if gCursor.Mode = cmWall then
-    if IsPlanned(gCursor.AdjustedCell) then
-      gCursor.Tag1 := Byte(cfmErase) // As with roads: whoever starts on a plan erases
-    else
-      gCursor.Tag1 := Byte(cfmPlan);
+    gCursor.Tag1 := Byte(cfmPlan);
 
   Result := DoTile(gCursor.AdjustedCell);
 end;
@@ -308,7 +315,7 @@ end;
 
 function TKMWallTool.Drag: Boolean;
 var
-  from, target: TKMPoint;
+  from, target, next: TKMPoint;
 begin
   Result := False;
   if not fIsDown then Exit;
@@ -317,13 +324,27 @@ begin
   from := fLoc;
   target := gCursor.AdjustedCell;
   while fLoc <> target do
-    if DoTile(NextLoc(from, target)) then
+  begin
+    next := NextLoc(from, target);
+    if fMayGoOn then
+    begin
+      fMayGoOn := False;
+      if HasPiece(next) then
+        ErasePiece(fLoc)
+      else
+        gCursor.Tag1 := Byte(cfmPlan);
+    end;
+    if DoTile(next) then
       Result := True;
+  end;
 end;
 
 
 procedure TKMWallTool.Release;
 begin
+  if fMayGoOn and (gCursor.Mode = cmWall) then
+    ErasePiece(fLoc); // He only touched the plan
+  fMayGoOn := False;
   fIsDown := False;
   fFallen := KMPOINT_ZERO;
 

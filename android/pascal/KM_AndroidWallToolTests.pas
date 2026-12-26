@@ -557,8 +557,20 @@ begin
     DrawOver([KMPoint(26, Y - 2), KMPoint(26, Y - 3)], mouse);
     Check(IsPlanned(26, Y - 2) and IsPlanned(26, Y - 3) and (PlanCount = 2), 'the ground behind a wall', []);
     RemoveAllPlans;
+
+    // A wall longer than the screen: from the end of the plan to free ground it goes on, also around a corner.
+    // Back along the plan it erases, and so does a tap
+    DrawOver([KMPoint(24, 40), KMPoint(32, 40)], mouse);
+    LookAt(38, 40);
+    DrawOver([KMPoint(32, 40), KMPoint(40, 40)], mouse);
+    DrawOver([KMPoint(40, 40), KMPoint(40, 44)], mouse);
+    Check(IsClosedLine(KMPoint(24, 40), KMPoint(40, 40)) and IsClosedLine(KMPoint(40, 40), KMPoint(40, 44)) and (PlanCount = 21),
+          'the line does not go on from the end of its plan, %d of 21 pieces', [PlanCount]);
+    DrawOver([KMPoint(40, 44), KMPoint(40, 41)], mouse);
+    DrawOver([KMPoint(40, 40)], mouse);
+    CheckLine(24, 39, 40, 'after a corner was erased');
   end;
-  TestMeasure('in line with the wall from its top, from its foot, from beside it and in a breach', []);
+  TestMeasure('in line with the wall from its top, from its foot, from beside it and in a breach; on from the end of a plan', []);
 end;
 
 

@@ -120,11 +120,13 @@ characters.
 
 ## Controls
 
-- **The button** is in the slot of the build menu that was free, and only where walls can be built. It shows `gRes.Houses[htWall].GUIIcon`, GUI 338.
+- **The button** is in the slot of the build menu that was free, and only where walls can be built. It shows `gRes.Houses[htWall].GUIIcon`, GUI 338, for which the Friendly Mod has
+  a plate of its own.
 - **Drawing** with the mouse or one finger: `TKMWallTool` (`gui/KM_WallTool.pas`). The tool does not jump to the tile under the finger, it goes there tile
   by tile, so a quick movement leaves no hole, and always by the sides of the tiles. Where it can go two ways it prefers a tile that has a piece already,
-  then one where a piece can be. So on the way back nothing is added, and a tree beside the line makes no gap. Starting on a planned piece erases, as
-  with roads.
+  then one where a piece can be. So on the way back nothing is added, and a tree beside the line makes no gap.
+- **Starting on a planned piece** draws on from it when the first step goes to free ground, because a wall can be longer than the screen. Along the plan
+  it erases, and so does a tap, as with roads.
 - Over the sidebar nothing is drawn. When the finger comes back, the line goes on straight from where it left the map. Beside the map it follows the
   edge. A drag that starts on the sidebar neither draws nor erases. One that starts where nobody was yet begins with the first explored tile.
 - **Two fingers move the map.** Therefore the wall tool, and the eraser as soon as there are walls, wait on a touch screen until the finger moves or lifts
