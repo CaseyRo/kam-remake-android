@@ -15,6 +15,7 @@ type
     fLoc: TKMPoint;       // Where the stretch ends that is being drawn, or that was the last one
     fPieceCount: Integer; // Planned in this stretch
     fGaps: TKMPointList;  // Tiles of this stretch without a piece, except where nobody can walk anyway
+    fFallen: TKMPoint;    // The finished piece that this movement erased last
     fMadeSound: Boolean;
     procedure MakeSound(aSound: TKMSoundEffectOriginal; aVolume: Single = 1);
     function NextLoc(const aFrom, aTo: TKMPoint): TKMPoint;
@@ -26,9 +27,9 @@ type
     constructor Create;
     destructor Destroy; override;
 
-    // Both return True if they erased something
-    function Press(const aLoc: TKMPoint): Boolean;
-    function DragTo(const aLoc: TKMPoint): Boolean;
+    // Both return True if they erased something. aLoc is the tile under the mouse. When the eraser is on a wall that hides it, they change it to that of the wall
+    function Press(var aLoc: TKMPoint): Boolean;
+    function DragTo(var aLoc: TKMPoint): Boolean;
     procedure Release;
 
     procedure Paint(aViewport: TKMViewport);
@@ -225,7 +226,10 @@ begin
 
   Result := (gCursor.Mode = cmErase) and gTerrain.TileHasWall(aLoc.X, aLoc.Y) and (gMySpectator.Hand.HousesHitTest(aLoc.X, aLoc.Y) <> nil);
   if Result then
+  begin
     gGame.GameInputProcess.CmdBuild(gicBuildRemoveHouse, aLoc);
+    fFallen := aLoc;
+  end;
 end;
 
 
@@ -242,32 +246,37 @@ begin
 end;
 
 
-function TKMWallTool.Press(const aLoc: TKMPoint): Boolean;
+function TKMWallTool.Press(var aLoc: TKMPoint): Boolean;
 begin
   if gGameParams.IsReplayOrSpectate then Exit(False);
 
   fIsDown := True;
   fPieceCount := 0;
   fGaps.Clear;
+  fFallen := KMPOINT_ZERO;
   fMadeSound := False;
 
-  if gCursor.Mode = cmWall then
-    if IsPlanned(aLoc) then
-      gCursor.Tag1 := Byte(cfmErase) // As with roads: whoever starts on a plan erases
-    else
-      gCursor.Tag1 := Byte(cfmPlan);
+  if gCursor.Mode = cmErase then
+    aLoc := gMySpectator.HitTestCell(fFallen)
+  else
+  if IsPlanned(aLoc) then
+    gCursor.Tag1 := Byte(cfmErase) // As with roads: whoever starts on a plan erases
+  else
+    gCursor.Tag1 := Byte(cfmPlan);
 
   Result := DoTile(aLoc);
 end;
 
 
-function TKMWallTool.DragTo(const aLoc: TKMPoint): Boolean;
+function TKMWallTool.DragTo(var aLoc: TKMPoint): Boolean;
 var
   from: TKMPoint;
 begin
   Result := False;
   if not fIsDown then Exit;
 
+  if gCursor.Mode = cmErase then
+    aLoc := gMySpectator.HitTestCell(fFallen);
   fMadeSound := False;
   from := fLoc;
   while fLoc <> aLoc do

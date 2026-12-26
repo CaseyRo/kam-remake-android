@@ -1684,6 +1684,7 @@ begin
     cmNone:       ;
     cmErase:      if not gGameParams.IsMapEditor then
                   begin
+                    P := gMySpectator.HitTestCell(KMPOINT_ZERO);
                     if ((gMySpectator.Hand.Constructions.FieldworksList.HasFakeField(P) <> ftNone)
                         or gMySpectator.Hand.Constructions.HousePlanList.HasPlan(P)
                         or (gMySpectator.Hand.HousesHitTest(P.X, P.Y) <> nil))

@@ -23,6 +23,14 @@ begin
 end;
 
 
+// Middle of the walkway on top of a wall. On the ground this is the tile behind it
+function PixelsOnTopOf(X, Y: Integer): TKMPointF;
+begin
+  Result := PixelsOf(X, Y);
+  Result.Y := Result.Y - 0.65 * CELL_SIZE_PX * gGame.ActiveInterface.Viewport.Zoom * gHostUIScale;
+end;
+
+
 procedure Finger(aAction: Integer; const aPixels: TKMPointF);
 begin
   kam_touch(aAction, 1, aPixels.X, aPixels.Y, aPixels.X, aPixels.Y);
@@ -394,6 +402,86 @@ begin
 end;
 
 
+// A wall is higher than the ground. The player touches what he sees: the wall, and not the tile that it hides
+procedure WallsToolOnTop;
+const
+  Y = 30;
+  HILL_Y = 40;
+  STEP = 0.05;
+var
+  I, col, row, places: Integer;
+  mouse: Boolean;
+  P: TKMPointF;
+  loc: TKMPoint;
+  top, bottom: Single;
+begin
+  for mouse := False to True do
+  begin
+    StartArena;
+    PlayOn;
+    LookAt(32, 32);
+    for I := 24 to 34 do
+      gGame.GameInputProcess.CmdBuild(gicBuildToggleFieldPlan, KMPoint(I, Y - 1), ftRoad);
+    gHands[0].AddRoad(KMPoint(38, Y - 2));
+    AddWalls(0, 24, Y, 34, Y);
+    AddWalls(0, 38, Y - 4, 38, Y);
+    AddWalls(1, 30, 36, 30, 36);
+
+    // A tap selects the piece, also where it hides another one. Farther up it is on the ground behind the wall again
+    DragTo([PixelsOnTopOf(26, Y)], mouse);
+    Check(gMySpectator.Selected = WallAt(26, Y), 'a tap on the top of a wall does not select it', []);
+    DragTo([PixelsOnTopOf(38, Y - 3)], mouse);
+    Check(gMySpectator.Selected = WallAt(38, Y - 3), 'a tap on the top of a wall from north to south does not select the right piece', []);
+    DragTo([PixelsOf(26, Y - 1) + KMPointF(0, -0.3 * CELL_SIZE_PX * gHostUIScale)], mouse);
+    Check(gMySpectator.Selected = WallAt(38, Y - 3), 'a tap on the ground behind a wall selects something', []);
+    DrawOver([KMPoint(38, Y - 2)], mouse);
+    Check(gMySpectator.Selected = WallAt(38, Y - 2), 'a tap on an open gate selects the wall in front of it', []);
+    kam_mouse(TOUCH_MOVE, 0, Round(PixelsOnTopOf(30, 36).X), Round(PixelsOnTopOf(30, 36).Y));
+    Check(gMySpectator.HitTestCursor = WallAt(30, 36), 'an enemy wall cannot be attacked at its top', []);
+
+    // The hand trembles, but only one piece falls
+    ChooseTool(cmErase);
+    P := PixelsOnTopOf(38, Y);
+    DragTo([P, P + KMPointF(1, 0), P + KMPointF(1, 1), P], mouse);
+    Check(PieceCount = 15, '%d of 16 pieces are left after one, should be 15', [PieceCount]);
+
+    // Along the top all pieces fall, the road that is planned behind them stays
+    DragTo([PixelsOnTopOf(24, Y), PixelsOnTopOf(27, Y), PixelsOnTopOf(34, Y)], mouse);
+    Check((PieceCount = 4) and (PlanCount(ftRoad) = 11), '%d of 4 pieces and %d of 11 plans of a road are left', [PieceCount, PlanCount(ftRoad)]);
+    DragTo([PixelsOnTopOf(38, Y - 1), PixelsOnTopOf(38, Y - 4)], mouse);
+    Check(PieceCount = 0, '%d pieces of the wall from north to south are left', [PieceCount]);
+
+    // Somebody else's wall in front of his own one
+    AddWalls(0, 30, 35, 30, 35);
+    DragTo([PixelsOnTopOf(30, 36)], mouse);
+    Check((PieceCount = 1) and (FindControl(gResTexts[TX_HOUSE_DEMOLISH_YES_HINT]) = nil), 'the eraser on an enemy wall means the one behind it', []);
+  end;
+
+  // On every slope each place on the picture of a wall belongs to it
+  places := 0;
+  for col := 20 to 44 do
+    for row := HILL_Y - 3 to HILL_Y + 3 do
+      Check(gTerrain.ScriptTrySetTileHeight(col, row, EnsureRange(50 + (row - HILL_Y) * (col - 32) * 2, 0, 100)), 'no hill at %d:%d', [col, row]);
+  AddWalls(0, 21, HILL_Y, 43, HILL_Y);
+  LookAt(32, HILL_Y);
+  for col := 21 to 43 do
+  begin
+    top := gTerrain.FlatToHeight(col - 0.5, HILL_Y - 1) - 0.65;
+    bottom := gTerrain.FlatToHeight(col - 0.5, HILL_Y) - STEP;
+    while top + STEP < bottom do
+    begin
+      top := top + STEP;
+      loc := gGame.ActiveInterface.Viewport.MapToScreen(KMPointF(col - 0.5, top));
+      kam_mouse(TOUCH_MOVE, 0, Round(loc.X * gHostUIScale), Round(loc.Y * gHostUIScale));
+      Check(gMySpectator.HitTestCell(KMPOINT_ZERO) = KMPoint(col, HILL_Y), 'on a slope of %d the cursor on the wall %d:%d is on %s, %.2f above the ground',
+            [2 * (col - 32), col, HILL_Y, gMySpectator.HitTestCell(KMPOINT_ZERO).ToString, bottom - top]);
+      Inc(places);
+    end;
+  end;
+  TestMeasure('selected, attacked and erased at its top; %d places on slopes', [places]);
+end;
+
+
 // Two pieces are left, so the third one is refused. One less, and there is room for one again
 procedure WallsToolLimit;
 const
@@ -581,7 +669,7 @@ begin
   TapControl(WallText(wtxRepairHint));
   Check(RepairCount(X) = 0, 'repair is still on for %d pieces', [RepairCount(X)]);
 
-  DrawOver([KMPoint(X, ROAD_Y - 2)]);
+  DragTo([PixelsOnTopOf(X, ROAD_Y - 2)]);
   Check((gMySpectator.Selected = WallAt(X, ROAD_Y - 2)) and (FindControl(WallText(wtxGateShut)) = nil), 'a wall has the switch of a gate', []);
   TapControl(gResTexts[TX_HOUSE_DEMOLISH_YES_HINT]);
   Check(not gTerrain.TileHasWall(X, ROAD_Y - 2) and (PieceCount = 17) and (gMySpectator.Selected = nil), '%d of 17 pieces are left', [PieceCount]);
@@ -683,7 +771,7 @@ begin
       6300: begin
               Check(PlanCount = 0, '%d plans are left', [PlanCount]);
               ChooseTool(cmErase);
-              DrawOver([KMPoint(24, 18), KMPoint(24, 20)]);
+              DragTo([PixelsOnTopOf(24, 18), PixelsOnTopOf(24, 20)]);
             end;
       6400: begin
               ChooseTool(cmWall);
@@ -755,6 +843,7 @@ initialization
   AddTest('walls tool outside the map', WallsToolOutside);
   AddTest('walls tool two fingers', WallsToolTwoFingers);
   AddTest('walls tool eraser', WallsToolEraser);
+  AddTest('walls tool on top', WallsToolOnTop);
   AddTest('walls tool limit', WallsToolLimit);
   AddTest('walls tool reasons', WallsToolReasons);
   AddTest('walls tool panel', WallsToolPanel);

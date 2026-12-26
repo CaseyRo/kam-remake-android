@@ -92,6 +92,9 @@ Everywhere else the game must play tick for tick as before.
 - **The panel** (`KM_GUIGameHouse.pas`) has the title "Wall" or "Gate", health, repair and demolishing. Repair is switched for the whole wall that hangs
   together, the state of a gate for the whole gate (`TKMHouseWall.GetConnected`). Demolishing takes this piece only, without a question. The three states
   have pictures of their own (`GATE_MODES`): those of the delivery modes are doors in the original look, but wheelbarrows in the Friendly Mod.
+- **A wall is higher than the ground**, by 0.65 tile, and hides that much of the tile behind it. There a tap selects the wall, an order attacks it and the
+  eraser tears it down, and not what is on the hidden tile (`TKMSpectator.HitTestCell`). An open gate lies on the ground and may be hidden itself. A tap
+  on its tile always selects the gate. Drawing goes by the ground, where the plans are.
 - **The words** are in English, Dutch and German, English for all other languages: `WallText` (`res/KM_ResWallTexts.pas`).
 - Plans of walls make no sound of their own in `TKMHand`. The tool makes one for all tiles of a movement.
 
@@ -105,7 +108,8 @@ is inside a wall and that the terrain and the houses agree about the walls, now 
 usual test (194 items) fails when a player can build walls in the wrong mission, or when a mission no longer ends like before.
 
 The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
-over the sidebar and beside the map, two fingers, the eraser, the limit, every reason, the panel, the length of the words, a replay, and lines at random.
+over the sidebar and beside the map, two fingers, the eraser, the top of a wall, the limit, every reason, the panel, the length of the words, a replay, and
+lines at random.
 
 More tests go into units of their own: `AddTest` in the initialization, and the name of the unit in `android/pascal/kamcore.lpr`.
 

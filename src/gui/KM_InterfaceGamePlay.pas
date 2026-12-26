@@ -4209,6 +4209,7 @@ begin
             cmErase:
               if KMSamePoint(fLastDragPoint, KMPOINT_ZERO) then
               begin
+                P := gMySpectator.HitTestCell(KMPOINT_ZERO);
                 H := gMySpectator.Hand.HousesHitTest(P.X, P.Y);
                 // Ask wherever player wants to destroy own house (don't ask about houses that are not started, they are removed below)
                 if H <> nil then
