@@ -477,7 +477,7 @@ begin
   for I := 0 to gHands[fOwner].Houses.Count - 1 do
   begin
     H := gHands[fOwner].Houses[I];
-    if (H <> nil) AND not H.IsDestroyed then
+    if (H <> nil) AND not H.IsDestroyed AND (H.HouseType <> htWall) then
     begin
       HT := H.HouseType;
       CheckExistHouse := False;

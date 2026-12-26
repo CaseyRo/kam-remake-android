@@ -367,7 +367,7 @@ begin
     for K := 0 to gHands[fOwner].Houses.Count - 1 do
     begin
       H := gHands[fOwner].Houses[K];
-      if (H <> nil) AND not H.IsDestroyed then
+      if (H <> nil) AND not H.IsDestroyed AND (H.HouseType <> htWall) then
       begin
         if H.IsComplete then
           Inc(Houses[H.HouseType], 1)

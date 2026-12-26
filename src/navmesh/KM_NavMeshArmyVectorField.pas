@@ -453,6 +453,7 @@ begin
           H := gHands[PL].Houses[K];
           if (H <> nil)
             AND not H.IsDestroyed
+            AND (H.HouseType <> htWall) // Also not for htAny: at the map edge they have no polygon
             AND ((H.HouseType in gHands[fOwner].AI.ArmyManagement.ArmyVectorFieldScanHouses)
                     or (htAny in gHands[fOwner].AI.ArmyManagement.ArmyVectorFieldScanHouses))
             AND (not aOnlyCompleted OR H.IsComplete) then

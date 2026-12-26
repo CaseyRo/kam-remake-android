@@ -656,7 +656,7 @@ begin
   begin
     H := gHands[aPL].Houses[I];
     if not H.IsDestroyed
-    and not (H.HouseType in [htWatchTower, htWoodcutters])
+    and not (H.HouseType in [htWatchTower, htWoodcutters, htWall]) // Walls claim no land, and at the map edge they have no polygon
     and (isAI or H.IsComplete) then // Player must finish the house to update influence so he cannot troll the AI
     begin
       // Use point below entrance to match NavMeshDefence algorithm and city center detection in Eye
