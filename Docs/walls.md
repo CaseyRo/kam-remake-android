@@ -73,6 +73,51 @@ Everywhere else the game must play tick for tick as before.
 - Saved: the pieces with the state of the gate, the plans, the building tasks. `WallCount` is counted again after loading. `KM_Revision.inc` stays at
   16466: walls and siege weapons come in the same version.
 
+## Pictures
+
+The game data has no walls to build, but everything they are made of. The pictures are put together when the game starts, so a mod that changes these
+tiles also changes the walls.
+
+| Picture | Made of |
+|---|---|
+| 16 pieces by their neighbours, the same broken (below half health) | the tiles of the castles on the maps: 215 walkway, 207 and 223 battlements, 206 face, 24 rocks where stones are missing |
+| Shut gate in both directions, the same broken | planks of the bridges (tile 246), a door with iron bands in an arch of tile 206 |
+| Open gate | tile 246 on the road |
+| Flags | the flag of the quarry in the colour of the owner |
+| Building site | the dug ground of a road, and from the first stone on the house sprite 130: the frame of a wall that the original game was going to have |
+| What is left of a piece | the heaps of stones that also houses leave (map objects 68 and 69) |
+| Plan | a line of stones (GUI 461), on a road a wooden one (GUI 462), because it becomes a gate |
+| Button, house panel | GUI 338, the original game's own picture for walls. Next to it, also unused: 339, a wooden gate |
+
+- **A piece lies on the ground like a tile**, on the four corner heights of its tile, but 21/32 tile higher. So the pieces join without steps on every
+  slope, like the castles. Its southern face hangs down to the ground. It hides somebody right behind the wall up to his knees, more on a slope.
+- The walls lean a little, so one sees their western face in the light and their eastern one in the shade, as the light of the ground shows a castle.
+  Their shadow is on the ground of the next tile to the east, below everything that stands there.
+- **A gate is no neighbour**, shut or open. So the wall has a finished end on both sides of it, and only the gate changes when it shuts.
+- **Flags** show whose wall it is, and that it can be broken, unlike the castle walls of the maps. They only depend on where the pieces are: on both sides
+  of a gate; on every fifth piece in every direction; on an end; never two side by side, except for the posts of a gate. Nothing is saved for them.
+
+| What | Where |
+|---|---|
+| The pictures, and in which order they are | `res/KM_ResWallSprites.pas`, called by `TKMResSprites.LoadSprites` |
+| Pieces, gates, flags, building site: `AddWall`, `AddWallSite`, `HasWallFlag`, `RenderWall` | `render/KM_RenderPool.pas` |
+| Planks of an open gate, shadows, plans: `RenderWallGround`, `RenderMarkup` | `render/KM_RenderTerrain.pas` |
+
+What must stay true:
+
+- The pictures come behind the generated tiles, whose numbers are in saved games.
+- None is larger than a tile. All tiles have to be on one texture (2048x2048, not half full), and the packer places the largest pictures first: larger
+  ones would move all tiles, and then single pixels change everywhere on every map.
+- In the list of sprites `TKMRenderList` the pictures of tiles are those of walls, `SendToRender` draws them with `RenderWall`.
+
+Measured on 26 Dec 2026: 300 pieces with their flags on the screen take 0.6 ms more per picture (0.6 ms without, 1.2 ms with them, Mac with M4). In the 34
+missions of The Shattered Kingdom and The Peasants Rebellion, without walls, 585 pictures are the same as before to the pixel; 27 more are not even the
+same when the game before runs twice.
+
+To look at: `ios/play_mac.sh <dir> start "scene wall town"`, a town with gates and a breach. Also `"scene wall pieces"`, `castle` (beside the walls of
+the castle in TSK 20), `opening` (closing its entrance), `snow`, `fog`, `edges`. `android/pascal/KM_AndroidWallPictures.pas` draws such scenes from rows of
+characters.
+
 ## Checks
 
 `ios/selftest_mac.sh <out dir> walls` plays small games on an empty map in the place of TSK 11 (`android/pascal/KM_AndroidWallTests.pas`): twelve pieces
@@ -88,7 +133,6 @@ To see them: `ios/play_mac.sh <dir> start "scene walls"`.
 
 ## Not built yet
 
-- Sprites and flags. The picture is a stand-in made of ground tiles.
 - The buttons for drawing and removing.
 - Damage and repair. For now a wall takes damage like any house (one militia man needs 98 seconds for a piece, a catapult 101, a ballista 150), and a
   piece with another one right below it is never repaired, because labourers only take a repair when they can walk to the tile below the house.
