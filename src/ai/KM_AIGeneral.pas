@@ -455,7 +455,7 @@ begin
     for I := 0 to Attacks.Count - 1 do
     if Attacks.CanOccur(I, MenAvailable, GroupsAvailable, gGameParams.Tick) then //Check conditions are right
     begin
-      if (fMachinesHeadStart = 0) and HasMachines then
+      if HasMachines then
         SendMachines(GetAttackGroup(Attacks[I]), Attacks[I]);
       if gGameParams.Tick < fMachinesHeadStart then Exit;
       fMachinesHeadStart := 0;
@@ -807,10 +807,25 @@ end;
 //They are slow, so they leave first and the soldiers follow later, to arrive together
 procedure TKMGeneral.SendMachines(aSoldiers: TKMUnitGroup; const aAttack: TKMAIAttack);
 const
-  HEAD_START_MAX = 1200; //On a very long way the machines rather arrive late than hold up the attack
+  HEAD_START_MAX = 2400; //On a very long way the machines rather arrive late than hold up the attack
+
+  //Tiles to walk until the house is in range. Mountains and rivers can make that twice the distance
+  function GetWay(aGroup: TKMUnitGroup; aHouse: TKMHouse): Single;
+  var
+    nodes: TKMPointList;
+  begin
+    nodes := TKMPointList.Create;
+    try
+      gGame.Pathfinding.Route_Make(aGroup.Position, aHouse.PointBelowEntrance, [tpWalk], aGroup.FightMaxRange, nil, nodes);
+      Result := nodes.Len;
+    finally
+      nodes.Free;
+    end;
+  end;
+
 var
   I, headStart: Integer;
-  dist: Single;
+  way, waySoldiers: Single;
   group: TKMUnitGroup;
   house, target: TKMHouse;
   targetUnit: TKMUnit;
@@ -833,15 +848,18 @@ begin
     or not group.CanWalkTo(target.PointBelowEntrance, group.FightMaxRange) then Continue;
 
     //The soldiers could be at the enemy already, then these machines would only arrive when all is over
-    dist := KMLength(group.Position, target.Position);
-    if dist > 2 * KMLength(aSoldiers.Position, house.Position) then Continue;
+    way := GetWay(group, target);
+    waySoldiers := GetWay(aSoldiers, house);
+    if way > 2 * waySoldiers then Continue;
 
     group.OrderAttackHouse(target, True);
 
-    headStart := Max(headStart, Round((dist - group.FightMaxRange) / gRes.Units[group.UnitType].Speed - dist / gRes.Units[aSoldiers.UnitType].Speed));
+    headStart := Max(headStart, Round(way / gRes.Units[group.UnitType].Speed - waySoldiers / gRes.Units[aSoldiers.UnitType].Speed));
   end;
 
-  fMachinesHeadStart := gGameParams.Tick + Cardinal(Min(headStart, HEAD_START_MAX));
+  //While the soldiers wait we only come here for machines whose target is gone, or that were just finished
+  if fMachinesHeadStart = 0 then
+    fMachinesHeadStart := gGameParams.Tick + Cardinal(Min(headStart, HEAD_START_MAX));
 end;
 
 

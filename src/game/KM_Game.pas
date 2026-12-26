@@ -138,6 +138,7 @@ type
     function DoRenderGame: Boolean;
 
     procedure MultiplayerRig(aNewGame: Boolean);
+    procedure AddSiegeWorkshops;
 
     procedure PrepareSaveFolder(const aPathName: string; aSaveByPlayer: Boolean; aSaveWorkerThread: TKMWorkerThread);
     procedure SaveGameToStream(aTimestamp: TDateTime; aSaveStream: TKMemoryStream); overload;
@@ -329,10 +330,10 @@ uses
   {$IFDEF WDC} UITypes, {$ENDIF}
   KromUtils,
   KM_Sound, KM_ScriptSound,
-  KM_PathFindingAStarOld, KM_PathFindingAStarNew, KM_PathFindingJPS,
+  KM_PathFindingAStarOld, KM_PathFindingAStarNew, KM_PathFindingJPS, KM_PathFindingRoad,
   KM_Projectiles, KM_AIFields, KM_NetTypes,
   KM_Main, KM_System, KM_GameApp, KM_RenderPool, KM_GameInfo, KM_GameClasses,
-  KM_Terrain, KM_TerrainTypes, KM_HandsCollection, KM_HandSpectator, KM_MapEdTypes,
+  KM_Terrain, KM_TerrainTypes, KM_HandsCollection, KM_HandSpectator, KM_Houses, KM_MapEdTypes,
   KM_MissionScript, KM_MissionScript_Info, KM_MissionScript_Standard,
   KM_GameInputProcess_Multi, KM_GameInputProcess_Single,
   KM_Resource, KM_ResSound,
@@ -769,6 +770,7 @@ var
 begin
   gLog.AddTime('After game start');
   gHands.AfterMissionInit;
+  AddSiegeWorkshops;
 
   // Random after StartGame and ViewReplay should match
   if fParams.IsMultiPlayerOrSpec then
@@ -825,6 +827,65 @@ begin
   fIsJustStarted := True; // Mark game as just started
 
   gLog.AddTime('After game start done');
+end;
+
+
+// Computer players in The Shattered Kingdom hardly ever build a house (!SET_AI_NO_BUILD), so the towns that make both timber and iron
+// get their siege workshop when a new game starts. Saves and replays already have it, see Docs/siege-weapons.md
+procedure TKMGame.AddSiegeWorkshops;
+type
+  TKMTown = record
+    Mission: Byte;
+    Hand: TKMHandID;
+    X, Y: Word; // Entrance of the workshop
+  end;
+const
+  TOWNS: array [0..5] of TKMTown = (
+    (Mission: 12; Hand: 3; X: 122; Y: 48),
+    (Mission: 14; Hand: 1; X:  93; Y: 38),
+    (Mission: 14; Hand: 2; X: 119; Y: 95),
+    (Mission: 15; Hand: 1; X:  22; Y: 19),
+    (Mission: 15; Hand: 2; X: 125; Y: 13),
+    (Mission: 18; Hand: 1; X:  98; Y: 29)
+  );
+var
+  I: Integer;
+  town: TKMTown;
+  store, workshop: TKMHouse;
+  path: TKMPathFindingRoad;
+  road: TKMPointList;
+begin
+  for I := Low(TOWNS) to High(TOWNS) do
+  begin
+    town := TOWNS[I];
+    if not IsCampaignMission('TSK', town.Mission, town.Mission) then Continue;
+
+    store := nil;
+    if town.Hand < gHands.Count then
+      store := gHands[town.Hand].FindHouse(htStore, KMPoint(town.X, town.Y));
+
+    // Same rule as for the houses that computer players build themselves, and nobody may stand there
+    if (store = nil)
+    or not gHands[town.Hand].CanAddHousePlanAI(town.X, town.Y, htSiegeWorkshop, False)
+    or not gTerrain.CanPlaceHouseFromScript(htSiegeWorkshop, KMPoint(town.X - gRes.Houses[htSiegeWorkshop].EntranceOffsetX, town.Y)) then
+    begin
+      gLog.AddTime('No siege workshop for hand %d, it can not stand at %d:%d', [town.Hand, town.X, town.Y]);
+      Continue;
+    end;
+
+    workshop := gHands[town.Hand].AddHouse(htSiegeWorkshop, town.X, town.Y, True);
+
+    path := TKMPathFindingRoad.Create(town.Hand);
+    road := TKMPointList.Create;
+    try
+      if path.Route_ReturnToWalkable(workshop.PointBelowEntrance, store.PointBelowEntrance,
+                                     gTerrain.GetRoadConnectID(store.PointBelowEntrance), road) then
+        gTerrain.SetRoads(road, town.Hand);
+    finally
+      road.Free;
+      path.Free;
+    end;
+  end;
 end;
 
 

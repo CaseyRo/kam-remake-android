@@ -3,7 +3,7 @@
 Brings back what The Peasants Rebellion had and the Remake left out. Casey's choices, 25 Dec 2026: only in the original
 missions; computer opponents use them fully; ships in one TestFlight build together with the upstream merge (COS-916).
 
-This describes what is built (26 Dec 2026). What is decided but not built yet is under "Next step".
+This describes what is built (26 Dec 2026).
 
 ## Rules
 
@@ -65,9 +65,10 @@ against 20 standing men, 10 minutes at most.
 | `RANGE_CATAPULT_MIN`, `_MAX`, `RANGE_BALLISTA_MIN`, `_MAX` | 4, 10.99 tiles | `units/KM_UnitWarrior.pas` |
 | `FIRST_WEAPONS` | 50 weapons before an AI builds a workshop | `ai/KM_AI.pas` |
 | `AI_SIEGE_MACHINES_MAX` | 2 of each type per AI | `ai/KM_AI.pas` |
-| `HEAD_START_MAX` | 1200 ticks | `ai/KM_AIGeneral.pas` |
+| `HEAD_START_MAX` | 2400 ticks | `ai/KM_AIGeneral.pas` |
 | `TOWER_RADIUS`, `REACH` | 20 tiles | `ai/KM_AIGeneral.pas`, `ai/newAI/KM_Supervisor.pas` |
 | `TSK_SIEGE_MISSION_FIRST`, `_LAST` | 11, 20 | `hands/KM_HandLocks.pas` |
+| `TOWNS` | the six enemy towns that start with a workshop | `game/KM_Game.pas` |
 
 ## Different from the original game and the reference mod
 
@@ -129,26 +130,66 @@ Classic AI (`KM_AIMayor`, `KM_AIGeneral`, used by the campaigns) and the newer A
 - **Defence**: all machines of a town stand in one row behind soldiers that hold a position, in the front line if there is one, since the back
   line leaves for attacks. The newer AI puts them in the closest position behind its first line. They never run after an attacker.
 - **Attack**: machines never start an attack and never go alone. The classic AI takes them along when it attacks a house; attacks on soldiers go
-  without them. They leave first and the soldiers follow, 2 minutes later at most (`HEAD_START_MAX`), so that both arrive together. In the newer AI
-  they leave together and the army does not wait for them.
+  without them. They leave first and the soldiers follow, 4 minutes later at most (`HEAD_START_MAX`), so that both arrive together. That is worked
+  out from the way they have to walk, which can be twice the distance. If their target is gone before the soldiers leave, they get the next one. In
+  the newer AI they leave together and the army does not wait for them.
 - **Targets**: a watchtower within 20 tiles of the attacked house, then the closest house. When no soldiers attack any more, they go home.
 
 In the seven building missions of TSK 11 to 20 (11, 12, 14, 15, 16, 18, 20) 24 of the 25 computer players have `!SET_AI_NO_BUILD`: they own
-finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15. So for now only this
-town builds machines: the workshop stands after 30 minutes, one machine of each type after 43. It keeps them for its defence: in a test of 3 hours
-without a human player it did not attack anyone.
+finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15: its workshop stands
+after about half an hour, one machine of each type after 40 minutes. It keeps them for its defence: in a test of 3 hours without a human player it
+did not attack anyone. Of the others, six start with a finished workshop.
 
-## Next step
+## Enemy towns that start with a workshop
 
-Not built yet: the enemy towns that produce both timber and iron themselves will start with a finished workshop. TSK 12 hand 3, TSK 14 hands 1 and 2,
-TSK 15 hands 1 and 2, TSK 18 hand 1.
+The towns that make both timber and iron themselves (Casey's choice). In TSK 14 hand 3 is the player's ally and gets none.
+
+| Mission, hand | Entrance | New road | Where |
+|---|---|---|---|
+| TSK 12, 3 | 122:48 | 2 tiles | east of the sawmill, behind its watchtower |
+| TSK 14, 1 | 93:38 | 1 tile | beside the southern store, which has 200 iron and 100 timber |
+| TSK 14, 2 | 119:95 | 2 tiles | in the east, below the coal mines |
+| TSK 15, 1 | 22:19 | none | beside the northern store |
+| TSK 15, 2 | 125:13 | none | on the main road, between the smithies and the store |
+| TSK 18, 1 | 98:29 | 4 tiles | in the stronghold, between two armor smithies |
+
+`TKMGame.AddSiegeWorkshops` places them when a new campaign game starts, directly after `gHands.AfterMissionInit`: before the random seed is set, before
+the base save, so that saves and replays contain them and never get a second one, and before the mission script starts. The place has to pass the
+rule for houses that computer players build themselves (`CanAddHousePlanAI`), and nobody may stand there (`CanPlaceHouseFromScript`). If it does not,
+this town gets no workshop and a line goes to the log. The way to the roads of the closest store is found like for any house of a computer player.
+
+All six are inside the town and behind the guard posts of the front line, no road, field or guard post is touched, and the walls that are planned for
+these missions are at least 19 tiles away.
+
+Measured with 6 random seeds, 3 hours of game time each, against a player who gets back his 32 houses, 4 watchtowers and 48 soldiers about every
+5 minutes. In brackets the same without the workshop:
+
+| Mission, hand | First machine, all four | Attacks (first one) | machines went along, fired | Machines lost | Weapons made | Soldiers trained | Houses destroyed |
+|---|---|---|---|---|---|---|---|
+| TSK 12, 3 | 3 min, 16 to 22 min | 7.0 (83 min) | 5.2, 4.7 | 3.0 | 1326 (1360) | 150 (150) | 20 (11) |
+| TSK 14, 1 | 3 min, 8 min | 3.3 (115 min) | 3.3, 2.8 | 4.0 | 1204 (1222) | 90 (91) | 6 (2) |
+| TSK 14, 2 | 3 min, 11 min | 11.8 (68 min) | 10.7, 8.2 | 18.0 | 1111 (1159) | 120 (120) | 13 (7) |
+| TSK 15, 1 | 5 to 12 min, 35 to 61 min | 7.2 (31 min) | 5.0, 5.0 | 6.0 | 764 (797) | 169 (169) | 57 (61) |
+| TSK 15, 2 | 4 min, 11 to 13 min | 3.7 (110 min) | 2.8, 2.3 | 3.0 | 1631 (1658) | 170 (170) | 13 (11) |
+| TSK 18, 1 | 5 to 7 min, 20 to 22 min | 3.5 (60 min) | 3.3, 3.2 | 9.7 | 1742 (1804) | 116 (116) | 85 (83) |
+
+- The town trains one more carpenter, who is at work after 190 ticks. Weapon production falls by 1 to 4%, the number of soldiers stays the same.
+- Machines that are lost get replaced as long as there is iron. The ore of TSK 12 hand 3 and of both towns in TSK 15 is used up after 1.5 to 2 hours.
+- Until an attack all four stand in one row behind a group of the front line.
+- **Scripts** of the four missions: `SetupAI` looks at stores only, `OnHouseBuilt` is not called for a house that is placed and only reacts to the
+  player's houses.
+- **Goals** ask for stores, schools, barracks and town halls, so the workshop may stay. Machines count as soldiers: to win, the last one has to go, too.
+- **TSK 14** is lost when the allied village falls. If the player does nothing at all, that happens after 94 minutes instead of 97 (average, single
+  games from 83 to 110 minutes), 14 minutes after its first house, instead of 17.
 
 ## Checks
 
 `ios/selftest_mac.sh <out dir> siege` plays the rules above in small games, most of them on an empty map in the place of TSK 11, and prints what it
 measured: production and cost, the way to the flag, damage over time, a soldier next to a machine, hunger, a save in the middle of everything, a
-replay, where siege weapons are available, TPR 13, and the computer player of TSK 15. The usual test (194 items) also fails when a player has siege
-weapons in the wrong mission, and when a mission without them no longer ends like before this change, after 200 ticks or, with `long`, after 6000.
+replay, where siege weapons are available, TPR 13, the computer player of TSK 15, and the six towns with a workshop of their own: that it is there, at
+work and only placed in a new game, that the mission can be won while it stands, and that the machines arrive in time for an attack. The usual test
+(194 items) also fails when a player has siege weapons in the wrong mission, and when a mission without them no longer ends like before this change,
+after 200 ticks or, with `long`, after 6000.
 
 To see them: `ios/play_mac.sh <dir> start scene` begins with a workshop at work and three machines of each type in front of an enemy tower.
 
