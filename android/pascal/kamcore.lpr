@@ -375,6 +375,7 @@ uses
   KM_AndroidWallToolTests,
   KM_AndroidWallCombatTests,
   KM_AndroidWallTests,
+  KM_AndroidWallBuilderTests,
   KM_AndroidWallTownTests,
   KM_AndroidWallTogetherTests,
   KM_AndroidWallPictures,
