@@ -63,7 +63,7 @@ type
     sfxSlingerShoot,
     sfxBalistaShoot,
     sfxCatapultShoot,
-    sfxUnknown76,
+    sfxBalistaReload,
     sfxCatapultReload,
     sfxSiegeBuildingSmash);
 
@@ -286,7 +286,7 @@ const
     'sfxSlingerShoot',
     'sfxBalistaShoot',
     'sfxCatapultShoot',
-    'sfxunknown76',
+    'sfxBalistaReload',
     'sfxCatapultReload',
     'sfxSiegeBuildingSmash'
   );

@@ -28,7 +28,7 @@ type
 implementation
 uses
   Math, SysUtils,
-  KM_Points, KM_HandsCollection, KM_Sound, KM_Resource, KM_ResSound;
+  KM_Points, KM_HandsCollection, KM_Sound, KM_Resource, KM_ResSound, KM_UnitWarrior;
 
 
 { TKMUnitActionStay }
@@ -90,6 +90,11 @@ begin
                   else
                     if (fUnit.AnimStep mod Cycle = 0) and (fUnit.Direction = dirN) then gSoundPlayer.Play(sfxWoodcutterDig, fUnit.PositionF, True);
                   end;
+    // Machines shooting at a house
+    utCatapult:   if ActionType = uaWork then
+                    if Step = TKMUnitWarrior(fUnit).AimSoundDelay then gSoundPlayer.Play(sfxCatapultReload, fUnit.PositionF);
+    utBallista:   if ActionType = uaWork then
+                    if Step = TKMUnitWarrior(fUnit).AimSoundDelay then gSoundPlayer.Play(sfxBalistaReload, fUnit.PositionF);
   end;
 end;
 

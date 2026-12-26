@@ -13,13 +13,18 @@ missions; computer opponents use them fully; ships in one TestFlight build toget
 | Hit on a soldier or citizen | like other projectiles: chance = attack / defence, 1 hit point | kills whatever it hits |
 | Hit on a house | 4 damage per rock | 6 damage |
 | From unit.dat (hit points, attack, extra vs horse, defence, speed, sight) | 2, 180, 55, 2, 12, 9 | 2, 180, 80, 2, 12, 9 |
+| Range (`RANGE_CATAPULT_*`, `RANGE_BALLISTA_*`) | 4 to 10 tiles, like the archers and as in the original | same |
+| Time from shot to shot (`SIEGE_RELOAD_TIME`, `SIEGE_AIMING_DELAY_ADD`) | 59 to 64 ticks, about 6 seconds, 30 ticks of it are the animation | same |
+| The shot leaves on frame (byte `x10` in unit.dat) | 19 of 30 | 9 of 30 |
+| Spread at a target that stands still (`PROJECTILE_JITTER`) | up to 0.6 tile both ways, each rock on its own | none |
+| Speed | 0.5 tiles per second, soldiers walk 1 | same |
 
-- Group type is ranged. A machine moves at its own slow speed (about half of a foot soldier).
-- Machines have no crew and never get hungry: no food orders, no hunger icon, no death by hunger.
-- They cannot fight hand to hand. An enemy next to a machine destroys it like any other soldier.
-- Range and reload time: named constants, chosen from the original animation length and the reference mod, and listed here.
-  Now in `KM_UnitWarrior.pas`: range 4 to 10.99 tiles like the archers; one shot every 59 to 64 ticks (29 to 34 to aim, 30 for the animation).
-  The shot leaves on the frame where the picture loses it: 19 for the catapult, 9 for the ballista.
+- Group type is ranged, so machines and archers can be joined by hand. A new machine only links itself to other machines, because it is half as fast.
+- Machines have no crew and never get hungry: no food orders, no hunger icon, no death by hunger. `SetCondition` keeps their condition full.
+- They cannot fight hand to hand. An enemy next to a machine destroys it like any other soldier; it goes on shooting at others from 4 tiles on.
+- A machine that has stood idle for the reload time is loaded: it only aims (0 to 5 ticks) before the first shot.
+- Ordered to attack a house closer than 4 tiles it steps back tile by tile. (Archers stand there and do nothing, as before.)
+- Soldiers standing next to a house do not shield it from rocks and bolts, as they do from arrows. Shots can hit own men and houses, like arrows.
 - The workshop takes orders like a weapon workshop (`WareOrder` 1 = catapult, 2 = ballista) and has a rally flag like the Town Hall.
   One machine is 84 seconds of work for the carpenter (`houses.dat`: 80 seconds here, 31 to 40 in the weapon workshops and smithies).
   Nothing is started while the wares are being taken out of the house.

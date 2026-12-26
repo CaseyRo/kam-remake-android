@@ -534,6 +534,7 @@ begin
     if (U is TKMUnitWarrior)
     and (U <> Self)
     and (UNIT_TO_GROUP_TYPE[U.UnitType] = UNIT_TO_GROUP_TYPE[fType]) // They must be the same group type
+    and ((U.UnitType in UNITS_SIEGE) = (fType in UNITS_SIEGE)) // Machines are half as fast as archers, only the player should mix them
     and TKMUnitWarrior(U).InAGroup then // Check if warrior belongs to some Group
     begin
       L := KMLength(aLoc, U.Position);
@@ -733,6 +734,10 @@ begin
     //Skip the unit's animation forward to 1 step AFTER firing
     step := (FiringDelay + (gGameParams.Tick - LastShootTime)) mod cycle;
 
+  //Machines aim on step 0. Past the end of the animation they have to begin there, or they would shoot twice as fast
+  if (fType in UNITS_SIEGE) and (step < FiringDelay) then
+    step := 0;
+
   if (Action is TKMUnitActionWalkTo) and not TKMUnitActionWalkTo(Action).CanAbandonExternal then
     raise ELocError.Create('Unit fight overrides walk', fPositionRound);
 
@@ -801,7 +806,7 @@ const
   ROGUE_AIMING_DELAY_ADD       = 4; //random component
   CROSSBOWMAN_AIMING_DELAY_MIN = 8; //minimum time for crossbowman to aim
   CROSSBOWMAN_AIMING_DELAY_ADD = 8; //random component
-  SIEGE_AIMING_DELAY_MIN       = 29; //minimum time for catapult and ballista to aim
+  SIEGE_RELOAD_TIME            = 59; //minimum time from shot to shot for catapult and ballista, animation included
   SIEGE_AIMING_DELAY_ADD       = 6; //random component
 begin
   Result := 0;
@@ -811,7 +816,12 @@ begin
       utCrossbowman:  Result := CROSSBOWMAN_AIMING_DELAY_MIN + KaMRandom(CROSSBOWMAN_AIMING_DELAY_ADD{$IFDEF DBG_RNG_SPY}, 'TKMUnitWarrior.GetAimingDelay 2'{$ENDIF});
       utRogue:        Result := ROGUE_AIMING_DELAY_MIN + KaMRandom(ROGUE_AIMING_DELAY_ADD{$IFDEF DBG_RNG_SPY}, 'TKMUnitWarrior.GetAimingDelay 3'{$ENDIF});
       utCatapult,
-      utBallista:     Result := SIEGE_AIMING_DELAY_MIN + KaMRandom(SIEGE_AIMING_DELAY_ADD{$IFDEF DBG_RNG_SPY}, 'TKMUnitWarrior.GetAimingDelay 4'{$ENDIF});
+      utBallista:     begin
+                        Result := KaMRandom(SIEGE_AIMING_DELAY_ADD{$IFDEF DBG_RNG_SPY}, 'TKMUnitWarrior.GetAimingDelay 4'{$ENDIF});
+                        //Only the rest of the reload time. A machine that stood idle is loaded, waiting again would let the enemy come too close
+                        if NeedsToReload(SIEGE_RELOAD_TIME - FiringDelay) then
+                          Result := Result + SIEGE_RELOAD_TIME - FiringDelay - (gGameParams.Tick - LastShootTime);
+                      end;
     else
       raise Exception.Create('Unknown shooter');
     end;
@@ -821,10 +831,16 @@ end;
 function TKMUnitWarrior.GetAimSoundDelay: Byte;
 const
   ROGUE_AIMING_SOUND_DELAY = 2;
+  CATAPULT_AIMING_SOUND_DELAY = 1; //first frame on which the arm goes down
+  BALLISTA_AIMING_SOUND_DELAY = 21; //first frame on which the string is pulled back, after the shot
 begin
-  Result := 0;
-  if UnitType = utRogue then
-    Result := ROGUE_AIMING_SOUND_DELAY;
+  case UnitType of
+    utRogue:    Result := ROGUE_AIMING_SOUND_DELAY;
+    utCatapult: Result := CATAPULT_AIMING_SOUND_DELAY;
+    utBallista: Result := BALLISTA_AIMING_SOUND_DELAY;
+  else
+    Result := 0;
+  end;
 end;
 
 

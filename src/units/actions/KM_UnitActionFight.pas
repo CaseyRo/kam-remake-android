@@ -178,6 +178,8 @@ begin
     utCrossbowman: gSoundPlayer.Play(sfxCrossbowDraw, fUnit.PositionF); // Aiming
     utBowman:      gSoundPlayer.Play(sfxBowDraw,      fUnit.PositionF); // Aiming
     utRogue:       gSoundPlayer.Play(sfxSlingerShoot, fUnit.PositionF);
+    utCatapult:    gSoundPlayer.Play(sfxCatapultReload, fUnit.PositionF);
+    utBallista:    gSoundPlayer.Play(sfxBalistaReload, fUnit.PositionF);
   else
     if IsHit then
       gSoundPlayer.Play(MELEE_SOUND_HIT[Random(Length(MELEE_SOUND_HIT))], fUnit.PositionF)
@@ -251,7 +253,7 @@ begin
     end;
   end;
 
-  // Rogue sound should happen a bit later
+  // Rogue and machines make their sound a bit later
   if aStep = W.AimSoundDelay then
     MakeSound(False);
 
