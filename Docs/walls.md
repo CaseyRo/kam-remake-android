@@ -163,7 +163,9 @@ both. It runs for his groups that have the order to attack a house or soldiers, 
 - **Siege machines** shoot at a piece beside the soldiers, because their rocks would hit them. They help even when they could shoot at their own target.
 - **As soon as there is a way they go on with their order**, also when a piece fell somewhere else. Archers and machines let the soldiers go in before
   them. They stop as soon as they can shoot, often right behind the breach, and then nobody got through it any more. Meanwhile the machines widen it.
-- Enemies behind the wall don't distract those who wait (`CheckForEnemyPassingBy`). Who is attacked defends himself.
+- **Enemies behind the wall don't distract them**, neither those they see (`CheckForEnemyPassingBy`) nor archers who shoot over it (`IsBehindObstacle`,
+  asked by `UnitAttackNotification`). Soldiers go for everybody who shoots at them if there is a way. With one more gate far away there always was one,
+  and they ran to and fro between the gates and never broke a piece. Who is attacked by hand defends himself.
 
 **His own gate** (the sally)
 
@@ -201,16 +203,16 @@ What must stay true:
 - Saved with the group: the piece, the place to wait, the number of pieces on the map, and the tick of the next search. The breach finder has no cache,
   that of `TKMPathFinding` is in the saved game.
 
-Measured on 26 Dec 2026 (Mac with M4, busy with other work): ten groups with 120 men before a wall of 255 pieces on the largest map take 0.14 ms per tick,
-0.10 without the wall; the slowest tick 6 to 16 ms, that is a search. In the tick of the order all men look for their own way, as before: 33 to 47 ms,
-only 10 to 23 when the wall is closed. Nine sword fighters who come from 17 tiles away are through the wall after 1073 ticks. When the target is close
+Measured on 26 Dec 2026 (Mac with M4, busy with other work): ten groups with 120 men before a wall of 255 pieces on the largest map take 0.09 to 0.20 ms
+per tick, 0.07 to 0.10 without the wall; the slowest tick 6 to 16 ms, that is a search. With 120 archers behind the wall it is the same. In the tick of
+the order all men look for their own way, as before: 32 to 47 ms, only 10 to 23 when the wall is closed. Nine sword fighters who come from 17 tiles away are through the wall after 1073 ticks. When the target is close
 behind the breach, 24 soldiers have gone in 313 ticks after the first piece fell. An army of 36 is out of its own gate after 701 ticks although a rider
 waits before it, and in TSK 15 87 men go through the gate of their ally in 1464.
 
 The tests are in `android/pascal/KM_AndroidWallAITests.pas`, their names begin with "walls computer": all of the above on small maps, saves every 100 ticks
 of an attack that begins at the own gate and ends behind the wall of the enemy, and 20 games in which walls fall and come back, gates are switched and
 groups get orders at random. In six real missions there is a closed wall around the town of the player, and all attacks come at once: no group may stand
-around for more than 1200 ticks, and the town has to lose houses. Without `CheckObstacle` 13 of the 16 fail.
+around for more than 1200 ticks, and the town has to lose houses. Without `CheckObstacle` 14 of the 17 fail.
 
 To see it: `ios/play_mac.sh <dir> start "scene walls war"`.
 
