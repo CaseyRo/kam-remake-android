@@ -203,7 +203,7 @@ Attacks and repair (`android/pascal/KM_AndroidWallCombatTests.pas`): every kind 
 above, groups at a long and a short wall, at a gate, inside and outside of a corner, beside other groups and together with archers, a gate that is hit
 while its switch goes on and off, a town that is repaired from inside, pieces that can only be repaired from outside, labourers against attackers,
 19 saves of one siege, a replay, two players who attack, repair and build at random, and the missions 11 to 20 with walls around every group. 160 men at
-a wall of 300 pieces take 0.2 ms more per tick, the slowest tick 8 ms (Mac with M4).
+a wall of 300 pieces take 0.2 ms more per tick, the slowest tick about 10 ms (Mac with M4).
 
 More tests go into units of their own: `AddTest` in the initialization, and the name of the unit in `android/pascal/kamcore.lpr`.
 
