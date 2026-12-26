@@ -20,11 +20,12 @@ procedure SelfTestFrame;
 
 implementation
 uses
-  Classes, SysUtils, StrUtils, Math, TypInfo, KromUtils,
+  Classes, SysUtils, StrUtils, Math, TypInfo, Controls, KromUtils,
   KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonClasses, KM_CommonTypes, KM_CommonUtils,
   KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection, KM_ResTypes,
   KM_Hand, KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
-  KM_UnitTaskAttackHouse, KM_GameInputProcess, KM_GameTypes, KM_Points, KM_Terrain, KM_Resource, KM_ResUnits,
+  KM_UnitTaskAttackHouse, KM_UnitActionFight, KM_UnitGroupTypes, KM_AITypes,
+  KM_GameInputProcess, KM_GameTypes, KM_GameParams, KM_Points, KM_Terrain, KM_Resource, KM_ResUnits,
   KMAndroidHost, KMAndroidLog;
 
 const
@@ -33,9 +34,9 @@ const
   TICKS_PER_FRAME = 20;   // fast forward, but still render every frame
   MAX_ITEM_TIME_MS = 120000;
 
-  SIEGE_TESTS: array [0..13] of string = (
-    'workshop', 'flag', 'catapult at a house', 'ballista at a house', 'catapult at soldiers', 'ballista at soldiers', 'melee', 'hunger',
-    'save and load', 'replay', 'availability', 'TPR 13', 'computer player', 'towns');
+  SIEGE_TESTS: array [0..17] of string = (
+    'workshop', 'flag', 'catapult at a house', 'ballista at a house', 'next to a house', 'catapult at soldiers', 'ballista at soldiers', 'melee',
+    'hunger', 'save and load', 'replay', 'availability', 'scripts', 'map editor', 'TPR 13', 'attack', 'computer player', 'towns');
   SIEGE_SAVE = 'siegetest'; // Folder in Saves for what the siege tests write
 
 type
@@ -79,12 +80,16 @@ type
     procedure SiegeWorkshop;
     procedure SiegeFlag;
     procedure SiegeDamage(aType: TKMUnitType; aOnHouse: Boolean);
+    procedure SiegeNextToHouse;
     procedure SiegeMelee;
     procedure SiegeHunger;
     procedure SiegeSaveLoad;
     procedure SiegeReplay;
     procedure SiegeAvailability;
+    procedure SiegeScripts;
+    procedure SiegeMapEditor;
     procedure SiegeTPR13;
+    procedure SiegeAttack;
     procedure SiegeComputerPlayer;
     procedure SiegeTowns;
     procedure RunSiegeTest(aIndex: Integer);
@@ -674,6 +679,36 @@ begin
 end;
 
 
+// Ordered to attack a house right next to it, a machine goes away from it first. Between two houses no single step leads farther away
+procedure TKMSelfTest.SiegeNextToHouse;
+const
+  MAX_TICKS = 400; // It was 85 to 125
+var
+  start: Integer;
+  inGap: Boolean;
+  UT: TKMUnitType;
+  machine: TKMUnitWarrior;
+  house: TKMHouse;
+begin
+  for UT := utCatapult to utBallista do
+    for inGap := False to True do
+    begin
+      StartArena;
+      house := gHands[1].AddHouse(htStore, 34, 32, True);
+      if inGap then
+        gHands[0].AddHouse(htStore, 38, 32, True);
+      machine := gHands[0].AddUnitGroup(UT, KMPoint(36, 31), dirW, 1, 1).Members[0];
+      TKMUnitGroup(machine.Group).OrderAttackHouse(house, True);
+      start := fTicksDone;
+      repeat
+        Check(fTicksDone - start < MAX_TICKS, 'the %s %s does not shoot in %d ticks', [MachineName(UT), IfThen(inGap, 'between two stores', 'next to a store'), MAX_TICKS]);
+        Play(1);
+      until FindShooter(gHands[0]) <> nil;
+      Measure('%s %s shoots after %d ticks from %s', [MachineName(UT), IfThen(inGap, 'between two stores', 'next to a store'), fTicksDone - start, machine.Position.ToString]);
+    end;
+end;
+
+
 // A soldier next to a machine destroys it and the machine cannot do anything about it
 procedure TKMSelfTest.SiegeMelee;
 const
@@ -918,6 +953,66 @@ begin
 end;
 
 
+// The number of a unit type in a script means the same unit as before the machines, and their names work in both directions.
+// Every wolf stands for one thing that is right
+procedure TKMSelfTest.SiegeScripts;
+const
+  WOLVES = 6;
+  SCRIPT = 'Actions.GiveAnimalEx(30, 40, 10);'#10 + // The number of the wolf, in CiW 1x1 and three other maps
+           'Actions.GiveGroupEx(0, utCatapult, 20, 20, dirE, 2, 2);'#10 +
+           'if States.UnitTypeEx(States.ClosestUnitEx(0, 20, 20, utCatapult)) = utCatapult then Actions.GiveAnimalEx(utWolf, 42, 10);'#10 +
+           'if States.UnitTypeEx(States.UnitAt(40, 10)) = utWolf then Actions.GiveAnimalEx(utWolf, 44, 10);'#10 +
+           'if States.StatUnitMultipleTypesCountEx(0, [utCatapult, utBallista]) = 2 then Actions.GiveAnimalEx(utWolf, 46, 10);'#10 +
+           'if States.StatUnitMultipleTypesCountEx(0, [utVagabond, utWolf, utDuck]) = 0 then Actions.GiveAnimalEx(utWolf, 48, 10);'#10 +
+           'end;'#10 +
+           'procedure OnUnitAfterDiedEx(aUnitType: TKMUnitType; aOwner, aX, aY: Integer);'#10 +
+           'begin'#10 +
+           'if aUnitType = utCatapult then Actions.GiveAnimalEx(utWolf, 50, 10);';
+var
+  I, count: Integer;
+begin
+  StartMission(NO_CAMPAIGN, '', SCRIPT);
+  Check((gGame <> nil) and (fError = ''), 'the mission does not start: %s', [fError]);
+  FindUnit(gHands[0], utCatapult).Kill(HAND_NONE, True, False);
+  Play(100);
+  count := 0;
+  for I := 0 to gHands.PlayerAnimals.Units.Count - 1 do
+    Inc(count, Ord(gHands.PlayerAnimals.Units[I].UnitType = utWolf));
+  Check((count = WOLVES) and (gHands.PlayerAnimals.Units.Count = WOLVES), '%d wolves of %d animals, should be %d', [count, gHands.PlayerAnimals.Units.Count, WOLVES]);
+  Measure('%d things as before the machines', [count]);
+end;
+
+
+// The map editor draws the range of towers, machines and defence positions, and a tap on a workshop does not swallow the next one on the sidebar
+procedure TKMSelfTest.SiegeMapEditor;
+const
+  PLACE: TKMPoint = (X: 30; Y: 30);
+  SIDEBAR_Y = 100;
+var
+  house: TKMPoint;
+begin
+  gGameApp.NewGameMapEditor('', 64, 64);
+  Check(gGame <> nil, 'the map editor does not start: %s', [fError]);
+  gHands[0].AddHouse(htSiegeWorkshop, PLACE.X, PLACE.Y, True);
+  gHands[0].AddHouse(htWatchTower, PLACE.X + 5, PLACE.Y, True);
+  gHands[0].AddUnitGroup(utCatapult, KMPoint(PLACE.X, PLACE.Y + 4), dirN, 1, 1);
+  gHands[1].AI.General.DefencePositions.Add(KMPointDir(KMPoint(PLACE.X - 6, PLACE.Y), dirN), gtMelee, 10, dtFrontLine);
+  gGame.ActiveInterface.Viewport.Position := KMPointF(PLACE.X, PLACE.Y);
+  gGameParams.VisibleLayers := gGameParams.VisibleLayers + [mlMiningRadius, mlTowersAttackRadius, mlUnitsAttackRadius, mlDefencesAll];
+  gGameApp.Render;
+
+  // A finger only moves the cursor when it touches the screen
+  house := gGame.ActiveInterface.Viewport.MapToScreen(KMPointF(PLACE.X - 0.5, gTerrain.RenderFlatToHeight(PLACE.X - 0.5, PLACE.Y - 0.5)));
+  gGameApp.MouseMove([], house.X, house.Y);
+  gGameApp.MouseDown(mbLeft, [ssLeft], house.X, house.Y);
+  gGameApp.MouseUp(mbLeft, [], house.X, house.Y);
+  Check(gMySpectator.Selected is TKMHouseSiegeWorkshop, 'the tap at %s did not select the workshop', [house.ToString]);
+  gGameApp.MouseMove([], gGame.ActiveInterface.ToolbarWidth div 2, SIDEBAR_Y);
+  Check(gGame.ActiveInterface.MyControls.CtrlOver <> nil, 'the next tap on the sidebar is lost', []);
+  Measure('ranges drawn, taps on a workshop and on the sidebar arrive', []);
+end;
+
+
 // The Peasants Rebellion 13: catapults and ballistas in the place of 6 of the 21 crossbowmen
 procedure TKMSelfTest.SiegeTPR13;
 begin
@@ -927,6 +1022,103 @@ begin
           [CountUnits(gHands[0], utCatapult), CountUnits(gHands[0], utBallista), CountUnits(gHands[0], utCrossbowman)]);
   Check((CountUnits(gHands[0], utCatapult) = 3) and (CountUnits(gHands[0], utBallista) = 3) and (CountUnits(gHands[0], utCrossbowman) = 15),
         'should be 3, 3 and 15', []);
+end;
+
+
+// A computer player attacks a store with soldiers and machines. Other enemies on the way come out to meet them
+procedure TKMSelfTest.SiegeAttack;
+const
+  MAX_TICKS = 2000;
+  REACTION = 60; // The computer player thinks every 27 ticks
+var
+  start: Integer;
+  isMet: Boolean;
+  soldiers, machines, home, guards, rider: TKMUnitGroup;
+  shooter: TKMUnitWarrior;
+
+  // The machines come from the corner of the map, where others stay and hold a position. The soldiers wait for them closer to the enemy
+  procedure StartAttack;
+  begin
+    StartMission(SIEGE_MISSION, '', ''); // Player 1 is a computer player
+    gHands[0].AddHouse(htStore, 56, 56, True);
+    guards := gHands[0].AddUnitGroup(utSwordFighter, KMPoint(42, 42), dirNW, 4, 8);
+    gHands[1].AddHouse(htStore, 8, 8, True);
+    home := gHands[1].AddUnitGroup(utMilitia, KMPoint(8, 18), dirSE, 4, 12);
+    gHands[1].AI.General.DefencePositions.Add(KMPointDir(home.Position, dirSE), gtMelee, 10, dtFrontLine);
+    gHands[1].AI.General.DefencePositions[0].CurrentGroup := home;
+    soldiers := gHands[1].AddUnitGroup(utAxeFighter, KMPoint(30, 26), dirSE, 4, 12);
+    machines := gHands[1].AddUnitGroup(utCatapult, KMPoint(12, 12), dirSE, 2, 2);
+    gHands[1].AI.General.Attacks.AddAttack(aatOnce, 0, 12, 1, 0, 0, 0, False, attClosestBuildingFromArmy, 0, KMPOINT_ZERO);
+    start := fTicksDone;
+    while machines.Order <> goAttackHouse do
+    begin
+      Check(fTicksDone - start < REACTION, 'the machines do not leave for the attack', []);
+      Play(1);
+    end;
+    start := fTicksDone;
+    Check(soldiers.Order = goNone, 'the soldiers do not wait for the machines', []);
+  end;
+
+begin
+  // The soldiers are there when the machines meet the first enemies, and the machines shoot at the soldiers who come to destroy them
+  StartAttack;
+  isMet := False;
+  repeat
+    Check(fTicksDone - start < MAX_TICKS, 'nobody fights in %d ticks', [MAX_TICKS]);
+    Check(CountUnits(gHands[1], utCatapult) > 0, 'the machines were destroyed and never shot at a soldier', []);
+    if not isMet and (KMLength(machines.Position, guards.Position) < 16) then
+    begin
+      Check(soldiers.Order <> goNone, 'the soldiers still wait when the machines meet the first enemies', []);
+      guards.OrderAttackUnit(machines.FlagBearer, True);
+      isMet := True;
+    end;
+    Play(1);
+    shooter := FindShooter(gHands[1]);
+  until (shooter <> nil) and (shooter.Action is TKMUnitActionFight);
+  Measure('first shot at a soldier after %d ticks', [fTicksDone - start]);
+
+  // While the soldiers fight with others on the way, the machines do not turn around
+  StartAttack;
+  while soldiers.Order <> goAttackHouse do
+  begin
+    Check(fTicksDone - start < MAX_TICKS, 'the soldiers do not follow the machines', []);
+    Play(1);
+  end;
+  Measure('soldiers left %d ticks after the machines', [fTicksDone - start]);
+  soldiers.OrderAttackUnit(guards.FlagBearer, True);
+  Play(REACTION);
+  Check(machines.Order in [goAttackHouse, goAttackUnit], 'the machines turn around while the soldiers fight', []);
+
+  // They do not go after somebody who rides away
+  StartAttack;
+  Play(200);
+  rider := gHands[0].AddUnitGroup(utScout, KMPoint(machines.Position.X + 8, machines.Position.Y), dirW, 1, 1);
+  start := fTicksDone;
+  while machines.Order <> goAttackUnit do
+  begin
+    Check(fTicksDone - start < REACTION, 'the machines do not aim at a rider in range', []);
+    Play(1);
+  end;
+  rider.OrderWalk(KMPoint(60, 4), True, wtokPlayerOrder);
+  while (CountUnits(gHands[0], utScout) > 0) and (KMLength(rider.Position, machines.Position) < 12) do
+    Play(1);
+  start := fTicksDone;
+  while machines.Order <> goAttackHouse do
+  begin
+    Check(fTicksDone - start < REACTION, 'the machines go after a rider', []);
+    Play(1);
+  end;
+  Measure('back to the house %d ticks after a rider was out of range', [fTicksDone - start]);
+
+  // The soldiers do not wait for machines that do not exist any more
+  StartAttack;
+  machines.KillGroup;
+  while soldiers.Order <> goAttackHouse do
+  begin
+    Check(fTicksDone - start < REACTION, 'the soldiers wait for machines that were destroyed', []);
+    Play(1);
+  end;
+  Measure('soldiers left %d ticks after the last machine was destroyed', [fTicksDone - start]);
 end;
 
 
@@ -1119,16 +1311,20 @@ begin
     1:  SiegeFlag;
     2:  SiegeDamage(utCatapult, True);
     3:  SiegeDamage(utBallista, True);
-    4:  SiegeDamage(utCatapult, False);
-    5:  SiegeDamage(utBallista, False);
-    6:  SiegeMelee;
-    7:  SiegeHunger;
-    8:  SiegeSaveLoad;
-    9:  SiegeReplay;
-    10: SiegeAvailability;
-    11: SiegeTPR13;
-    12: SiegeComputerPlayer;
-    13: SiegeTowns;
+    4:  SiegeNextToHouse;
+    5:  SiegeDamage(utCatapult, False);
+    6:  SiegeDamage(utBallista, False);
+    7:  SiegeMelee;
+    8:  SiegeHunger;
+    9:  SiegeSaveLoad;
+    10: SiegeReplay;
+    11: SiegeAvailability;
+    12: SiegeScripts;
+    13: SiegeMapEditor;
+    14: SiegeTPR13;
+    15: SiegeAttack;
+    16: SiegeComputerPlayer;
+    17: SiegeTowns;
   end;
 end;
 
