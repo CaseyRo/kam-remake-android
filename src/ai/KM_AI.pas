@@ -60,6 +60,8 @@ type
     procedure HouseAttackNotification(aHouse: TKMHouse; aAttacker: TKMUnitWarrior);
     procedure UnitHPDecreaseNotification(aUnit: TKMUnit; aAttacker: TKMUnit; aNotifyScript: Boolean = True);
     procedure UnitAttackNotification(aUnit: TKMUnit; aAttacker: TKMUnit; aNotifyScript: Boolean = True);
+    function NeedsSiegeWorkshop: Boolean;
+    procedure OrderSiegeMachine;
 
     procedure Save(SaveStream: TKMemoryStream);
     procedure Load(LoadStream: TKMemoryStream);
@@ -75,7 +77,7 @@ type
 implementation
 uses
   SysUtils, TypInfo, Math,
-  KM_GameApp, KM_Game, KM_Hand, KM_HandsCollection, KM_HandStats, KM_UnitGroup,
+  KM_GameApp, KM_Game, KM_Hand, KM_HandsCollection, KM_HandStats, KM_UnitGroup, KM_HouseSiegeWorkshop,
   KM_ResSound, KM_ScriptingEvents, KM_Alerts,
   KM_AIFields, KM_Terrain, KM_ResMapElements, KM_DevPerfLog, KM_DevPerfLogTypes,
   KM_HandTypes,
@@ -442,7 +444,8 @@ begin
                   gHands[I].AI.General.RetaliateAgainstThreat(aAttacker);
 
               //If we are a warrior we can also attack that unit ourselves
-              if aUnit is TKMUnitWarrior then
+              //(except siege machines, they are too slow to go after anyone)
+              if (aUnit is TKMUnitWarrior) and not (aUnit.UnitType in UNITS_SIEGE) then
               begin
                 group := gHands[fOwner].UnitGroups.GetGroupByMember(TKMUnitWarrior(aUnit));
                 //It's ok for the group to be nil, the warrior could still be walking out of the barracks
@@ -462,6 +465,64 @@ begin
 
   if aNotifyScript then
     gScriptEvents.ProcUnitAttacked(aUnit, aAttacker); //At the end since it could kill the unit
+end;
+
+
+// Both AIs build one siege workshop, after their iron industry, the barracks and the weapons for the first soldiers
+function TKMHandAI.NeedsSiegeWorkshop: Boolean;
+const
+  FIRST_WEAPONS = 50;
+var
+  P: TKMHand;
+begin
+  P := gHands[fOwner];
+  Result := P.Locks.HouseCanBuild(htSiegeWorkshop)
+            and (P.Stats.GetHouseQty(htIronSmithy) > 0)
+            and (P.Stats.GetHouseQty(htBarracks) > 0)
+            and (P.Stats.GetWarfareProduced >= FIRST_WEAPONS);
+end;
+
+
+// Both AIs call this along with their weapon orders
+// One machine at a time, so that the smithies get iron in between: it takes as much as 5 weapons
+procedure TKMHandAI.OrderSiegeMachine;
+const
+  AI_SIEGE_MACHINES_MAX = 2; // How many of each type the AI wants to have
+var
+  I, order, fewest: Integer;
+  P: TKMHand;
+  H, workshop: TKMHouse;
+begin
+  P := gHands[fOwner];
+
+  if not P.Locks.SiegeAllowed
+  or ((fSetup.MaxSoldiers <> -1) and (P.Stats.GetArmyCount >= fSetup.MaxSoldiers)) then Exit;
+
+  workshop := nil;
+  for I := 0 to P.Houses.Count - 1 do
+  begin
+    H := P.Houses[I];
+    if (H.HouseType <> htSiegeWorkshop) or H.IsDestroyed or not H.HasWorker then Continue;
+
+    // Previous machine is not finished yet
+    if (H.WareOrder[1] + H.WareOrder[2] > 0) or not TKMUnit(H.Worker).IsIdle then Exit;
+
+    workshop := H;
+  end;
+  if workshop = nil then Exit;
+
+  order := 0;
+  fewest := AI_SIEGE_MACHINES_MAX;
+  for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
+    if not P.Locks.GetUnitBlocked(SIEGE_WORKSHOP_ORDER[I])
+    and (P.Stats.GetUnitQty(SIEGE_WORKSHOP_ORDER[I]) < fewest) then
+    begin
+      order := I;
+      fewest := P.Stats.GetUnitQty(SIEGE_WORKSHOP_ORDER[I]);
+    end;
+
+  if order <> 0 then
+    workshop.WareOrder[order] := 1;
 end;
 
 

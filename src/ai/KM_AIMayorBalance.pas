@@ -987,6 +987,10 @@ begin
     UpdateBalanceWarfare;
     AppendWeaponry;
 
+    //Everything else is more important
+    if gHands[fOwner].AI.NeedsSiegeWorkshop and (HouseCount(htSiegeWorkshop) = 0) then
+      Append(htSiegeWorkshop);
+
   finally
     fAdviceText := 'Advice: ';
     for I := 0 to High(fAdvice) do

@@ -1467,6 +1467,15 @@ begin
         Exit;
     end;
 
+  // Siege workshop (it does not produce any ware, so SelectHouse does not know it)
+  HT := htSiegeWorkshop;
+  if (RequiredHouses[HT] > 0) AND (AddToConstruction(HT) = csHousePlaced) then
+    begin
+      MaxPlans := MaxPlans - 1;
+      if (MaxPlans <= 0) then
+        Exit;
+    end;
+
   // All other houses (food and weapon production) + houses which will be required in final city size
   SelectHouse(ALL_WARE);
 end;

@@ -129,7 +129,7 @@ uses
   KM_Entity,
   KM_Game, KM_GameParams,
   KM_HandsCollection, KM_HandTypes, KM_HandEntity,
-  KM_Terrain, KM_AIFields,
+  KM_Terrain, KM_AIFields, KM_AITypes,
   KM_NavMesh, KM_RenderAux,
   {$IFDEF DEBUG_NewAI}
     KM_CommonUtils,
@@ -747,8 +747,12 @@ procedure TKMArmyAttackNew.LinkGroup(aGroup: TKMUnitGroup);
 var
   K: Integer;
 begin
+  // Siege machines wait at home for the next attack
+  if IsSiegeGroup(aGroup) then
+    Exit;
+
   for K := 0 to Count - 1 do
-    if (aGroup.GroupType = fCombatGroups[K].Group.GroupType) and (fCombatGroups[K].Group.Count < 9) then
+    if (aGroup.GroupType = fCombatGroups[K].Group.GroupType) and (fCombatGroups[K].Group.Count < 9) and not IsSiegeGroup(fCombatGroups[K].Group) then
     begin
       if (fCombatGroups[K].Group.Count - 9 <= aGroup.Count) then
         aGroup.OrderLinkTo(fCombatGroups[K].Group, True)

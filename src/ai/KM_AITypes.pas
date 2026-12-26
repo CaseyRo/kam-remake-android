@@ -1,6 +1,8 @@
 unit KM_AITypes;
 {$I KaM_Remake.inc}
 interface
+uses
+  KM_UnitGroup;
 
 type
   //* AI defence position type
@@ -39,7 +41,19 @@ type
     rmRepairManual  // Repair state is set by script manually via Actions.HouseRepairEnable
   );
 
+  // Siege machines are ranged groups, but they get orders of their own from both AIs
+  function IsSiegeGroup(aGroup: TKMUnitGroup): Boolean;
+
+
 implementation
+uses
+  KM_Defaults;
+
+
+function IsSiegeGroup(aGroup: TKMUnitGroup): Boolean;
+begin
+  Result := (aGroup <> nil) and not aGroup.IsDead and (aGroup.UnitType in UNITS_SIEGE);
+end;
 
 
 { TKMFormation }

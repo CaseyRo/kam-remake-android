@@ -94,7 +94,7 @@ uses
   Math,
   KM_Entity,
   KM_GameParams, KM_HandsCollection, KM_Hand, KM_RenderAux,
-  KM_AIFields, KM_NavMesh,
+  KM_AIFields, KM_AITypes, KM_NavMesh,
   KM_UnitGroupTypes;
 
 
@@ -170,6 +170,12 @@ function TKMDefencePosition.CanAccept(aGroup: TKMUnitGroup; aMaxUnits: Integer):
 begin
   Result := (Group = nil)
             or ((GroupType = UNIT_TO_GROUP_TYPE[aGroup.UnitType]) and (Group.Count < aMaxUnits));
+
+  // Siege machines stay behind the first line and among themselves
+  if IsSiegeGroup(aGroup) then
+    Result := Result and (Line > FIRST_LINE_MAX_IDX) and ((Group = nil) or IsSiegeGroup(Group))
+  else
+    Result := Result and not IsSiegeGroup(Group);
 end;
 
 
@@ -289,6 +295,18 @@ end;
 
 
 function TKMArmyDefence.FindPlaceForGroup(aGroup: TKMUnitGroup): Boolean;
+
+  function GetWeight(aIdx: Integer): Word;
+  begin
+    Result := Positions[aIdx].Weight;
+    // Siege machines are too slow for long walks: join the other machines or take the closest position
+    if IsSiegeGroup(aGroup) then
+      if (Positions[aIdx].Group <> nil) then
+        Result := High(Word)
+      else
+        Result := High(Word) - 1 - KMDistanceAbs(aGroup.Position, Positions[aIdx].Position.Loc);
+  end;
+
 var
   K, BestIdx, Needed: Integer;
   BestWeight: Word;
@@ -301,10 +319,10 @@ begin
   BestIdx := -1;
   for K := 0 to Count - 1 do
     if Positions[K].CanAccept(aGroup, TroopFormations[aGroup.GroupType].NumUnits)
-      AND (BestWeight < Positions[K].Weight) then
+      AND (BestWeight < GetWeight(K)) then
     begin
       BestIdx := K;
-      BestWeight := Positions[K].Weight;
+      BestWeight := GetWeight(K);
     end;
 
   if (BestIdx <> -1) then

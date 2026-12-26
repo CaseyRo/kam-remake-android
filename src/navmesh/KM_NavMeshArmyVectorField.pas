@@ -172,7 +172,7 @@ uses
   SysUtils,
   KM_Hand, KM_HandsCollection, KM_HandTypes, KM_HandEntity,
   KM_Terrain,
-  KM_AIFields, KM_NavMesh, KM_AIParameters,
+  KM_AIFields, KM_AITypes, KM_NavMesh, KM_AIParameters,
   {$IFDEF DEBUG_ArmyVectorField}
   DateUtils, KM_CommonUtils,
   {$ENDIF}
@@ -1067,6 +1067,9 @@ procedure TKMArmyVectorField.FindPositions();
         InitIdx := Ally.GroupsPoly[ Groups[K].Idx ];
         InitP := gAIFields.NavMesh.Polygons[InitIdx].CenterPoint;
         SoldiersCnt := Groups[K].Group.Count;
+        // The army does not wait until slow siege machines are in position
+        if IsSiegeGroup(Groups[K].Group) then
+          SoldiersCnt := 0;
 
         // Decide which vector field should be used for navigation
         if USE_FF_TO_FIND_POSITION then
