@@ -170,6 +170,35 @@ begin
 end;
 
 
+// Archers of the player shoot over the wall at those who break it, and there is a way to them through a gate far away. The soldiers go on breaking,
+// they don't run after everybody who hits them
+procedure ComputerUnderFire;
+const
+  MAX_TICKS = 1500;
+  GROUPS = 4;
+  MEN = 12;
+var
+  I: Integer;
+  store: TKMHouse;
+begin
+  StartWar;
+  AddBarrier(0, BARRIER_X, [4, 60]);
+  store := gHands[0].AddHouse(htStore, 54, MID_Y - 1, False);
+  gHands[0].AddUnitGroup(utBowman, KMPoint(BARRIER_X + 4, MID_Y), dirW, 9, 18);
+  for I := 0 to GROUPS - 1 do
+    gHands[COMPUTER].AddUnitGroup(utSwordFighter, KMPoint(14, MID_Y - 9 + 6 * I), dirE, 6, MEN);
+  PlayOn;
+  for I := 0 to GROUPS - 1 do
+    gHands[COMPUTER].UnitGroups[I].OrderAttackHouse(store, True);
+  while gTerrain.WallCount = gTerrain.MapY - 1 do
+  begin
+    Check(Tick < MAX_TICKS, 'the wall still stands after %d ticks, %d of %d soldiers live', [Tick, CountSoldiers(COMPUTER, 1, 63), GROUPS * MEN]);
+    PlayOn;
+  end;
+  TestMeasure('first piece after %d ticks, %d of %d soldiers live', [Tick, CountSoldiers(COMPUTER, 1, 63), GROUPS * MEN]);
+end;
+
+
 // Where there is a gap they go around, however long the way is, and touch no wall. Also when a gate in the middle stands open until they come.
 // When the gap is closed for a moment, just when the first one wants to go through, nobody forgets why he came
 procedure ComputerDetour;
@@ -654,8 +683,8 @@ begin
 end;
 
 
-// Ten groups in front of a closed wall on the largest map, compared with the same attack without the wall. And ten groups of archers behind their own
-// wall, at which siege machines shoot that are too far away for them
+// Ten groups in front of a closed wall on the largest map, compared with the same attack without the wall, and under fire until the first piece falls.
+// And ten groups of archers behind their own wall, at which siege machines shoot that are too far away for them
 procedure ComputerSpeed;
 const
   MAP_SIZE = 256;
@@ -671,9 +700,9 @@ const
     gHands[COMPUTER].AI.Setup.AutoBuild := False;
   end;
 
-  procedure Attack(aWalls: Boolean; const aGates: array of Integer; const aWhat: string);
+  procedure Attack(aWalls: Boolean; const aGates: array of Integer; aArchers: Integer; const aWhat: string);
   var
-    I: Integer;
+    I, pieces: Integer;
     order, play: TKMTickTimes;
     store: TKMHouse;
     army: array [0..GROUPS - 1] of TKMUnitGroup;
@@ -684,13 +713,16 @@ const
     store := gHands[0].AddHouse(htStore, 200, 128, False);
     for I := 0 to GROUPS - 1 do
       army[I] := gHands[COMPUTER].AddUnitGroup(TKMUnitType(IfThen(I mod 3 = 2, Ord(utBowman), Ord(utSwordFighter))), KMPoint(60, 74 + 12 * I), dirE, 4, MEN);
+    for I := 0 to aArchers - 1 do
+      gHands[0].AddUnitGroup(utBowman, KMPoint(WALL_X + 4, 74 + 12 * I), dirW, MEN, MEN);
+    pieces := gTerrain.WallCount;
     TestPlay(20);
     for I := 0 to GROUPS - 1 do
       army[I].OrderAttackHouse(store, True);
     FillChar(order, SizeOf(order), #0);
     FillChar(play, SizeOf(play), #0);
     order.Play; // Here the men look for their ways, as they always did
-    while not store.IsDestroyed do
+    while not store.IsDestroyed and ((aArchers = 0) or (gTerrain.WallCount = pieces)) do
     begin
       Check(play.Count < MAX_TICKS, '%s: the store stands after %d ticks', [aWhat, play.Count]);
       play.Play;
@@ -726,9 +758,10 @@ const
 begin
   gGameSettings.Autosave := False;
   try
-    Attack(False, [], 'no wall');
-    Attack(True, [], 'closed wall');
-    Attack(True, [64, 128, 192], 'wall with three gates');
+    Attack(False, [], 0, 'no wall');
+    Attack(True, [], 0, 'closed wall');
+    Attack(True, [64, 128, 192], 0, 'wall with three gates');
+    Attack(True, [64, 128, 192], GROUPS, 'the same with 120 archers behind it');
     Defend;
   finally
     gGameSettings.Autosave := True;
@@ -1304,6 +1337,7 @@ end;
 initialization
   AddTest('walls computer breaks through', ComputerBreaksWall);
   AddTest('walls computer in a pass', ComputerInPass);
+  AddTest('walls computer under fire', ComputerUnderFire);
   AddTest('walls computer detour', ComputerDetour);
   AddTest('walls computer at gates', ComputerAtGates);
   AddTest('walls computer in the gate', ComputerInGate);
