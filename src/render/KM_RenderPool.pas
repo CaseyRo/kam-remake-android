@@ -131,6 +131,7 @@ type
     procedure AddHouseEater(const aLoc: TKMPoint; aUnit: TKMUnitType; aAct: TKMUnitActionType; aDir: TKMDirection; aStepId: Integer; aOffX, aOffY: Single; aFlagColor: TColor4);
     class function HasWallFlag(aX, aY: Integer): Boolean;
     procedure AddWall(const aLoc: TKMPoint; aIsBroken: Boolean; aFlagColor: TColor4);
+    procedure AddWallSite(const aLoc: TKMPoint);
     procedure AddUnit(aUnit: TKMUnitType; aUID: Integer; aAct: TKMUnitActionType; aDir: TKMDirection; StepId: Integer; StepFrac: Single; pX,pY: Single; FlagColor: TColor4; NewInst: Boolean; DoImmediateRender: Boolean = False; DoHighlight: Boolean = False; HighlightColor: TColor4 = 0);
     procedure AddUnitCarry(aCarry: TKMWareType; aUID: Integer; aDir: TKMDirection; aStepId: Integer; aStepFrac: Single; pX,pY: Single; aFlagColor: TColor4);
     procedure AddUnitThought(aUnit: TKMUnitType; aAct: TKMUnitActionType; aDir: TKMDirection; Thought: TKMUnitThought; pX,pY: Single);
@@ -1108,6 +1109,18 @@ begin
 
   if HasWallFlag(aLoc.X, aLoc.Y) then
     AddWallFlag(aLoc, aFlagColor);
+end;
+
+
+// The original game was going to have a wall. Its frame, half filled with stones, is still in the game data
+procedure TKMRenderPool.AddWallSite(const aLoc: TKMPoint);
+const
+  WALL_FRAME = 130;
+  WALL_FRAME_WIDTH = 29; // Without the shadow
+begin
+  // Close to the southern edge of the tile, but behind the labourer who works there
+  fRenderList.AddSpriteG(rxHouses, WALL_FRAME, 0, aLoc.X - 0.5 - WALL_FRAME_WIDTH / 2 / CELL_SIZE_PX,
+                         gTerrain.RenderFlatToHeight(aLoc.X - 0.5, aLoc.Y - 0.1), aLoc.X, aLoc.Y - 0.5);
 end;
 
 

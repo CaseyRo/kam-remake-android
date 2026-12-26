@@ -82,6 +82,7 @@ type
     function LeavingTile: Boolean;
     function Execute: TKMTaskResult; override;
     procedure Save(SaveStream: TKMemoryStream); override;
+    procedure Paint; override;
   end;
 
   TKMTaskBuildHouseArea = class(TKMTaskBuild)
@@ -151,7 +152,7 @@ uses
   Math,
   KM_Entity,
   KM_HandLogistics, KM_HandsCollection, KM_Resource, KM_ResMapElements,
-  KM_Game,
+  KM_Game, KM_RenderPool,
   KM_Hand, KM_HandTypes, KM_HandEntity,
   KM_ScriptingEvents;
 
@@ -812,6 +813,14 @@ begin
   SaveStream.Write(fBuildID);
   SaveStream.Write(fDemandSet);
   SaveStream.Write(fTileLockSet);
+end;
+
+
+procedure TKMTaskBuildWall.Paint;
+begin
+  // From the first stone on, until the wall takes its place
+  if InRange(fPhase, WALL_PHASE_STONE + 1, WALL_PHASE_CLOSE) then
+    gRenderPool.AddWallSite(fLoc);
 end;
 
 
