@@ -476,6 +476,50 @@ begin
 end;
 
 
+// There is a breach of one piece already, and archers come to it first. They stop to shoot as soon as the house is in range, and that can be in the
+// breach. The others have to get in all the same
+procedure ComputerArchersFirst;
+const
+  NEAREST = 6;
+  FARTHEST = 16;
+  MAX_TICKS = 1500; // Six archers alone need twice as long
+
+  // Returns after how many ticks the house is destroyed
+  function Play(aTilesBehind: Integer): Integer;
+  const
+    MEN = 24;
+  var
+    store: TKMHouse;
+    archers, others: TKMUnitGroup;
+  begin
+    StartWar;
+    AddBarrier(0, BARRIER_X, []);
+    WallAt(BARRIER_X, MID_Y).Demolish(0, True);
+    store := gHands[0].AddHouse(htStore, BARRIER_X + aTilesBehind, MID_Y, False);
+    archers := gHands[COMPUTER].AddUnitGroup(utBowman, KMPoint(BARRIER_X - 8, MID_Y), dirE, 2, 6);
+    others := gHands[COMPUTER].AddUnitGroup(utAxeFighter, KMPoint(BARRIER_X - 16, MID_Y), dirE, 4, MEN);
+    PlayOn;
+    archers.OrderAttackHouse(store, True);
+    others.OrderAttackHouse(store, True);
+    while not store.IsDestroyed do
+    begin
+      Check(Tick < MAX_TICKS, 'store %d tiles behind the wall: it still stands after %d ticks, %d of %d men are in', [aTilesBehind, Tick,
+            CountSoldiers(COMPUTER, BARRIER_X + 1, 63), MEN]);
+      PlayOn;
+    end;
+    Result := Tick;
+  end;
+
+var
+  I, slowest: Integer;
+begin
+  slowest := 0;
+  for I := NEAREST to FARTHEST do
+    slowest := Max(slowest, Play(I));
+  TestMeasure('a store %d to %d tiles behind the wall is destroyed after %d ticks at the latest', [NEAREST, FARTHEST, slowest]);
+end;
+
+
 // A computer player's town behind a wall, with one gate in the middle. A rider of the first player close to it keeps it shut.
 // He stands between rocks, so that the soldiers who come out don't stop to fight him. The way to him is open after FreeRider
 const
@@ -1371,6 +1415,7 @@ initialization
   AddTest('walls computer in the gate', ComputerInGate);
   AddTest('walls computer army', ComputerArmy);
   AddTest('walls computer breach', ComputerBreach);
+  AddTest('walls computer archers first', ComputerArchersFirst);
   AddTest('walls computer sally', ComputerSally);
   AddTest('walls computer gate of an ally', ComputerAllyGate);
   AddTest('walls computer speed', ComputerSpeed);

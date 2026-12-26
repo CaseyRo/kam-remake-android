@@ -32,7 +32,7 @@ implementation
 uses
   KM_Entity,
   KM_HandsCollection, KM_HouseWall,
-  KM_Resource, KM_ResSound, KM_ResTypes, KM_ResUnits,
+  KM_Resource, KM_ResSound, KM_ResTypes, KM_ResUnits, KM_Terrain,
   KM_Sound, KM_Projectiles, KM_GameParams, KM_UnitGroup;
 
 
@@ -298,7 +298,11 @@ begin
 
               SetLastShootTime; //Record last time the warrior shot
               AnimLength := gRes.Units[UnitType].UnitAnim[uaWork, Direction].Count;
-              SetActionLockedStay(AnimLength - FiringDelay, uaWork, False, 0, FiringDelay); //Reload for next attack
+              //Reload for next attack. In a breach he would hold up everybody behind him, so where there are walls others can push him aside meanwhile
+              if gTerrain.WallCount > 0 then
+                SetActionStay(AnimLength - FiringDelay, uaWork, False, 0, FiringDelay)
+              else
+                SetActionLockedStay(AnimLength - FiringDelay, uaWork, False, 0, FiringDelay);
               fPhase := 0; //Go for another shot (will be 1 after inc below)
             end
             else
