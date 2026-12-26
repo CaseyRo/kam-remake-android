@@ -23,6 +23,7 @@ of their own. What was left out on purpose is at the end.
 - **At most 300 per player**, plans and building sites included.
 - **Nobody gets shut out by his own work.** The labourer stands on the side from which he gets to a store when all pieces stand that are planned or being
   built now. While he waits he lets everybody pass. In a wall of several rows, or with work behind the wall, the pieces farthest from the stores come first.
+  He stands in an open gate only when there is no other tile, and leaves it when an enemy comes, because it has to shut.
 - **Before the last gap is closed the people outside come home**: whoever has nothing to do is sent to the store, and for those who are busy the labourer waits,
   but not longer than 2 minutes and not with an enemy within 5 tiles. Those whose house is outside stay there, and so do soldiers.
 - A wall appears when nobody is on its tile, whoever stands there idle has to make room. A gate may appear around somebody.

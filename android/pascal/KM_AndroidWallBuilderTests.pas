@@ -817,6 +817,52 @@ begin
 end;
 
 
+// The middle one of three gates behind each other comes last. Only open gates are beside it, so the labourer has to stand in one of them.
+// When an enemy comes he leaves it, because it has to shut
+procedure WallBuildersGate;
+const
+  X = 26;
+var
+  labourer: TKMUnit;
+  enemy: TKMUnitGroup;
+  start: Integer;
+  fault: string;
+begin
+  StartArena;
+  AddTown(20, 0, 0); // Nobody brings the stones yet
+  labourer := gHands[0].AddUnit(utBuilder, KMPoint(18, 23));
+  AddWalls(0, X - 1, ROAD_Y - 1, X - 1, ROAD_Y + 1);
+  AddWalls(0, X + 1, ROAD_Y - 1, X + 1, ROAD_Y + 1);
+  AddWalls(0, X, ROAD_Y - 1, X, ROAD_Y - 1);
+  AddWalls(0, X, ROAD_Y + 1, X, ROAD_Y + 1);
+  PlanWalls(X, ROAD_Y, X, ROAD_Y);
+  while not ((labourer.Task is TKMTaskBuildWall) and (labourer.Task.Phase >= 4)) do
+  begin
+    Check(Tick < 1000, 'nobody begins the piece between the gates', []);
+    PlayOn;
+  end;
+  Check(gTerrain.TileHasWall(labourer.Position.X, labourer.Position.Y), 'he does not stand in a gate', []);
+
+  enemy := AddSoldier(1, X + 3, ROAD_Y);
+  enemy.FlagBearer.SetActionLockedStay(100000, uaWalk);
+  start := Tick;
+  while not (WallAt(X - 1, ROAD_Y).IsShut and WallAt(X + 1, ROAD_Y).IsShut) do
+  begin
+    Check(Tick - start < 300, 'a gate stays open for the enemy, the labourer is at %s', [labourer.Position.ToString]);
+    PlayOn;
+  end;
+  start := Tick - start;
+
+  enemy.KillGroup;
+  gHands[0].AddUnit(utSerf, KMPoint(18, ROAD_Y));
+  Build(3000);
+  TestPlay(200);
+  fault := FindFault(9);
+  Check(fault = '', 'in the end:%s', [fault]);
+  TestMeasure('built from a gate beside it; the gates shut %d ticks after an enemy came', [start]);
+end;
+
+
 initialization
   AddTest('walls builders ring', WallBuildersRing);
   AddTest('walls builders towns', WallBuildersTowns);
@@ -829,6 +875,7 @@ initialization
   AddTest('walls builders tower', WallBuildersTower);
   AddTest('walls builders shut out', WallBuildersShutOut);
   AddTest('walls builders enemy', WallBuildersEnemy);
+  AddTest('walls builders gate', WallBuildersGate);
 
 
 end.
