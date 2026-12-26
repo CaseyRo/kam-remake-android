@@ -380,6 +380,7 @@ uses
   KM_AndroidWallTogetherTests,
   KM_AndroidWallPictures,
   KM_AndroidWallAITests,
+  KM_AndroidWallOrderTests,
   KM_AndroidExports; // C API for the Android host
 
 exports

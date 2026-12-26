@@ -4048,7 +4048,7 @@ begin
 
       if TileInMapCoords(tx, ty)
         and CanWalkDiagonally(loc, tx, ty) //Check for trees that stop us walking on the diagonals!
-        and (Land^[ty,tx].TileLock in [tlNone, tlFenced])
+        and (Land^[ty,tx].TileLock in [tlNone, tlFenced, tlGate])
         and (aPass in Land^[ty,tx].Passability)
         and (not (U is TKMUnitWorker) or GoodForBuilder(tx, ty)) then
       begin
@@ -4079,9 +4079,11 @@ begin
               and (not TKMUnitActionStay(tempUnit.Action).Locked)) then
               isPushable := True;
         end;
+        // Somebody in a gate would keep it from shutting, so he only goes there when nothing else is left
         newWeight := 40*Ord(isFree)
                       + Ord(isOffroad)
                       + Ord(isPushable)
+                      - 1000*Ord(Land^[ty,tx].TileLock = tlGate)
                       - 0.3*Land^[ty,tx].JamMeter
                       + 2*KaMRandom({$IFDEF DBG_RNG_SPY}'TKMTerrain.GetOutOfTheWay'{$ENDIF});
 

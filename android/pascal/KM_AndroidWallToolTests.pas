@@ -8,9 +8,9 @@ implementation
 uses
   Math, SysUtils,
   KM_AndroidExports, KM_AndroidSelfTest, KM_AndroidWallTests, KMAndroidHost,
-  KM_Controls, KM_ControlsBase, KM_Cursor, KM_Defaults, KM_Game, KM_GameInputProcess, KM_Hand, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall,
+  KM_Controls, KM_ControlsBase, KM_Cursor, KM_Defaults, KM_Game, KM_GameApp, KM_GameInputProcess, KM_Hand, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall,
   KM_InterfaceGame, KM_Points, KM_ResFonts, KM_ResHouses, KM_ResKeys, KM_ResLocales, KM_ResMapElements, KM_Resource, KM_ResTexts, KM_ResTypes,
-  KM_ResWallTexts, KM_Terrain, KM_Units, KM_Utils, KM_WallTool;
+  KM_ResWallTexts, KM_Terrain, KM_TerrainTypes, KM_Units, KM_Utils, KM_WallTool;
 
 
 // Middle of the tile in the pixels that the host sends
@@ -311,10 +311,17 @@ begin
 end;
 
 
-// Two fingers move the map. The first one of them neither plans nor tears down anything
+// Two fingers move the map. The first one of them neither plans nor tears down anything, whatever tool is chosen
 procedure WallsToolTwoFingers;
+const
+  FREE: TKMPoint = (X: 26; Y: 36);
 var
   before: Single;
+
+  function CountPlans: Integer;
+  begin
+    Result := PlanCount(ftWall) + PlanCount(ftRoad) + PlanCount(ftCorn) + PlanCount(ftWine) + gHands[0].Constructions.HousePlanList.Count;
+  end;
 
   procedure MoveMap(X, Y: Integer);
   var
@@ -331,9 +338,63 @@ var
     Check(SameValue(gGame.ActiveInterface.Viewport.Position.X, before - 2, 0.1), 'the map moves from %.1f to %.1f', [before, gGame.ActiveInterface.Viewport.Position.X]);
   end;
 
+  // The same tool with two fingers, by a tap and by a drag
+  procedure TryTool(aMode: TKMCursorMode; aTag, aByDrag: Integer; const aWhat: string);
+
+    procedure Choose;
+    begin
+      gCursor.Mode := aMode;
+      gCursor.Tag1 := aTag;
+    end;
+
+  begin
+    StartArena;
+    PlayOn;
+    LookAt(32, 32);
+    Choose;
+    MoveMap(FREE.X, FREE.Y);
+    Check(CountPlans = 0, 'the finger that only moved the map planned %s', [aWhat]);
+    Choose;
+    DrawOver([FREE]);
+    Check(CountPlans = 1, 'a tap does not plan %s', [aWhat]);
+    Choose;
+    DrawOver([KMPoint(FREE.X, FREE.Y + 5), KMPoint(FREE.X + 1, FREE.Y + 5), KMPoint(FREE.X + 2, FREE.Y + 5), KMPoint(FREE.X + 3, FREE.Y + 5)]);
+    Check(CountPlans = 1 + aByDrag, 'a drag plans %d times %s, should be %d', [CountPlans - 1, aWhat, aByDrag]);
+  end;
+
+  // A brush of the map editor works in the frame after the tap
+  procedure TryMapEditor;
+  begin
+    gGameApp.NewGameMapEditor('', 64, 64);
+    LookAt(32, 32);
+    gCursor.Mode := cmObjects;
+    gCursor.Tag1 := 0;
+    MoveMap(FREE.X, FREE.Y);
+    gGameApp.UpdateStateIdle(1);
+    Check(gTerrain.Land^[FREE.Y, FREE.X].Obj = OBJ_NONE, 'the finger that only moved the map placed an object in the map editor', []);
+    LookAt(32, 32);
+    DrawOver([FREE]);
+    gGameApp.UpdateStateIdle(1);
+    Check(gTerrain.Land^[FREE.Y, FREE.X].Obj = 0, 'a tap does not place an object in the map editor', []);
+    Finger(TOUCH_CANCEL, PixelsOf(FREE.X, FREE.Y)); // As the end of the frame does
+    gCursor.Mode := cmHouses;
+    gCursor.Tag1 := Ord(htStore);
+    MoveMap(FREE.X, FREE.Y);
+    Check(gMySpectator.Hand.Houses.Count = 0, 'the finger that only moved the map placed a house in the map editor', []);
+    LookAt(32, 32);
+    DrawOver([KMPoint(36, 36)]);
+    Finger(TOUCH_CANCEL, PixelsOf(36, 36));
+    Check(gMySpectator.Hand.Houses.Count = 1, 'a tap does not place a house in the map editor', []);
+  end;
+
 var
   P: TKMPointF;
 begin
+  TryTool(cmRoad, 0, 4, 'a road');
+  TryTool(cmField, 0, 4, 'a field');
+  TryTool(cmHouses, Ord(htStore), 1, 'a house');
+  TryMapEditor;
+
   StartArena;
   PlayOn;
   AddWalls(0, 30, 30, 34, 30);
@@ -486,6 +547,57 @@ begin
     end;
   end;
   TestMeasure('selected, attacked and erased at its top; %d places on slopes', [places]);
+end;
+
+
+// A breach of one tile: a tap anywhere on the tile closes it, and the next one takes the plan back. In a wall from north to south the piece south of it hides
+// most of the tile
+procedure WallsToolGap;
+const
+  ZOOMS: array [0..2] of Single = (0.8, 1, 1.4);
+  GAPS: array [0..3] of TKMPoint = ((X: 42; Y: 30), (X: 42; Y: 35), (X: 27; Y: 32), (X: 34; Y: 26)); // In a line, above a corner, from west to east, with a road
+  EDGE = 0.41; // From the middle of the tile. Beyond that a pixel may belong to the next one
+  STEP = 0.1;
+var
+  I, taps: Integer;
+  zoom, place: Single;
+  mouse: Boolean;
+  gap: TKMPoint;
+  P: TKMPointF;
+begin
+  taps := 0;
+  for mouse := False to True do
+  begin
+    StartArena;
+    PlayOn;
+    AddWalls(0, 42, 26, 42, 36);
+    AddWalls(0, 38, 36, 41, 36);
+    AddWalls(0, 24, 32, 32, 32);
+    AddWalls(0, 34, 22, 34, 25);
+    AddWalls(0, 34, 27, 34, 30);
+    gHands[0].AddRoad(GAPS[3]);
+    for I := 0 to 2 do
+      WallAt(GAPS[I].X, GAPS[I].Y).Demolish(0, True);
+    for zoom in ZOOMS do
+      for gap in GAPS do
+      begin
+        LookAt(gap.X, gap.Y, zoom);
+        ChooseTool(cmWall);
+        place := -EDGE;
+        while place <= EDGE do
+        begin
+          P := PixelsOf(gap.X, gap.Y) + KMPointF(0, place * CELL_SIZE_PX * zoom * gHostUIScale);
+          DragTo([P], mouse);
+          Check(IsPlanned(gap.X, gap.Y) and (PlanCount = 1), 'zoom %.1f: a tap %.2f tiles from the middle does not close the breach at %s, %d plans, the cursor is on %s',
+                [zoom, place, gap.ToString, PlanCount, gCursor.Cell.ToString]);
+          DragTo([P], mouse);
+          Check(PlanCount = 0, 'zoom %.1f: the second tap %.2f tiles from the middle of %s does not take the plan back', [zoom, place, gap.ToString]);
+          place := place + STEP;
+          Inc(taps);
+        end;
+      end;
+  end;
+  TestMeasure('%d places in 4 breaches', [taps]);
 end;
 
 
@@ -936,6 +1048,7 @@ initialization
   AddTest('walls tool two fingers', WallsToolTwoFingers);
   AddTest('walls tool eraser', WallsToolEraser);
   AddTest('walls tool on top', WallsToolOnTop);
+  AddTest('walls tool gap', WallsToolGap);
   AddTest('walls tool go on', WallsToolGoOn);
   AddTest('walls tool limit', WallsToolLimit);
   AddTest('walls tool reasons', WallsToolReasons);

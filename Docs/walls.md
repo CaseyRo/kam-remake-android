@@ -32,7 +32,8 @@ of their own. What was left out on purpose is at the end.
 - **Who is shut out shows it**: he thinks of his home, as somebody does who can't get to his house, and later of food. The player has to tear down a piece.
 - **The gate shuts when an enemy soldier or siege machine is within 5 tiles**, but never on somebody: it waits until he is through. A citizen without
   work would never go, so he is sent home to the store. A soldier stays, because his player has put him there. It opens 30 ticks after the last enemy
-  was seen. While it is shut nobody passes, the people of its owner neither. Allies and enemy citizens leave it open.
+  was seen. While it is shut nobody passes, the people of its owner neither. Allies and enemy citizens leave it open. What soldiers do who want to go
+  through is in "Soldiers of the player at a gate" and "Computer opponents".
 - **The switch** is the delivery mode of the house: automatic (`dmDelivery`), kept shut (`dmClosed`), held open (`dmTakeOut`).
 - What is left of a wall is a heap of stones, on which one can walk and build again. A gate leaves its road.
 - **Corners leak:** two pieces that only touch at a corner let everybody through between them, as houses do. A tight line goes by the sides of the tiles.
@@ -98,6 +99,8 @@ Everywhere else the game must play tick for tick as before.
 - The terrain can tell 255 separate areas apart and stops the game with an assertion at the next one. The limit of 300 pieces keeps players away from that.
 - While a labourer works on a piece its tile is locked with `tlFieldWork`. `tlRoadWork` would tell the road planning of the AI that a road comes there.
 - The gate only sees enemies on tiles that its owner sees, therefore `WALL_SIGHT` is larger than `GATE_GUARD_RADIUS`.
+- Who is pushed gives way into an open gate only when no other tile is left (`TKMTerrain.GetOutOfTheWay`), because he keeps it from shutting there. But he
+  has to: in the middle of a gate three pieces deep, or between two gates, there is nothing else, and he blocked the only road for the rest of the game.
 - No new data files and no random numbers. The game's text files have no word for a wall, so the words are in the code (`res/KM_ResWallTexts.pas`).
 - Saved: the pieces with the state of the gate, the plans, the building tasks. `WallCount` is counted again after loading. `KM_Revision.inc` stays at
   16466: walls and siege weapons come in the same version.
@@ -158,8 +161,10 @@ characters.
   it erases, and so does a tap, as with roads.
 - Over the sidebar nothing is drawn. When the finger comes back, the line goes on straight from where it left the map. Beside the map it follows the
   edge. A drag that starts on the sidebar neither draws nor erases. One that starts where nobody was yet begins with the first explored tile.
-- **Two fingers move the map.** Therefore the wall tool, and the eraser as soon as there are walls, wait on a touch screen until the finger moves or lifts
-  (`tsWallPending` in `KM_AndroidExports.pas`). Space and the mouse on a Mac count as two fingers (`ios/host/main.m`).
+- **Two fingers move the map, and never place anything**, also no house. So on a touch screen every tool waits until the finger moves or lifts
+  (`tsToolPending` in `KM_AndroidExports.pas`). A house, and in the map editor a unit or a marker, goes where the finger lifts; until then only its picture
+  moves (`IsPlacingTool`). All other tools of the map editor work as long as the button is down, so they also begin when one finger stays alone for 0.2 s
+  (`TOOL_HOLD_MS`), and a tap lasts for one frame (`FinishToolTap`). Space and the mouse on a Mac count as two fingers (`ios/host/main.m`).
 - **A text above the tile** says why there can be no wall (`WhyNoWall`), that the piece becomes a gate, and how many pieces and stones the line has. Tiles
   that had to be left out keep a red cross until the next line. Those where nobody can walk do not: rocks and water close the wall themselves.
 - **On a road that is only planned** there can be no wall, it would cut the road. The tile gets the cross and "The road must be finished first". When the
@@ -174,6 +179,8 @@ characters.
 - **Drawing on at a finished wall**: a line goes by the ground, where the plans are. But when it begins on top of a wall, beside its end or in a breach, it
   goes where its own top will be under the finger (`TKMWallTool.Locate`, the way from tile to tile is in `gCursor.DragOffset`). On the ground there is
   the tile behind the wall. A piece there looks as if it closed the wall, but only touches it at a corner, and everybody can pass.
+- **A breach of one tile in a wall from north to south** counts on the ground: the piece south of it hides two thirds of the tile, and who touches it there
+  wants to close the breach (`IsGap` in `TKMWallTool.Locate`). Before that a tap did nothing on most of the tile, because on top of the wall there is a piece.
 - **The words** are in English, Dutch and German, English for all other languages: `WallText` (`res/KM_ResWallTexts.pas`).
 - Plans of walls make no sound of their own in `TKMHand`. The tool makes one for all tiles of a movement.
 
@@ -203,7 +210,9 @@ one beside it loses 18 health until it falls. Bolts always hit. Own shots do the
   possible". Whoever gives orders to a group can ask `TKMUnitGroup.CanDamageWalls` first.
 - **Shooters let others pass.** Archers and machines stop as soon as their target is in range, which can be right in a breach, and nobody can push a man
   who is locked in an action. So where there are walls they are not locked while they reload after a shot at a house (`TKMTaskAttackHouse.Execute`).
-  Before that a single archer kept 24 men out of a breach until the house had fallen. How fast they shoot stays the same.
+  Before that a single archer kept 24 men out of a breach until the house had fallen. How fast they shoot stays the same. Who was pushed out of range
+  meanwhile goes back, five times at most until his next shot (`GO_BACK_TRIES`). Without that a third of 24 crossbowmen had stopped after 2.5 minutes,
+  on every map with a wall, also far away from it.
 - **When the ordered piece has fallen, the group stops there**, as after a house. Only pieces that are already broken by half are finished.
 - **Repair** is that of every house, 5 health per blow and without stones: a piece with 1 health left is whole again after 34 seconds. But only one
   labourer works on a piece, and **nobody within 10 seconds after a hit** (`WALL_REPAIR_DELAY`, `LastHitTick`). A labourer mends faster than one
@@ -218,6 +227,23 @@ one beside it loses 18 health until it falls. Bolts always hit. Own shots do the
 - **Other houses can be part of a wall**, for example a watchtower. Labourers also build and repair them from their own side as long as there is a tile for them
   (`TKMUnitWorker.PickRandomSpot`). Before that they ran through the gate after every 5 blows, and it took twice as long.
 
+## Soldiers of the player at a gate
+
+Casey's rules, 26 Dec 2026: an order is never silently forgotten, and nobody runs round to another gate. `TKMUnitGroup.CheckGate` and `StopsAtGate` look
+after that, for the groups of human players and only when there are walls.
+
+- **The own gate shuts in front of them: they wait there, and go on with their order as soon as it opens**, to walk, to attack a house or to attack
+  soldiers. The same at the gate of an ally, and when the order comes while the gate is shut. They stand before it, up to 6 tiles away, until it is open.
+  Who is out already goes on alone. When there is another way, or the enemies they are after have come in, they don't wait any longer.
+- **The gate of an enemy shuts in front of them: all of them stop before it**, 6 tiles away, where the towers behind the wall don't reach them, and have
+  no order any more. The player decides what to do next. When the flag bearer has got in, those inside go on.
+- **An open gate of an enemy is no way for them** when there is one without a gate that is at most 100 tiles longer: it would shut. The group finds that
+  out once, when it gets the order (`LookForWayAround`). When every man looked for himself, the tick of the order took up to 160 ms instead of 60.
+- **Who is attacked by hand defends himself first**, and carries on with the order after that.
+- **Whoever is sent against a wall looks for room on his own side of it.** As long as another gate was open there was also room behind the wall, and some
+  ran there through it (`TKMHouseWall.HasRoomFor`, and `palAvoidAsUnwalkable` in `KM_PathFinding.pas`).
+- A new order takes the place of the one that waits.
+
 ## Computer opponents
 
 A computer player's attack must not end at a wall, and one rider before his gate must not lock his army in. `TKMUnitGroup.CheckObstacle` looks after
@@ -225,19 +251,23 @@ both. It runs for his groups that have the order to attack a house or soldiers, 
 
 **Walls of his enemies**
 
-- **A way around comes first.** They only look for a wall when one of them can't get to the target. Then `TKMPathFindingBreach` finds the way on which
-  the fewest pieces have to fall. One piece counts like 100 tiles (`AVOID_WALL_PENALTY` in `KM_PathFinding.pas`), the time that one man needs for it.
+- **A way around comes first, unless it is more than 100 tiles longer.** They only look for a wall when one of them can't get to the target, or walks such
+  a long way (`HasShortWay`). Then `TKMPathFindingBreach` finds the way on which the fewest pieces have to fall. One piece counts like 100 tiles
+  (`AVOID_WALL_PENALTY` in `KM_PathFinding.pas`), the time that one man needs for it. That holds at every gate, also for a group that comes later, and it
+  is asked again when a piece has fallen and every 300 ticks. Before that an army left the only gate for a breach at the other end of the map.
 - **An open gate counts as a wall**, because it shuts as soon as soldiers come near. Otherwise an army would run from one gate to the next and back. If
   there is a way without a gate, at most 100 tiles longer, the group takes it and keeps away from gates for 300 ticks. If not, it breaks the gate. Only
   a gate that is held open is a way like any other.
-- **One man per piece**, on the pieces up to 5 tiles away from the first one on their way. Who finds none waits 6 tiles before the wall.
-- **Archers wait there, too**, because they can't harm a wall, and shoot at everybody they see from there.
+- **One man per piece**, on the pieces up to 5 tiles away from the first one on their way that he reaches within 20 steps from where they wait
+  (`OBSTACLE_SHORT_WALK`). A piece can be close by and still 80 tiles to walk, behind rocks. Who finds none waits 6 tiles before the wall.
+- **Archers wait there, too**, because they can't harm a wall, and shoot at everybody they see from there. When for 300 ticks there was nobody left in
+  the attack who can break it (`OBSTACLE_PATIENCE`), they give up and go home. Before that they stood there for the rest of the game.
 - **Siege machines** shoot at a piece beside the soldiers, because their rocks would hit them. They help even when they could shoot at their own target.
   After a fight with soldiers before the wall they go on with the attack, as long as they are closer to it than to their camp. The attack is where the
-  soldiers stand at a wall, not only at the house far behind it (`GetDistanceToAttack` in `ai/KM_AIGeneral.pas`). On a map without walls such machines
-  still go home too early, in 9 of 12 test games: that is how the siege weapons came, and without walls nothing may change here.
+  soldiers stand at a wall, not only at the house far behind it (`GetDistanceToAttack` in `ai/KM_AIGeneral.pas`).
 - **As soon as there is a way they go on with their order**, also when a piece fell somewhere else. Archers and machines let the soldiers go in before
-  them. They stop as soon as they can shoot, often right behind the breach, and then nobody got through it any more. Meanwhile the machines widen it.
+  them. They stop as soon as they can shoot, often right behind the breach, and then nobody got through it any more. Meanwhile, as long as soldiers queue
+  before the breach, the machines widen it.
 - **Enemies behind the wall don't distract them**, neither those they see (`CheckForEnemyPassingBy`) nor archers who shoot over it (`IsBehindObstacle`,
   asked by `UnitAttackNotification`). Soldiers go for everybody who shoots at them if there is a way. With one more gate far away there always was one,
   and they ran to and fro between the gates and never broke a piece. Who is attacked by hand defends himself.
@@ -266,29 +296,34 @@ the ring until an attack has to go through it.
 | `AVOID_WALL_PENALTY` | 100 tiles | `pathfinding/KM_PathFinding.pas` |
 | `OBSTACLE_TILES` | the 11x11 tiles around a piece belong to one breach | `units/KM_UnitGroup.pas` |
 | `OBSTACLE_WAIT_DISTANCE`, `_RADIUS` | who has nothing to do waits 6 tiles before the wall, up to 8 tiles around that place | `units/KM_UnitGroup.pas` |
-| `OBSTACLE_SEARCH_PACE` | 300 ticks until a group looks again when there was no wall in its way | `units/KM_UnitGroup.pas` |
+| `OBSTACLE_SEARCH_PACE` | 300 ticks until a group asks again for the best way | `units/KM_UnitGroup.pas` |
+| `OBSTACLE_LONG_WAY` | a detour of 100 tiles is too long, like `AVOID_WALL_PENALTY` | `units/KM_UnitGroup.pas` |
+| `OBSTACLE_SHORT_WALK` | 20 steps from the place to wait to a piece | `units/KM_UnitGroup.pas` |
+| `OBSTACLE_PATIENCE` | 300 ticks for which archers wait without anybody who can break the wall | `units/KM_UnitGroup.pas` |
 | `SALLY_DISTANCE`, `SALLY_TIME` | 10 tiles, 100 ticks | `units/KM_UnitGroup.pas` |
 
 What must stay true:
 
 - **One search per tick**, for all groups together (`TKMPathFindingBreach.LastTick`). It can go over the whole map, 3 to 6 ms with 256x256 tiles. Who has
   to wait for his turn comes in the next tick.
-- `TKMHouseWall.IsBarrier` and `IsSallyGate` say for whom a tile is a wall that he can break, or a gate that opens. The path finder and the groups ask both.
+- `TKMHouseWall.IsBarrier` and `IsSallyGate` say for whom a tile is a wall that he can break, or a gate of his side that opens: at once for the soldiers of
+  a computer player, when the enemies are gone for those of the player. The path finder and the groups ask both.
 - **Only stop a man who is idle.** One who walks is between two tiles, and the game ends with an error when he gets a new action there. He gets an order.
 - **A group that is at a wall gets looked after until it goes on**, also when that was the last wall on the map and `WallCount` is 0 again.
-- Saved with the group: the piece, the place to wait, the number of pieces on the map, and the tick of the next search. The breach finder has no cache,
-  that of `TKMPathFinding` is in the saved game.
+- Saved with the group: the piece, the place to wait, the number of pieces on the map, the tick of the next search, the one in which there was last
+  somebody who can break the wall, and whether there is a way around the gates of enemies. The breach finder has no cache, that of `TKMPathFinding` is in
+  the saved game.
 
 Measured on 26 Dec 2026 (Mac with M4, busy with other work): ten groups with 120 men before a wall of 255 pieces on the largest map take 0.09 to 0.20 ms
 per tick, 0.07 to 0.10 without the wall; the slowest tick 6 to 16 ms, that is a search. With 120 archers behind the wall it is the same. In the tick of
 the order all men look for their own way, as before: 32 to 47 ms, only 10 to 23 when the wall is closed. Nine sword fighters who come from 17 tiles away
-are through the wall after 1073 ticks. When the target is close behind the breach, 24 soldiers have gone in 295 ticks after the first piece fell. An army
-of 36 is out of its own gate after 738 ticks although a rider waits before it, and in TSK 15 87 men go through the gate of their ally in 1464.
+are through the wall after 1073 ticks. When the target is close behind the breach, 24 soldiers have gone in 309 ticks after the first piece fell. An army
+of 36 is out of its own gate after 736 ticks although a rider waits before it, and in TSK 15 87 men go through the gate of their ally in 1464.
 
 The tests are in `android/pascal/KM_AndroidWallAITests.pas`, their names begin with "walls computer": all of the above on small maps, saves every 100 ticks
 of an attack that begins at the own gate and ends behind the wall of the enemy, and 20 games in which walls fall and come back, gates are switched and
 groups get orders at random. In six real missions there is a closed wall around the town of the player, and all attacks come at once: no group may stand
-around for more than 1200 ticks, and the town has to lose houses. Without `CheckObstacle` 16 of the 19 fail.
+around for more than 1200 ticks, and the town has to lose houses. Without `CheckObstacle` 19 of the 23 fail.
 
 To see it: `ios/play_mac.sh <dir> start "scene walls war"`.
 
@@ -340,20 +375,20 @@ the other parts of the walls came in.
   gate opens, and they fight the riders: 5 of 10 armies of 50 men (10 seeds) got to the player and destroyed up to 25 houses, although every rider was
   replaced within 10 seconds. The other armies were used up before the gate.
 
-**The player can take every town, with and without siege weapons.** Averages of 5 seeds of the test `walls towns taken`: 96 sword fighters and 48 crossbowmen,
-filled up when half of them have fallen, from the first order until the stores, schools, barracks and soldiers of the town are gone. Its neighbours have no
-soldiers, except for hand 2 behind the fort of TSK 15:
+**The player can take every town, with and without siege weapons.** Averages of 16 seeds of the test `walls towns taken`, 5 without the wall: 96 sword
+fighters and 48 crossbowmen, filled up when half of them have fallen, from the first order until the stores, schools, barracks and soldiers of the town are
+gone. Its neighbours have no soldiers, except for hand 2 behind the fort of TSK 15:
 
 | Time and own soldiers lost | No wall | With swords | And 3 catapults | First piece falls |
 |---|---|---|---|---|
-| TSK 12 | 2:48, 50 | 4:56, 71 | 3:00, 66 | with catapults after 24 s |
-| TSK 15, the fort | 4:35, 137 | 4:03, 87 | 4:45, 125 | 70 s |
-| TSK 18, with 99 soldiers before the wall | 9:59, 161 | 17:27, 246 | 15:57, 226 | 100 s |
-| TSK 20 | 3:07, 87 | 4:25, 87 | 3:30, 78 | 56 s |
+| TSK 12 | 2:48, 50 | 5:02, 74 | 3:50, 60 | with catapults after 24 s |
+| TSK 15, the fort | 4:35, 137 | 4:29, 105 | 4:33, 123 | 68 s |
+| TSK 18, with 99 soldiers before the wall | 9:59, 161 | 17:34, 249 | 14:05, 220 | 130 s |
+| TSK 20 | 3:07, 87 | 4:35, 86 | 3:27, 78 | 55 s |
 
 - With swords the player often gets in without breaking a piece: when soldiers of the town come out, and while one of them stands in the gate, it stays open. It
-  was like that in 3 of the 5 games in TSK 15 and in TSK 20, and in 2 in TSK 12.
-- **TSK 18 costs machines**: crossbowmen stand on the rocks beside the entrance and hit every catapult that comes close enough to the wall. 8 were lost per
+  was like that in 9 of the 16 games in TSK 12 and in TSK 15, and in 2 in TSK 20.
+- **TSK 18 costs machines**: crossbowmen stand on the rocks beside the entrance and hit every catapult that comes close enough to the wall. 11 were lost per
   game; three alone die within 25 seconds. Soldiers have to go first, or many machines at once.
 - A breach of one piece is a trap, because everybody goes in one by one. With three pieces the army gets in.
 
@@ -367,10 +402,10 @@ that was made on the way, one of them in the tick that matters. Every tick has t
 
 | `only:walls together ...` | What happens |
 |---|---|
-| `sally` | TSK 15: riders of the player keep the gate of the fort shut. When the army behind it gets the order to attack, the gate opens after 63 ticks, 58 soldiers go out past the riders, and it shuts behind them |
-| `breach` | A computer player attacks a store behind a wall. His catapults and ballistas shoot 21 times at soldiers before the wall, once at the wall and 7 times at the store, which falls after 2023 ticks |
-| `machines` | The same with archers instead of swords, so only the machines can break the wall: 8, 13 and 24 shots, the store falls after 2708 ticks |
-| `TSK 12`, `15`, `18`, `20` | Catapults of the player open the wall of the town, 3 pieces wide. The first piece falls after 248, 769, 619 and 568 ticks, and 24 sword fighters have got in after 2867, 1186, 3169 and 1873. 12 catapults in TSK 18, 3 in the others |
+| `sally` | TSK 15: riders of the player keep the gate of the fort shut. When the army behind it gets the order to attack, the gate opens after 63 ticks, 81 soldiers go out past the riders, and it shuts behind them |
+| `breach` | A computer player attacks a store behind a wall. His catapults and ballistas shoot 21 times at soldiers before the wall, once at the wall and 5 times at the store, which falls after 2028 ticks |
+| `machines` | The same with archers instead of swords, so only the machines can break the wall: 8, 13 and 22 shots, the store falls after 2710 ticks |
+| `TSK 12`, `15`, `18`, `20` | Catapults of the player open the wall of the town, 3 pieces wide. The first piece falls after 248, 753, 645 and 562 ticks, and 24 sword fighters have got in after 2640, 1558, 3387 and 1597. 12 catapults in TSK 18, 3 in the others |
 | `repair` | Labourers repair one side of a town while 12 axe fighters break the other one, for 875 ticks at the same time. In the end the attackers are dead and all 56 pieces whole |
 
 **Whole missions**, 3 hours of game time each: the four towns with and without their wall (48 games), the same with riders of the player before every gate
@@ -384,6 +419,10 @@ They also showed what small tests did not:
   did not help that soldiers finish the pieces beside the hole first: the player lost 75% more wall, and the jams stayed.
 - **A labourer waited for ever** between idle people, and **a serf without work kept a gate open** for the enemy. In towns with many people somebody idle
   stands in a gate up to 0.9% of the time.
+
+After the corrections for soldiers and computer players 21 games with a wall around the town of the player were played again with the same seeds. Before and
+now: 125 and 128 attacks, 27 and 23 of them held off at the wall, 48 and 33 houses and 4061 and 4109 soldiers lost by the player. No group of a computer
+player stood around for 1200 ticks. In 8 more games the player attacked, too. No game crashed.
 
 ## Checks
 
@@ -402,14 +441,20 @@ walls, a woodcutter beside planned walls, enemies, a shut gate, and a watchtower
 random between rocks and houses, because those found what nobody had thought of.
 
 The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
-over the sidebar and beside the map, two fingers, the eraser, the top of a wall, drawing on at a finished wall, the limit, every reason, the panel, the
-length of the words, a replay, and lines at random.
+over the sidebar and beside the map, two fingers with every kind of tool and in the map editor, the eraser, the top of a wall, taps all over a breach of
+one tile, drawing on at a finished wall, the limit, every reason, the panel, the length of the words, a replay, and lines at random.
 
 Attacks and repair (`android/pascal/KM_AndroidWallCombatTests.pas`): every kind of soldier, towers, own shots and scripts against one piece, the times
 above, groups at a long and a short wall, at a gate, inside and outside of a corner, beside other groups and together with archers, a gate that is hit
 while its switch goes on and off, a town that is repaired from inside, pieces that can only be repaired from outside, labourers against attackers,
 19 saves of one siege, a replay, two players who attack, repair and build at random, and the missions 11 to 20 with walls around every group. 160 men at
 a wall of 300 pieces take 0.2 ms more per tick, the slowest tick about 10 ms (Mac with M4).
+
+Orders and gates (`android/pascal/KM_AndroidWallOrderTests.pas`): 36 games in which a rider keeps the player's gate shut for a while, with sword fighters,
+knights, crossbowmen and catapults, each with orders to walk, to attack a house and to attack soldiers, with a second gate, and with a gate that was shut
+before the order. All of them carry it out at most 51 seconds after the rider has left. Half of a group outside when the gate shuts, with a save. 12 games
+before a town of the enemy with two gates, with and without a breach, a target that falls in that moment, and the stronghold of TSK 18. Archers and machines
+at a house do as much damage with walls on the map as without. Somebody idle in the middle of a thick gate.
 
 More tests go into units of their own: `AddTest` in the initialization, and the name of the unit in `android/pascal/kamcore.lpr`.
 

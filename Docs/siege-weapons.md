@@ -140,8 +140,8 @@ Classic AI (`KM_AIMayor`, `KM_AIGeneral`, used by the campaigns) and the newer A
   to walk, which can be twice the distance. If their target is gone before the soldiers leave, they get the next one. If all machines are lost,
   the soldiers leave at once. In the newer AI they leave together and the army does not wait for them.
 - **Targets**: in the classic AI soldiers in range first, or these would destroy the machines on their way to the house. Nobody goes after them when
-  they walk away. Then a watchtower within 20 tiles of the attacked house, then the closest house. The machines go home when no soldiers attack or
-  fight any more.
+  they walk away. Then a watchtower within 20 tiles of the attacked house, then the closest house. After a fight they go on with the attack, as long as
+  they are closer to it than to their post. They go home when no soldiers attack or fight any more.
 
 In the seven building missions of TSK 11 to 20 (11, 12, 14, 15, 16, 18, 20) 24 of the 25 computer players have `!SET_AI_NO_BUILD`: they own
 finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15: its workshop stands
@@ -189,6 +189,17 @@ Measured with 6 random seeds, 3 hours of game time each, against a player who ge
 - **Scripts** of the four missions: `SetupAI` looks at stores only, `OnHouseBuilt` is not called for a house that is placed and only reacts to the
   player's houses.
 - **Goals** ask for stores, schools, barracks and town halls, so the workshop may stay. Machines count as soldiers: to win, the last one has to go, too.
+- **Machines go on after a fight.** This came after the table was measured, first for missions with walls and on 26 Dec 2026 for all. A group that has
+  fought gets the order to stand still, and `TKMGeneral.CheckMachines` only looked for groups without any order. So machines that had shot at soldiers on
+  the way went home, although the attack went on: in 9 of 12 test games. Averages of 3 hours, before and now; the player as above, but with 16 houses:
+
+  | 6 random seeds each | Attacks with machines, fired in | Shots | Machines lost | Soldiers lost by the player | His houses lost |
+  |---|---|---|---|---|---|
+  | TSK 14, his soldiers wait | 11.5, 11.2; now 10.8, 10.2 | 480; now 772 | 10.7; now 11.8 | 396; now 386 | 23; now 31 |
+  | TSK 14, they go for enemies within 26 tiles | 5.0, 4.7; now 5.2, 5.0 | 126; now 184 | 11.8; now 15.5 | 291; now 319 | 0.7; now 0.5 |
+  | TSK 16, every computer player got two machines of each type | 5.7, 5.5; now 5.0, 5.0 | 109; now 100 | 8.2; now 10.2 | 310; now 312 | 6.8; now 6.3 |
+
+  TSK 15 has a wall, so nothing changed there: 2 games were the same to the last tick.
 - **TSK 14** is lost when the allied village falls. If the player does nothing at all, that happens after 91 minutes instead of 94 (average of 16
   games, single ones from 80 to 104 minutes), 13 minutes after its first house, instead of 15.
 
@@ -197,7 +208,7 @@ Measured with 6 random seeds, 3 hours of game time each, against a player who ge
 `ios/selftest_mac.sh <out dir> siege` plays the rules above in small games, most of them on an empty map in the place of TSK 11, and prints what it
 measured: production and cost, the way to the flag, damage over time, a machine next to the house it attacks, a soldier next to a machine, hunger, a
 save in the middle of everything, a replay, where siege weapons are available, unit types in scripts, the map editor, TPR 13, an attack that is met by
-soldiers, the computer player of TSK 15, and the six towns with a workshop of their own: that it is there, at work and only placed in a new game, that
+soldiers and goes on after the fight, the computer player of TSK 15, and the six towns with a workshop of their own: that it is there, at work and only placed in a new game, that
 the mission can be won while it stands, and that the machines arrive in time for an attack. The usual test (194 items) also fails when a player has
 siege weapons in the wrong mission, and when a mission without them no longer ends like before this change, after 200 ticks or, with `long`, after 6000.
 It does not play the multiplayer maps. All 215 of them were compared once with both kinds of computer players, 6000 ticks each: the same as before.

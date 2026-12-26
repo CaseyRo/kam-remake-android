@@ -249,6 +249,12 @@ var
     Result := gTerrain.TileHasHighWall(loc.X + aX, loc.Y + aY);
   end;
 
+  // A breach of one tile in a wall from north to south. The piece south of it hides most of the tile, but whoever touches it there wants to close it
+  function IsGap(const aLoc: TKMPoint): Boolean;
+  begin
+    Result := (WhyNoWall(aLoc) = wtxNone) and not gTerrain.TileHasWall(aLoc.X, aLoc.Y) and HasPiece(KMPointAbove(aLoc)) and HasPiece(KMPointBelow(aLoc));
+  end;
+
 begin
   if not (gCursor.Mode in [cmWall, cmErase]) then Exit;
 
@@ -261,9 +267,10 @@ begin
     // Whoever begins on top of a wall, beside its end or in a breach wants to go on with it, at the height of its top.
     // On the ground there is the tile behind the wall. A piece there looks as if it closed the wall, but only touches it at a corner
     if not fIsDown then
-      fIsOnTop := IsHigh(0, 0)
-                  or ((WhyNoWall(loc) = wtxNone) and not IsPlanned(gCursor.Cell)
-                      and (IsHigh(-1, 0) or IsHigh(1, 0) or (IsHigh(0, -1) and IsHigh(0, 1))));
+      fIsOnTop := not IsGap(gCursor.Cell)
+                  and (IsHigh(0, 0)
+                       or ((WhyNoWall(loc) = wtxNone) and not IsPlanned(gCursor.Cell)
+                           and (IsHigh(-1, 0) or IsHigh(1, 0) or (IsHigh(0, -1) and IsHigh(0, 1)))));
 
     if not fIsOnTop then
       loc := gCursor.Cell;

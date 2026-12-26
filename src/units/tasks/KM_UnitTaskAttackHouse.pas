@@ -162,6 +162,7 @@ function TKMTaskAttackHouse.Execute: TKMTaskResult;
 const
   WAIT_FOR_ROOM = 20; //Ticks until he looks again
   PUSHED_AWAY = 5; //Who comes later pushes the others about. If they came back at once, they would never come to rest
+  GO_BACK_TRIES = 5; //In a crowd a shooter can end up beside his place again. Until the next shot
 var
    AnimLength: Integer;
    Delay, Cycle: Integer;
@@ -228,6 +229,13 @@ begin
               if (fHouse.GetDistance(Position) < GetFightMinRange) or (fHouse.GetDistance(Position) > GetFightMaxRange) then
               begin
                 SetActionStay(0, uaWalk);
+                if fPhase2 > 0 then
+                begin
+                  //He was in range when he shot, but somebody has pushed him aside while he reloaded. So he goes back
+                  Dec(fPhase2);
+                  fPhase := 0;
+                  Exit;
+                end;
                 Result := trTaskDone;
                 Exit;
               end;
@@ -300,7 +308,10 @@ begin
               AnimLength := gRes.Units[UnitType].UnitAnim[uaWork, Direction].Count;
               //Reload for next attack. In a breach he would hold up everybody behind him, so where there are walls others can push him aside meanwhile
               if gTerrain.WallCount > 0 then
-                SetActionStay(AnimLength - FiringDelay, uaWork, False, 0, FiringDelay)
+              begin
+                SetActionStay(AnimLength - FiringDelay, uaWork, False, 0, FiringDelay);
+                fPhase2 := GO_BACK_TRIES;
+              end
               else
                 SetActionLockedStay(AnimLength - FiringDelay, uaWork, False, 0, FiringDelay);
               fPhase := 0; //Go for another shot (will be 1 after inc below)

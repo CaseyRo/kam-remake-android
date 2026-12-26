@@ -1022,7 +1022,7 @@ procedure WallBuildersRandom;
 const
   RUNS = 8;
   MAX_TICKS = 4000; // Without a new piece
-  GATE_PACE = 4;    // Only every fourth tile of the road becomes a gate. With 1 there are deep gates, too, and then idle people must be able to leave them
+  GATE_PACE = 1;
 
   function Any(aMin, aMax: Integer): Integer;
   begin

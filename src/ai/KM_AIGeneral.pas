@@ -964,8 +964,7 @@ begin
 
     //The target is gone, but the attack goes on and we are closer to it than to our camp
     if (attackedHouse <> nil)
-    and ((group.Order = goNone)
-         or ((gTerrain.WallCount > 0) and group.IsIdleToAI([wtokHaltOrder]))) //That's the order of a group that has just fought
+    and ((group.Order = goNone) or group.IsIdleToAI([wtokHaltOrder])) //That's the order of a group that has just fought
     and (not hasCamp or (GetDistanceToAttack(group) < KMLength(group.Position, camp.Loc))) then
     begin
       target := FindMachinesTarget(attackedHouse.Position);

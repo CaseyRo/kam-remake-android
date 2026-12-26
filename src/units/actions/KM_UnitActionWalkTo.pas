@@ -111,7 +111,7 @@ uses
   KM_Entity,
   KM_RenderAux, KM_Game, KM_GameParams,
   KM_HandsCollection, KM_HandTypes, KM_HandEntity,
-  KM_Terrain, KM_ResUnits, KM_UnitGroup,
+  KM_Terrain, KM_ResTypes, KM_ResUnits, KM_UnitGroup,
   KM_UnitActionGoInOut, KM_UnitActionStay, KM_UnitTaskBuild, KM_PathFinding,
   KM_UnitWarrior, KM_Log, KM_Resource, KM_CommonClassesExt,
   KM_CommonExceptions;
@@ -480,6 +480,9 @@ begin
       avoidLocked := palAvoidAsUnwalkable;
   end;
   soldierOf := GetSoldierOf;
+  //Who looks for another place beside a piece of wall does not go through an open gate to the side behind it
+  if (avoidLocked = palAvoidAsUnwalkable) and (fTargetHouse <> nil) and (fTargetHouse.HouseType = htWall) then
+    soldierOf := fUnit.Owner;
 
   //Build a route A*
   if fNodeList.Count = 0 then //Build a route from scratch
@@ -597,6 +600,10 @@ begin
     //By making HighestInteractionCount be the required timeout, we assure the solution is always checked
     if IntSolutionSideStep(nextPos, SIDESTEP_TIMEOUT) then
       Result := ocNoObstacle
+    else
+    //A gate has shut in front of a soldier of the player. The way that is left often leads through the next one, which will shut, too
+    if (fUnit is TKMUnitWarrior) and TKMUnitGroup(TKMUnitWarrior(fUnit).Group).StopsAtGate(TKMUnitWarrior(fUnit)) then
+      Result := ocNoRoute
     else
     //Completely re-route if no simple side step solution is available
     if CanWalkToTarget(fUnit.Position, GetEffectivePassability) then
