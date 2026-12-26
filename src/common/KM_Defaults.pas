@@ -725,7 +725,7 @@ type
     uttSelfTrain,       uttDeliver,    uttBuildRoad,        uttBuildWine,       uttBuildField,
     uttBuildHouseArea,  uttBuildHouse, uttBuildHouseRepair, uttGoHome,          uttDismiss,
     uttGoEat,           uttMining,     uttDie,              uttGoOutShowHungry, uttAttackHouse,
-    uttThrowRock
+    uttThrowRock,       uttBuildWall
   );
 
   TKMUnitActionName = (uanStay, uanWalkTo, uanGoInOut, uanAbandonWalk, uanFight, uanStormAttack, uanSteer);

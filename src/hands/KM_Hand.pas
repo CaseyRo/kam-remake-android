@@ -105,6 +105,7 @@ type
     procedure UnitTrained(aUnit: TKMUnit);
     procedure WarriorWalkedOut(aWarrior: TKMUnitWarrior);
     function LocHasNoAllyPlans(const aLoc: TKMPoint): Boolean;
+    function CanAddWallPlan(const aLoc: TKMPoint): Boolean;
     function GetGameFlagColor: Cardinal;
     function GetOwnerNicknameU: UnicodeString;
     procedure ChooseFirstStorehouse();
@@ -211,6 +212,7 @@ type
     function CanRemFakeFieldPlan(const aLoc: TKMPoint; aFieldType: TKMFieldType): Boolean;
     function CanAddHousePlan(const aLoc: TKMPoint; aHouseType: TKMHouseType): Boolean;
     function CanAddHousePlanAI(aX, aY: Word; aHouseType: TKMHouseType; aCheckInfluence: Boolean): Boolean;
+    function GetWallCount: Integer;
 
     procedure AddFirstStorehouse(aEntrance: TKMPoint);
     procedure ResetChooseLocation;
@@ -276,6 +278,7 @@ uses
   KM_HandsCollection, KM_Sound, KM_AIFields, KM_MapEdTypes,
   KM_Resource, KM_ResSound, KM_ResTexts, KM_ResMapElements, KM_ScriptingEvents, KM_ResUnits,
   KM_CommonUtils, KM_GameSettings,
+  KM_HouseWall,
   KM_UnitGroupTypes,
   KM_MapTypes;
 
@@ -1051,13 +1054,34 @@ begin
 end;
 
 
+// Pieces of wall and gates that this player has, builds and plans
+function TKMHand.GetWallCount: Integer;
+begin
+  Result := fStats.GetHouseTotal(htWall) + fConstructions.FieldworksList.FieldCount(ftWall);
+end;
+
+
+// What a wall needs besides a suitable tile
+function TKMHand.CanAddWallPlan(const aLoc: TKMPoint): Boolean;
+var
+  housePlan: TKMHousePlan;
+begin
+  Result := fLocks.HouseCanBuild(htWall) and (GetWallCount < WALLS_MAX);
+
+  // Not in front of the entrance of a planned house either
+  if Result and fConstructions.HousePlanList.TryGetPlan(KMPointAbove(aLoc), housePlan) then
+    Result := KMPointAdd(housePlan.Loc, KMPoint(gRes.Houses[housePlan.HouseType].EntranceOffsetX, 0)) <> KMPointAbove(aLoc);
+end;
+
+
 //See comment on CanAddFakeFieldPlan
 function TKMHand.CanAddFieldPlan(const aLoc: TKMPoint; aFieldType: TKMFieldType): Boolean;
 begin
   Result := gTerrain.CanAddField(aLoc.X, aLoc.Y, aFieldType)
             and (fConstructions.FieldworksList.HasField(aLoc) = ftNone)
             and not fConstructions.HousePlanList.HasPlan(aLoc)
-            and LocHasNoAllyPlans(aLoc);
+            and LocHasNoAllyPlans(aLoc)
+            and ((aFieldType <> ftWall) or CanAddWallPlan(aLoc));
 end;
 
 
@@ -1069,7 +1093,8 @@ begin
   Result := gTerrain.CanAddField(aLoc.X, aLoc.Y, aFieldType)
             and (fConstructions.FieldworksList.HasFakeField(aLoc) = ftNone)
             and not fConstructions.HousePlanList.HasPlan(aLoc)
-            and LocHasNoAllyPlans(aLoc);
+            and LocHasNoAllyPlans(aLoc)
+            and ((aFieldType <> ftWall) or CanAddWallPlan(aLoc));
 end;
 
 
@@ -1109,6 +1134,9 @@ begin
       if fAlliances[J] = atAlly then
       begin
         Result := Result and (gHands[J].fConstructions.FieldworksList.HasField(KMPoint(Tx,Ty)) = ftNone);
+        //Entrance must not be behind a planned wall
+        if HA[I,K] = 2 then
+          Result := Result and (gHands[J].fConstructions.FieldworksList.HasField(KMPoint(Tx,Ty+1)) <> ftWall);
         //Surrounding tiles must not be a house
         for S := -1 to 1 do
           for T := -1 to 1 do
@@ -1204,7 +1232,7 @@ procedure TKMHand.ToggleFieldPlan(const aLoc: TKMPoint; aFieldType: TKMFieldType
 var
   plan: TKMFieldType;
 begin
-  Assert(aFieldType in [ftRoad, ftCorn, ftWine], 'Placing wrong FieldType');
+  Assert(aFieldType in [ftRoad, ftCorn, ftWine, ftWall], 'Placing wrong FieldType');
 
   plan := fConstructions.FieldworksList.HasField(aLoc);
   if aFieldType = plan then //Same plan - remove it
@@ -1220,6 +1248,7 @@ begin
          ftRoad: gScriptEvents.ProcPlanRoadPlaced(fID, aLoc.X, aLoc.Y);
          ftCorn: gScriptEvents.ProcPlanFieldPlaced(fID, aLoc.X, aLoc.Y);
          ftWine: gScriptEvents.ProcPlanWinefieldPlaced(fID, aLoc.X, aLoc.Y);
+         ftWall: ; //No event for scripts
       else
         raise Exception.Create('Unknown aFieldType');
       end;
@@ -1245,7 +1274,7 @@ procedure TKMHand.ToggleFakeFieldPlan(const aLoc: TKMPoint; aFieldType: TKMField
 var
   plan: TKMFieldType;
 begin
-  Assert(aFieldType in [ftRoad, ftCorn, ftWine], 'Placing wrong fake FieldType');
+  Assert(aFieldType in [ftRoad, ftCorn, ftWine, ftWall], 'Placing wrong fake FieldType');
 
   plan := fConstructions.FieldworksList.HasFakeField(aLoc);
   if aFieldType = plan then //Same plan - remove it
@@ -1366,6 +1395,7 @@ begin
     ftRoad: gScriptEvents.ProcPlanRoadRemoved(fID, Position.X, Position.Y);
     ftCorn: gScriptEvents.ProcPlanFieldRemoved(fID, Position.X, Position.Y);
     ftWine: gScriptEvents.ProcPlanWinefieldRemoved(fID, Position.X, Position.Y);
+    ftWall: ; //No event for scripts
   else
     raise Exception.Create('Unknown fieldType');
   end;
@@ -1924,7 +1954,8 @@ begin
           for J := 0 to gHands.Count - 1 do
             if (gHands[fID].Alliances[J] = atAlly)
               and ((gHands[J].fConstructions.FieldworksList.HasField(P2) <> ftNone)
-                or gHands[J].fConstructions.HousePlanList.HasPlan(P2)) then
+                or gHands[J].fConstructions.HousePlanList.HasPlan(P2)
+                or ((HA[I,K] = 2) and (gHands[J].fConstructions.FieldworksList.HasField(KMPointBelow(P2)) = ftWall))) then
               allowBuild := False;
 
         //Check surrounding tiles in +/- 1 range for other houses pressence

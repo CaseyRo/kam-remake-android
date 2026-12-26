@@ -973,6 +973,7 @@ begin
     ftRoad: fTask := TKMTaskBuildRoad.Create(Self, aLoc, aIndex);
     ftCorn: fTask := TKMTaskBuildField.Create(Self, aLoc, aIndex);
     ftWine: fTask := TKMTaskBuildWine.Create(Self, aLoc, aIndex);
+    ftWall: fTask := TKMTaskBuildWall.Create(Self, aLoc, aIndex);
   else
     raise Exception.Create('Unexpected TKMFieldType');
   end;
@@ -1326,6 +1327,7 @@ begin
       uttBuildRoad:       fTask := TKMTaskBuildRoad.Load(LoadStream);
       uttBuildWine:       fTask := TKMTaskBuildWine.Load(LoadStream);
       uttBuildField:      fTask := TKMTaskBuildField.Load(LoadStream);
+      uttBuildWall:       fTask := TKMTaskBuildWall.Load(LoadStream);
       uttBuildHouseArea:  fTask := TKMTaskBuildHouseArea.Load(LoadStream);
       uttBuildHouse:      fTask := TKMTaskBuildHouse.Load(LoadStream);
       uttBuildHouseRepair:fTask := TKMTaskBuildHouseRepair.Load(LoadStream);
@@ -2060,6 +2062,12 @@ begin
   then
     Result := tpWorker; //Special mode that allows us to walk on building sites
 
+  //Stepping off a piece of wall before it is closed
+  if (fType = utBuilder) and (fTask is TKMTaskBuildWall)
+  and TKMTaskBuildWall(fTask).LeavingTile
+  then
+    Result := tpWorker;
+
   //Miners at work need to go off roads
   if (fType in [utWoodcutter, utFarmer, utFisher, utStonemason])
   and (fTask is TKMTaskMining)
@@ -2320,9 +2328,13 @@ const
       -1,                      //uttDie (never visible)
       TX_UNIT_TASK_INN,        //uttGoOutShowHungry
       -1,                      //uttAttackHouse (overridden by Warrior)
-      -1                       //uttThrowRock (never visible)
+      -1,                      //uttThrowRock (never visible)
+      -1                       //uttBuildWall (not in the game's text files)
     );
 begin
+  if fTask is TKMTaskBuildWall then
+    Result := 'Building a wall'
+  else
   if (fTask <> nil) and (TASK_TEXT[fTask.TaskType] <> -1) then
     Result := gResTexts[TASK_TEXT[fTask.TaskType]]
   else
