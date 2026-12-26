@@ -256,6 +256,7 @@ uses
   KM_PathFindingAStarOld,
   KM_PathFindingAStarNew,
   KM_PathFindingJPS,
+  KM_PathFindingBreach,
   KM_PathFindingRoad,
   KM_Projectiles,
   KM_Render,

@@ -318,6 +318,7 @@ uses
   KM_PathFindingAStarOld in 'src\pathfinding\KM_PathFindingAStarOld.pas',
   KM_PathFindingAStarNew in 'src\pathfinding\KM_PathFindingAStarNew.pas',
   KM_PathFindingJPS in 'src\pathfinding\KM_PathFindingJPS.pas',
+  KM_PathFindingBreach in 'src\pathfinding\KM_PathFindingBreach.pas',
   KM_PathFindingRoad in 'src\pathfinding\KM_PathFindingRoad.pas',
 
   KM_Projectiles in 'src\KM_Projectiles.pas',

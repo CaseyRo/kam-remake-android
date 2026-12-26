@@ -3,7 +3,7 @@ unit KM_PathFinding;
 interface
 uses
   SysUtils, Math, KromUtils,
-  KM_CommonClasses, KM_Defaults, KM_Houses, KM_Terrain, KM_Points;
+  KM_CommonClasses, KM_Defaults, KM_HandTypes, KM_Houses, KM_Terrain, KM_Points;
 
 
 const
@@ -55,6 +55,7 @@ type
     fTargetNetwork: Byte;
     fDistance: Single;
     fAvoidLocked: TKMPathAvoidLocked;
+    fSoldierOf: TKMHandID; // Avoid the walls and gates that are in the way of this hand's soldiers. HAND_NONE for everybody else
     fRouteKind: TKMPathRouteKind;
     fTargetHouse: TKMHouse;
     procedure AddToCache(NodeList: TKMPointList);
@@ -77,8 +78,10 @@ type
     destructor Destroy; override;
 
     function Route_Make(const aLocA, aLocB: TKMPoint; aPass: TKMTerrainPassabilitySet; aDistance: Single;
-                        aTargetHouse: TKMHouse; NodeList: TKMPointList; aAvoidLocked: TKMPathAvoidLocked = palNoAvoid): Boolean;
-    function Route_MakeAvoid(const aLocA, aLocB: TKMPoint; aPassBest, aPassAlt: TKMTerrainPassability; aDistance: Single; aTargetHouse: TKMHouse; NodeList: TKMPointList): Boolean;
+                        aTargetHouse: TKMHouse; NodeList: TKMPointList; aAvoidLocked: TKMPathAvoidLocked = palNoAvoid;
+                        aSoldierOf: TKMHandID = HAND_NONE): Boolean;
+    function Route_MakeAvoid(const aLocA, aLocB: TKMPoint; aPassBest, aPassAlt: TKMTerrainPassability; aDistance: Single; aTargetHouse: TKMHouse;
+                             NodeList: TKMPointList; aSoldierOf: TKMHandID = HAND_NONE): Boolean;
     function Route_ReturnToWalkable(const aLocA, aLocB: TKMPoint; aTargetWalkConnect: TKMWalkConnect; aTargetNetwork: Byte;
                                     aPass: TKMTerrainPassabilitySet; NodeList: TKMPointList): Boolean;
 
@@ -90,7 +93,7 @@ type
 
 implementation
 uses
-  KM_Units, KM_DevPerfLog, KM_DevPerfLogTypes;
+  KM_Units, KM_HouseWall, KM_DevPerfLog, KM_DevPerfLogTypes;
 
 
 { TKMPathFinding }
@@ -125,7 +128,8 @@ end;
 //Find a route from A to B which meets aPass Passability
 //Results should be written as NodeCount of waypoint nodes to Nodes
 function TKMPathFinding.Route_Make(const aLocA, aLocB: TKMPoint; aPass: TKMTerrainPassabilitySet; aDistance: Single;
-                                 aTargetHouse: TKMHouse; NodeList: TKMPointList; aAvoidLocked: TKMPathAvoidLocked = palNoAvoid): Boolean;
+                                 aTargetHouse: TKMHouse; NodeList: TKMPointList; aAvoidLocked: TKMPathAvoidLocked = palNoAvoid;
+                                 aSoldierOf: TKMHandID = HAND_NONE): Boolean;
 begin
   {$IFDEF DBG_PERFLOG}
   gPerfLogs.SectionEnter(psPathfinding);
@@ -141,6 +145,7 @@ begin
     fTargetWalkConnect := wcWalk;
     fDistance := aDistance;
     fAvoidLocked := aAvoidLocked;
+    fSoldierOf := aSoldierOf;
     fTargetHouse := aTargetHouse;
 
     if fTargetHouse = nil then
@@ -183,7 +188,8 @@ end;
 
 
 //We are using Interaction Avoid mode (go around busy units)
-function TKMPathFinding.Route_MakeAvoid(const aLocA, aLocB: TKMPoint; aPassBest, aPassAlt: TKMTerrainPassability; aDistance: Single; aTargetHouse: TKMHouse; NodeList: TKMPointList): Boolean;
+function TKMPathFinding.Route_MakeAvoid(const aLocA, aLocB: TKMPoint; aPassBest, aPassAlt: TKMTerrainPassability; aDistance: Single; aTargetHouse: TKMHouse;
+                                        NodeList: TKMPointList; aSoldierOf: TKMHandID = HAND_NONE): Boolean;
 begin
   {$IFDEF DBG_PERFLOG}
   gPerfLogs.SectionEnter(psPathfinding);
@@ -201,6 +207,7 @@ begin
     fTargetWalkConnect := wcWalk;
     fDistance := aDistance;
     fAvoidLocked := palAvoidByMovementCost;
+    fSoldierOf := aSoldierOf;
     fTargetHouse := aTargetHouse;
     if fTargetHouse = nil then
       fDestination := pdLocation
@@ -239,6 +246,7 @@ begin
     fTargetWalkConnect := aTargetWalkConnect;
     fDistance := 0;
     fAvoidLocked := palNoAvoid;
+    fSoldierOf := HAND_NONE;
     fTargetHouse := nil;
     fDestination := pdPassability;
 
@@ -276,6 +284,7 @@ const
   AVOID_ROAD_PENALTY = 25; // 2.5 tiles
   AVOID_LOCKED_PENALTY = 200; // 20 tiles
   AVOID_UNIT_PENALTY = 15; // 1.5 tiles
+  AVOID_WALL_PENALTY = 1000; // 100 tiles, one man breaks a piece of wall in the time in which he could walk them
 var
   DX, DY: Word;
   U: TKMUnit;
@@ -304,6 +313,9 @@ begin
     if (fAvoidLocked = palAvoidByMovementCost) and gTerrain.TileIsLocked(TKMPoint.New(aToX,aToY)) then
       Inc(Result, AVOID_LOCKED_PENALTY); //In interaction avoid mode, working unit (or warrior attacking house) = 20 tiles
   end;
+
+  if (fSoldierOf <> HAND_NONE) and TKMHouseWall.IsBarrier(fSoldierOf, aToX, aToY) then
+    Inc(Result, AVOID_WALL_PENALTY);
 end;
 
 
