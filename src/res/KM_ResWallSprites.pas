@@ -17,14 +17,15 @@ const
   WALL_S = 4;
   WALL_W = 8;
 
-  // Counted from TKMResSprites.WallSprites
-  WALL_SPRITE_PIECE  = 0;  // 16 whole pieces, then the same 16 broken
-  WALL_SPRITE_CORNER = 32; // The battlement in the inner corner between two arms of the wall: NE, SE, SW, NW
-  WALL_SPRITE_GATE   = 36; // Shut gate in a wall from west to east, the same broken, then both in a wall from north to south
-  WALL_SPRITE_SHADOW = 40; // On the ground to the east of a wall: along it, at its southern end, and beyond its northern end
-  WALL_SPRITES_CNT   = 43;
+  // Counted from TKMResSprites.WallSprites. None is larger than a tile: the largest ones are packed first, and that would move all tiles on the texture
+  WALL_SPRITE_PIECE     = 0;  // 16 pieces seen from above, then the same 16 broken
+  WALL_SPRITE_CORNER    = 32; // The battlement in the inner corner between two arms of the wall: NE, SE, SW, NW
+  WALL_SPRITE_GATE      = 36; // Shut gate from above in a wall from west to east, the same broken, then both in a wall from north to south
+  WALL_SPRITE_SHADOW    = 40; // On the ground to the east of a wall: along it, at its southern end, and beyond its northern end
+  WALL_SPRITE_FACE      = 43; // Southern faces of pieces: +1 if the wall goes on to the east, +2 to the west, +4 broken
+  WALL_SPRITE_GATE_FACE = 51; // Southern faces of gates, in the order of WALL_SPRITE_GATE
+  WALL_SPRITES_CNT      = 55;
 
-// The upper 32 rows of a picture are what one sees from above, the rest is the southern face. TKMRenderPool.RenderWall raises them from the ground
 procedure GenerateWallSprites(aRXData: PRXData; aFirst: Integer);
 
 
@@ -79,6 +80,7 @@ const
   end;
 
 
+  // From row 32 on this is the southern face
   function Piece(aSides, X, Y: Integer): Cardinal;
   const
     // From the ground to the top
@@ -242,6 +244,8 @@ const
 
 
   function Pixel(aSprite, X, Y: Integer): Cardinal;
+  var
+    sides: Integer;
   begin
     case aSprite of
       WALL_SPRITE_PIECE .. WALL_SPRITE_PIECE + 15:
@@ -252,14 +256,23 @@ const
         Result := Corner(aSprite - WALL_SPRITE_CORNER, X, Y);
       WALL_SPRITE_GATE .. WALL_SPRITE_SHADOW - 1:
         Result := Gate(aSprite >= WALL_SPRITE_GATE + 2, Odd(aSprite - WALL_SPRITE_GATE), X, Y);
+      WALL_SPRITE_SHADOW .. WALL_SPRITE_FACE - 1:
+        Result := Shadow(aSprite - WALL_SPRITE_SHADOW, X, Y);
+      WALL_SPRITE_FACE .. WALL_SPRITE_GATE_FACE - 1:
+        begin
+          sides := WALL_E * Ord(Odd(aSprite - WALL_SPRITE_FACE)) + WALL_W * Ord(Odd((aSprite - WALL_SPRITE_FACE) div 2));
+          if aSprite < WALL_SPRITE_FACE + 4 then
+            Result := Piece(sides, X, WALL_TEX_SIZE + Y)
+          else
+            Result := BrokenPiece(sides, X, WALL_TEX_SIZE + Y);
+        end;
     else
-      Result := Shadow(aSprite - WALL_SPRITE_SHADOW, X, Y);
+      Result := Gate(aSprite >= WALL_SPRITE_GATE_FACE + 2, Odd(aSprite - WALL_SPRITE_GATE_FACE), X, WALL_TEX_SIZE + Y);
     end;
   end;
 
 var
   I, id, X, Y: Integer;
-  hasFace: Boolean;
 begin
   // Without a screen there is no tileset
   if aRXData.Size[TILE_WALKWAY + 1].X = 0 then Exit;
@@ -267,11 +280,9 @@ begin
   for I := 0 to WALL_SPRITES_CNT - 1 do
   begin
     id := aFirst + I;
-    // On other pieces the next one to the south covers it
-    hasFace := (I in [WALL_SPRITE_GATE..WALL_SPRITE_SHADOW-1]) or ((I < WALL_SPRITE_CORNER) and (I and WALL_S = 0));
     aRXData.Flag[id] := 1;
     aRXData.Size[id].X := WALL_TEX_SIZE;
-    aRXData.Size[id].Y := WALL_TEX_SIZE + WALL_TEX_HEIGHT * Ord(hasFace);
+    aRXData.Size[id].Y := IfThen(I < WALL_SPRITE_FACE, WALL_TEX_SIZE, WALL_TEX_HEIGHT);
     SetLength(aRXData.RGBA[id], aRXData.Size[id].X * aRXData.Size[id].Y);
     for Y := 0 to aRXData.Size[id].Y - 1 do
       for X := 0 to TEX_LAST do

@@ -1091,8 +1091,9 @@ begin
 
   if not IsPlainWall(aLoc.X, aLoc.Y) then
   begin
-    Inc(id, WALL_SPRITE_GATE + 2 * Ord(TKMRenderTerrain.IsGateInNorthSouthWall(aLoc.X, aLoc.Y)) + Ord(aIsBroken));
-    fRenderList.AddSpriteG(rxTiles, id, 0, aLoc.X, aLoc.Y, aLoc.X, aLoc.Y);
+    I := 2 * Ord(TKMRenderTerrain.IsGateInNorthSouthWall(aLoc.X, aLoc.Y)) + Ord(aIsBroken);
+    fRenderList.AddSpriteG(rxTiles, id + WALL_SPRITE_GATE + I, 0, aLoc.X, aLoc.Y, aLoc.X, aLoc.Y);
+    fRenderList.AddSprite(rxTiles, id + WALL_SPRITE_GATE_FACE + I, aLoc.X, aLoc.Y);
     Exit;
   end;
 
@@ -1102,6 +1103,10 @@ begin
          + WALL_S * Ord(IsPlainWall(aLoc.X, aLoc.Y + 1))
          + WALL_W * Ord(IsPlainWall(aLoc.X - 1, aLoc.Y));
   fRenderList.AddSpriteG(rxTiles, id + WALL_SPRITE_PIECE + 16 * Ord(aIsBroken) + sides, 0, aLoc.X, aLoc.Y, aLoc.X, aLoc.Y);
+
+  // Where the wall goes on to the south, the next piece covers the face
+  if sides and WALL_S = 0 then
+    fRenderList.AddSprite(rxTiles, id + WALL_SPRITE_FACE + Ord(sides and WALL_E <> 0) + 2 * Ord(sides and WALL_W <> 0) + 4 * Ord(aIsBroken), aLoc.X, aLoc.Y);
 
   for I := Low(CORNERS) to High(CORNERS) do
     if (sides and CORNERS[I].Sides = CORNERS[I].Sides) and not IsPlainWall(aLoc.X + CORNERS[I].X, aLoc.Y + CORNERS[I].Y) then
@@ -1124,43 +1129,39 @@ begin
 end;
 
 
-// The picture of a piece of wall lies on the ground like a tile, but higher, and so it joins the next ones on every slope.
-// Its southern face hangs down to the ground
+// What one sees of a wall from above lies on the ground like a tile, but higher. So the pieces join on every slope.
+// Its southern face hangs from there to the ground
 procedure TKMRenderPool.RenderWall(aId: Integer; aX, aY: Integer);
 var
-  NW, NE, SW, SE, middle: Single;
+  tex: TKMTexCoords;
+  SW, SE: Single;
+
+  // The same triangles as those of the ground
+  procedure Quad(aNW, aNE, aSW, aSE: Single);
+  begin
+    glBegin(GL_TRIANGLE_FAN);
+      glTexCoord2f(tex.u1, tex.v1); glVertex2f(aX - 1, aNW);
+      glTexCoord2f(tex.u1, tex.v2); glVertex2f(aX - 1, aSW);
+      glTexCoord2f(tex.u2, tex.v2); glVertex2f(aX    , aSE);
+      glTexCoord2f(tex.u2, tex.v1); glVertex2f(aX    , aNE);
+    glEnd;
+  end;
+
 begin
   if gMySpectator.FogOfWar.CheckVerticeRenderRev(aX, aY) <= FOG_OF_WAR_MIN then Exit;
 
-  NW := aY - 1 - gTerrain.LandExt^[aY, aX].RenderHeight / CELL_HEIGHT_DIV;
-  NE := aY - 1 - gTerrain.LandExt^[aY, aX + 1].RenderHeight / CELL_HEIGHT_DIV;
+  tex := gGFXData[rxTiles, aId].Tex;
+  TKMRender.BindTexture(tex.TexID);
+  glColor4ub(255, 255, 255, 255);
+
   SW := aY - gTerrain.LandExt^[aY + 1, aX].RenderHeight / CELL_HEIGHT_DIV;
   SE := aY - gTerrain.LandExt^[aY + 1, aX + 1].RenderHeight / CELL_HEIGHT_DIV;
-
-  glColor4ub(255, 255, 255, 255);
-  with gGFXData[rxTiles, aId] do
-  begin
-    TKMRender.BindTexture(Tex.TexID);
-    middle := Tex.v1 + (Tex.v2 - Tex.v1) * WALL_TEX_SIZE / PxHeight;
-
-    // Cut into triangles in the same way as the ground
-    glBegin(GL_TRIANGLE_FAN);
-      glTexCoord2f(Tex.u1, Tex.v1); glVertex2f(aX - 1, NW - WALL_HEIGHT);
-      glTexCoord2f(Tex.u1, middle); glVertex2f(aX - 1, SW - WALL_HEIGHT);
-      glTexCoord2f(Tex.u2, middle); glVertex2f(aX, SE - WALL_HEIGHT);
-      glTexCoord2f(Tex.u2, Tex.v1); glVertex2f(aX, NE - WALL_HEIGHT);
-    glEnd;
-
-    if PxHeight > WALL_TEX_SIZE then
-    begin
-      glBegin(GL_TRIANGLE_FAN);
-        glTexCoord2f(Tex.u1, middle); glVertex2f(aX - 1, SW - WALL_HEIGHT);
-        glTexCoord2f(Tex.u1, Tex.v2); glVertex2f(aX - 1, SW);
-        glTexCoord2f(Tex.u2, Tex.v2); glVertex2f(aX, SE);
-        glTexCoord2f(Tex.u2, middle); glVertex2f(aX, SE - WALL_HEIGHT);
-      glEnd;
-    end;
-  end;
+  if aId >= gRes.Sprites.WallSprites + WALL_SPRITE_FACE then
+    Quad(SW - WALL_HEIGHT, SE - WALL_HEIGHT, SW, SE)
+  else
+    Quad(aY - 1 - gTerrain.LandExt^[aY, aX].RenderHeight / CELL_HEIGHT_DIV - WALL_HEIGHT,
+         aY - 1 - gTerrain.LandExt^[aY, aX + 1].RenderHeight / CELL_HEIGHT_DIV - WALL_HEIGHT,
+         SW - WALL_HEIGHT, SE - WALL_HEIGHT);
 end;
 
 
