@@ -138,6 +138,7 @@
         <DCCReference Include="..\..\src\res\KM_ResWares.pas"/>
         <DCCReference Include="..\..\src\res\KM_ResTypes.pas"/>
         <DCCReference Include="..\..\src\res\KM_ResHouses.pas"/>
+        <DCCReference Include="..\..\src\res\KM_ResWallTexts.pas"/>
         <DCCReference Include="..\..\src\res\KM_ResTexts.pas"/>
         <DCCReference Include="..\..\src\res\KM_ResLocales.pas"/>
         <DCCReference Include="..\..\src\hands\KM_WareDistribution.pas"/>
