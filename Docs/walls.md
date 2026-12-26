@@ -37,6 +37,9 @@ First values, to be tuned after playing.
 | `GATE_GUARD_RADIUS` | 5 tiles | `houses/KM_HouseWall.pas` |
 | `GATE_OPEN_DELAY` | 30 ticks | `houses/KM_HouseWall.pas` |
 | `GATE_CHECK_PACE` | every 5 ticks | `houses/KM_HouseWall.pas` |
+| `WALL_DAMAGE_ARROW`, `_MELEE`, `_SIEGE` | 0, 1 and 2 times the damage to a house | `houses/KM_HouseWall.pas` |
+| `WALL_ATTACK_RADIUS` | 10 tiles, over which a group spreads | `houses/KM_HouseWall.pas` |
+| `WALL_REPAIR_DELAY` | 100 ticks after a hit without repair | `houses/KM_HouseWall.pas` |
 
 ## Where it is available
 
@@ -146,6 +149,40 @@ characters.
 - **The words** are in English, Dutch and German, English for all other languages: `WallText` (`res/KM_ResWallTexts.pas`).
 - Plans of walls make no sound of their own in `TKMHand`. The tool makes one for all tiles of a movement.
 
+## Attack and repair
+
+| Who | Damage | One piece (150 health) falls after |
+|---|---|---|
+| Soldier with a hand weapon: militia, axe fighter, knight and all others | 2 per blow, as at every house | 89 seconds |
+| Six militia men in a group | 2 per blow each | 89 seconds, and with it five more pieces |
+| Catapult | 8 per rock, 3 rocks | 54 seconds, 10 shots; three of them 15 seconds |
+| Ballista | 12 per bolt | 74 seconds, 13 shots; three of them 24 seconds |
+| Archers, slingers, watchtowers | none, and no alarm | never |
+| Scripts | what they say | |
+
+Measured on 26 Dec 2026 from the first hit on, over 20 games each; machines from 10 tiles away. 72% of the rocks hit the piece they are meant for, the
+one beside it loses 18 health until it falls. Bolts always hit. Own shots do the same damage as those of the enemy.
+
+- **Siege weapons do twice their usual damage to a house, arrows nothing** (`WALL_DAMAGE_*`). Nine archers would break a wall faster than a catapult.
+  All of it is decided in one place, `TKMHouseWall.AddDamage`, by the kind of the attacker. Projectiles know nothing about walls.
+- **In front of a piece there is room for one man**, because soldiers only hit a house from the tile beside it. So a group that is sent against one
+  piece spreads: every man looks for a piece near the ordered one, at most 10 tiles away (`WALL_ATTACK_RADIUS`), where there is room and nobody of his
+  group (`TKMTaskAttackHouse.FindPieceOfWall`). The ordered piece comes first. That works the same at gates, at corners, for riders and next to another
+  group. When somebody else is faster he looks again.
+- Who finds no room waits near the wall and takes over when a man in front of it falls, or a piece.
+- **Machines** all shoot at the same piece, so they break one after the other. Archers in their group come along and shoot at whoever shows himself.
+- **Archers alone can't be sent against a wall**: `OrderAttackHouse` does nothing, there is no sword as cursor and a click makes the sound for "not
+  possible". Whoever gives orders to a group can ask `TKMUnitGroup.CanDamageWalls` first.
+- **When the ordered piece has fallen, the group stops there**, as after a house. Only pieces that are already broken by half are finished.
+- **Repair** is that of every house, 5 health per blow and without stones: a piece with 1 health left is whole again after 34 seconds. But only one
+  labourer works on a piece, and **nobody within 10 seconds after a hit** (`WALL_REPAIR_DELAY`, `LastHitTick`). A labourer mends faster than one
+  catapult breaks, so he could hold a wall for ever. With labourers behind it a piece now falls as fast as without, also against a single man.
+- **He stands on the side of the wall that is nearer to a store** (`TKMHouseWall.FindRepairSpot`), because the gates may shut while he is at work. In a
+  corner, or beside a house, he stands at an angle to the piece. Only where he can't stand on that side he goes to the other one, and somebody who is
+  outside of a closed wall repairs it from there. He never stands in a gate, which could not shut then.
+- For a wall the usual rules did not work: labourers only took a repair when they could walk to the tile below the house, which is often the next piece
+  (`TKMRepairList.FindBestJob`, `TKMHandConstructions.GetBestWorker`), and stopped after 5 blows when there was no other tile to go to.
+
 ## Checks
 
 `ios/selftest_mac.sh <out dir> walls` plays small games on an empty map in the place of TSK 11 (`android/pascal/KM_AndroidWallTests.pas`): twelve pieces
@@ -159,12 +196,15 @@ The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pa
 over the sidebar and beside the map, two fingers, the eraser, the top of a wall, drawing on at a finished wall, the limit, every reason, the panel, the
 length of the words, a replay, and lines at random.
 
+Attacks and repair (`android/pascal/KM_AndroidWallCombatTests.pas`): every kind of soldier, towers, own shots and scripts against one piece, the times
+above, groups at a long and a short wall, at a gate, inside and outside of a corner, beside other groups and together with archers, a gate that is hit
+while its switch goes on and off, a town that is repaired from inside, labourers against attackers, 19 saves of one siege, a replay, and two players
+who attack, repair and build at random. 160 men at a wall of 300 pieces take 0.2 ms more per tick, the slowest tick 8 ms (Mac with M4).
+
 More tests go into units of their own: `AddTest` in the initialization, and the name of the unit in `android/pascal/kamcore.lpr`.
 
-To see them: `ios/play_mac.sh <dir> start "scene walls"`.
+To see them: `ios/play_mac.sh <dir> start "scene walls"`, and `"scene wall attack"` with an enemy fort and soldiers of every kind before it.
 
 ## Not built yet
 
-- Damage and repair. For now a wall takes damage like any house (one militia man needs 98 seconds for a piece, a catapult 101, a ballista 150), and a
-  piece with another one right below it is never repaired, because labourers only take a repair when they can walk to the tile below the house.
 - Computer opponents who break walls or come out of their gates, and enemy towns with a wall.
