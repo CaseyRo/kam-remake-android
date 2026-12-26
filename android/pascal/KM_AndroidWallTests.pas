@@ -185,6 +185,29 @@ begin
 end;
 
 
+// Living people of the first player
+function PeopleCount(aType: TKMUnitType): Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 0 to gHands[0].Units.Count - 1 do
+    Inc(Result, Ord((gHands[0].Units[I].UnitType = aType) and not gHands[0].Units[I].IsDeadOrDying));
+end;
+
+
+// Stones in the store of the first player and on the backs of his serfs
+function StoneCount: Integer;
+var
+  I: Integer;
+begin
+  Result := gHands[0].FindHouse(htStore).CheckWareIn(wtStone);
+  for I := 0 to gHands[0].Units.Count - 1 do
+    if gHands[0].Units[I] is TKMUnitSerf then
+      Inc(Result, Ord(TKMUnitSerf(gHands[0].Units[I]).Carry = wtStone));
+end;
+
+
 procedure WaitForWalls(aCount: Integer);
 const
   MAX_TICKS_PER_PIECE = 1500;
@@ -195,7 +218,7 @@ begin
   while gHands[0].Stats.GetHouseQty(htWall) < aCount do
   begin
     Check(Tick - start < MAX_TICKS_PER_PIECE * aCount, '%d pieces of wall after %d ticks, %d planned, %d stones left',
-          [gHands[0].Stats.GetHouseQty(htWall), Tick - start, PlanCount, CountWare(gHands[0], wtStone)]);
+          [gHands[0].Stats.GetHouseQty(htWall), Tick - start, PlanCount, StoneCount]);
     PlayOn;
   end;
 end;
@@ -246,7 +269,7 @@ begin
   Check(PlanCount = PIECES, '%d plans', [PlanCount]);
   WaitForWalls(PIECES);
   TestMeasure('%d pieces by %d labourers and %d serfs after %d ticks', [PIECES, LABOURERS, SERFS, Tick]);
-  Check((PlanCount = 0) and (CountWare(gHands[0], wtStone) = 0), '%d plans and %d stones left', [PlanCount, CountWare(gHands[0], wtStone)]);
+  Check((PlanCount = 0) and (StoneCount = 0), '%d plans and %d stones left', [PlanCount, StoneCount]);
 
   for I := 0 to gHands[0].Houses.Count - 1 do
     if gHands[0].Houses[I].HouseType = htWall then
@@ -254,7 +277,7 @@ begin
             'the wall at %s is not whole', [gHands[0].Houses[I].Position.ToString]);
 
   PlayOn(200);
-  Check((CountUnits(gHands[0], utBuilder) = LABOURERS) and (CountUnits(gHands[0], utSerf) = SERFS), 'somebody died', []);
+  Check((PeopleCount(utBuilder) = LABOURERS) and (PeopleCount(utSerf) = SERFS), 'somebody died', []);
   for I := 0 to gHands[0].Units.Count - 1 do
     Check(CanWalk(gHands[0].Units[I].Position, store.PointBelowEntrance), 'somebody at %s is cut off', [gHands[0].Units[I].Position.ToString]);
 end;
@@ -635,6 +658,8 @@ end;
 
 
 const
+  WALL_SAVE = 'walltest'; // Folder in Saves
+
   // The game that is saved and replayed
   LINE_X = 24;  // Nine pieces across the road, which the labourers build
   DOOR_X = 34;  // A finished gate on the same road, with an enemy who comes and goes
@@ -682,7 +707,7 @@ var
 
   function SaveName(aNumber: Integer): string;
   begin
-    Result := SIEGE_SAVE + IntToStr(aNumber);
+    Result := WALL_SAVE + IntToStr(aNumber);
   end;
 
   // Is a labourer in a phase in which there was no save yet?
@@ -787,9 +812,9 @@ begin
   end;
   Check(gHands[0].Stats.GetHouseQty(htWall) = 8, '%d pieces, should be 8', [gHands[0].Stats.GetHouseQty(htWall)]);
   Check((WallAt(LINE_X, ROAD_Y).DeliveryMode = dmTakeOut) and not WallAt(LINE_X, ROAD_Y).IsShut, 'the gate is not held open', []);
-  gGame.SaveAndWait(SIEGE_SAVE);
+  gGame.SaveAndWait(WALL_SAVE);
 
-  StartReplay(SIEGE_SAVE);
+  StartReplay(WALL_SAVE);
   while Tick < TICKS do
   begin
     Check(played[Tick] = GameChecksum, 'the replay is different at tick %d', [Tick]);
@@ -892,10 +917,10 @@ begin
         GiveRandomOrder(run);
       // After the orders of this tick: what the player clicks on the switch between loading and the first tick counts at once, for every house
       if Tick = SAVE_AT then
-        gGame.SaveAndWait(SIEGE_SAVE);
+        gGame.SaveAndWait(WALL_SAVE);
       PlayOn;
       played[Tick] := GameChecksum;
-      Check((CountUnits(gHands[0], utBuilder) = PEOPLE) and (CountUnits(gHands[0], utSerf) = PEOPLE), 'run %d: somebody died in tick %d', [run, Tick]);
+      Check((PeopleCount(utBuilder) = PEOPLE) and (PeopleCount(utSerf) = PEOPLE), 'run %d: somebody died in tick %d', [run, Tick]);
 
       pieces := Max(pieces, gHands[0].Stats.GetHouseQty(htWall));
       sites := 0;
@@ -913,7 +938,7 @@ begin
     whole := WholeSaveChecksum;
     TestMeasure('run %d: up to %d pieces and %d other sites, gates shut for %d ticks and used for %d', [run, pieces, sites, shut, passed]);
 
-    LoadSave(SIEGE_SAVE);
+    LoadSave(WALL_SAVE);
     while Tick < TICKS do
     begin
       if (Tick mod PACE = 0) and (Tick > SAVE_AT) then

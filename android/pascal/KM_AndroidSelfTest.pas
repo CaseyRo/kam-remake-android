@@ -14,8 +14,6 @@ unit KM_AndroidSelfTest;
 //   scene          - no test: puts you in front of an enemy tower with a siege workshop and both machines, to play and to take pictures
 //   scene walls    - no test: a town with walls and gates, finished and planned ones (KM_AndroidWallTests)
 interface
-uses
-  KM_Defaults, KM_Hand, KM_ResTypes;
 
 type
   TKMTestProc = procedure;
@@ -32,7 +30,6 @@ procedure AddTest(const aName: string; aRun: TKMTestProc);
 const
   NO_CAMPAIGN = 0;
   SIEGE_MISSION = 11; // The first mission of The Shattered Kingdom with siege weapons and walls
-  SIEGE_SAVE = 'siegetest'; // Folder in Saves for what the tests write
 
 function GameChecksum: Cardinal;
 function WholeSaveChecksum: Cardinal;
@@ -41,17 +38,15 @@ procedure StartReplay(const aName: string);
 procedure Check(aOk: Boolean; const aText: string; const aArgs: array of const);
 procedure StartMission(aNumber: Integer; const aCommands, aScript: string);
 procedure StartArena(aNumber: Integer = SIEGE_MISSION);
-function CountWare(aHand: TKMHand; aWare: TKMWareType): Integer;
-function CountUnits(aHand: TKMHand; aType: TKMUnitType): Integer;
 procedure TestPlay(aTicks: Integer);
 procedure TestMeasure(const aText: string; const aArgs: array of const);
 
 implementation
 uses
   Classes, SysUtils, StrUtils, Math, TypInfo, KromUtils,
-  KM_GameApp, KM_Game, KM_Campaigns, KM_CommonClasses, KM_CommonUtils,
-  KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection,
-  KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
+  KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonClasses, KM_CommonUtils,
+  KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection, KM_ResTypes,
+  KM_Hand, KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
   KM_UnitTaskAttackHouse, KM_GameInputProcess, KM_GameTypes, KM_Points, KM_Terrain, KM_Resource, KM_ResUnits,
   KMAndroidHost, KMAndroidLog;
 
@@ -64,6 +59,7 @@ const
   SIEGE_TESTS: array [0..12] of string = (
     'workshop', 'flag', 'catapult at a house', 'ballista at a house', 'catapult at soldiers', 'ballista at soldiers', 'melee', 'hunger',
     'save and load', 'replay', 'availability', 'TPR 13', 'computer player');
+  SIEGE_SAVE = 'siegetest'; // Folder in Saves for what the siege tests write
 
 type
   TKMTestKind = (tkCampaign, tkMap, tkSiege, tkOther);
