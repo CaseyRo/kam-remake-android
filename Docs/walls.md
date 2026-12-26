@@ -69,9 +69,31 @@ Everywhere else the game must play tick for tick as before.
 - The terrain can tell 255 separate areas apart and stops the game with an assertion at the next one. The limit of 300 pieces keeps players away from that.
 - While a labourer works on a piece its tile is locked with `tlFieldWork`. `tlRoadWork` would tell the road planning of the AI that a road comes there.
 - The gate only sees enemies on tiles that its owner sees, therefore `WALL_SIGHT` is larger than `GATE_GUARD_RADIUS`.
-- No new data files and no random numbers. The game's text files have no word for a wall, so "Wall" and "Building a wall" are in the code.
+- No new data files and no random numbers. The game's text files have no word for a wall, so the words are in the code (`res/KM_ResWallTexts.pas`).
 - Saved: the pieces with the state of the gate, the plans, the building tasks. `WallCount` is counted again after loading. `KM_Revision.inc` stays at
   16466: walls and siege weapons come in the same version.
+
+## Controls
+
+- **The button** is in the slot of the build menu that was free, and only where walls can be built. It shows `gRes.Houses[htWall].GUIIcon`, GUI 338.
+- **Drawing** with the mouse or one finger: `TKMWallTool` (`gui/KM_WallTool.pas`). The tool does not jump to the tile under the finger, it goes there tile
+  by tile, so a quick movement leaves no hole, and always by the sides of the tiles. Where it can go two ways it prefers a tile that has a piece already,
+  then one where a piece can be. So on the way back nothing is added, and a tree beside the line makes no gap. Starting on a planned piece erases, as
+  with roads.
+- Over the sidebar nothing is drawn. When the finger comes back, the line goes on straight from where it left the map. Beside the map it follows the
+  edge. A drag that starts on the sidebar neither draws nor erases.
+- **Two fingers move the map.** Therefore the wall tool, and the eraser as soon as there are walls, wait on a touch screen until the finger moves or lifts
+  (`tsWallPending` in `KM_AndroidExports.pas`). Space and the mouse on a Mac count as two fingers (`ios/host/main.m`).
+- **A text above the tile** says why there can be no wall (`WhyNoWall`), that the piece becomes a gate, and how many pieces and stones the line has. Tiles
+  that had to be left out keep a red cross until the next line. Those where nobody can walk do not: rocks and water close the wall themselves.
+- **On a road that is only planned** there can be no wall, it would cut the road. The tile gets the cross and "The road must be finished first". When the
+  road is there the cross goes away, and one more tap plans the gate. For a gate in a finished wall: tear the piece down, lay the road, draw it again.
+- **The eraser** tears down walls and their plans at once, also by dragging. A piece on which a labourer is at work gets finished first, as with roads.
+- **The panel** (`KM_GUIGameHouse.pas`) has the title "Wall" or "Gate", health, repair and demolishing. Repair is switched for the whole wall that hangs
+  together, the state of a gate for the whole gate (`TKMHouseWall.GetConnected`). Demolishing takes this piece only, without a question. The three states
+  have pictures of their own (`GATE_MODES`): those of the delivery modes are doors in the original look, but wheelbarrows in the Friendly Mod.
+- **The words** are in English, Dutch and German, English for all other languages: `WallText` (`res/KM_ResWallTexts.pas`).
+- Plans of walls make no sound of their own in `TKMHand`. The tool makes one for all tiles of a movement.
 
 ## Checks
 
@@ -82,6 +104,9 @@ switches at random for 36,000 ticks. Then the missions 11 to 20 with walls of al
 is inside a wall and that the terrain and the houses agree about the walls, now and then also that the terrain knows which places are connected. The
 usual test (194 items) fails when a player can build walls in the wrong mission, or when a mission no longer ends like before.
 
+The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
+over the sidebar and beside the map, two fingers, the eraser, the limit, every reason, the panel, the length of the words, a replay, and lines at random.
+
 More tests go into units of their own: `AddTest` in the initialization, and the name of the unit in `android/pascal/kamcore.lpr`.
 
 To see them: `ios/play_mac.sh <dir> start "scene walls"`.
@@ -89,7 +114,6 @@ To see them: `ios/play_mac.sh <dir> start "scene walls"`.
 ## Not built yet
 
 - Sprites and flags. The picture is a stand-in made of ground tiles.
-- The buttons for drawing and removing.
 - Damage and repair. For now a wall takes damage like any house (one militia man needs 98 seconds for a piece, a catapult 101, a ballista 150), and a
   piece with another one right below it is never repaired, because labourers only take a repair when they can walk to the tile below the house.
 - Computer opponents who break walls or come out of their gates, and enemy towns with a wall.
