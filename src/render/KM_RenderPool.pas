@@ -92,6 +92,8 @@ type
     procedure RenderSprite(aRX: TRXType; aId: Integer; aX, aY: Single; aColor: TColor4; aDoHighlight: Boolean = False; aHighlightColor: TColor4 = 0;
       aForced: Boolean = False);
     procedure RenderSpriteAlphaTest(aRX: TRXType; aId: Integer; aWoodProgress: Single; aX, aY: Single; aId2: Integer = 0; aStoneProgress: Single = 0; X2: Single = 0; Y2: Single = 0);
+    procedure AddWallFlag(const aLoc: TKMPoint; aFlagColor: TColor4);
+    procedure RenderWall(aId: Integer; aX, aY: Integer);
     procedure RenderMapElement1(aIndex: Word; aAnimStep: Cardinal; aLocX, aLocY: Integer; aLoopAnim: Boolean; aDoImmediateRender: Boolean = False; aDeleting: Boolean = False);
     procedure RenderMapElement4(aIndex: Word; aAnimStep: Cardinal; aLocX, aLocY: Integer; aIsDouble: Boolean; aDoImmediateRender: Boolean = False; aDeleting: Boolean = False);
     procedure RenderHouseOutline(aHouseSketch: TKMHouseSketch; aCol: Cardinal = icCyan);
@@ -127,6 +129,8 @@ type
     procedure AddHouseMarketSupply(const aLoc: TKMPoint; aResType: TKMWareType; aResCount: Word; aAnimStep: Integer);
     procedure AddHouseStableBeasts(aHouse: TKMHouseType; const aLoc: TKMPoint; aBeastId,aBeastAge,aAnimStep: Integer; aRX: TRXType = rxHouses);
     procedure AddHouseEater(const aLoc: TKMPoint; aUnit: TKMUnitType; aAct: TKMUnitActionType; aDir: TKMDirection; aStepId: Integer; aOffX, aOffY: Single; aFlagColor: TColor4);
+    class function HasWallFlag(aX, aY: Integer): Boolean;
+    procedure AddWall(const aLoc: TKMPoint; aIsBroken: Boolean; aFlagColor: TColor4);
     procedure AddUnit(aUnit: TKMUnitType; aUID: Integer; aAct: TKMUnitActionType; aDir: TKMDirection; StepId: Integer; StepFrac: Single; pX,pY: Single; FlagColor: TColor4; NewInst: Boolean; DoImmediateRender: Boolean = False; DoHighlight: Boolean = False; HighlightColor: TColor4 = 0);
     procedure AddUnitCarry(aCarry: TKMWareType; aUID: Integer; aDir: TKMDirection; aStepId: Integer; aStepFrac: Single; pX,pY: Single; aFlagColor: TColor4);
     procedure AddUnitThought(aUnit: TKMUnitType; aAct: TKMUnitActionType; aDir: TKMDirection; Thought: TKMUnitThought; pX,pY: Single);
@@ -165,13 +169,14 @@ uses
   KM_HandTypes,
   KM_Projectiles,
   KM_Terrain, KM_TerrainTypes,
-  KM_Resource, KM_ResHouses, KM_ResInterpolation, KM_ResMapElements, KM_ResSprites, KM_ResUnits,
+  KM_Resource, KM_ResHouses, KM_ResInterpolation, KM_ResMapElements, KM_ResSprites, KM_ResUnits, KM_ResWallSprites,
   KM_AITypes;
 
 
 const
   DELETE_COLOR = $1616FF;
   INTERP_LEVEL = 8;
+  WALL_HEIGHT = WALL_TEX_HEIGHT / WALL_TEX_SIZE; // In tiles
 
 
 { TKMRenderPool }
@@ -992,6 +997,157 @@ begin
   cornerY := aLoc.Y + (A.MoveY + rxData.Pivot[id].Y + rxData.Size[id].Y) / CELL_SIZE_PX - 1
                    - gTerrain.LandExt^[aLoc.Y + 1, aLoc.X].RenderHeight / CELL_HEIGHT_DIV;
   fRenderList.AddSprite(aRX, id, cornerX, cornerY);
+end;
+
+
+// A plain piece of wall, anybody's. Gates are the ones on a road
+function IsPlainWall(X, Y: Integer): Boolean;
+begin
+  Result := gTerrain.TileHasWall(X, Y) and not gTerrain.TileHasRoad(X, Y);
+end;
+
+
+// Flags show whose wall it is, and that it can be broken, unlike the castle walls of the map. They only depend on where the pieces are:
+// 1. on both sides of a gate
+// 2. on every fifth piece in every direction, but not next to a flag of rule 1
+// 3. on an end of the wall, but not next to another flag. Of two ends side by side only the western or the northern one
+class function TKMRenderPool.HasWallFlag(aX, aY: Integer): Boolean;
+
+  function IsGate(X, Y: Integer): Boolean;
+  begin
+    Result := gTerrain.TileHasWall(X, Y) and gTerrain.TileHasRoad(X, Y);
+  end;
+
+  function IsBesideGate(X, Y: Integer): Boolean;
+  begin
+    Result := IsPlainWall(X, Y) and (IsGate(X, Y - 1) or IsGate(X + 1, Y) or IsGate(X, Y + 1) or IsGate(X - 1, Y));
+  end;
+
+  function IsFifth(X, Y: Integer): Boolean;
+  begin
+    Result := IsBesideGate(X, Y)
+      or (IsPlainWall(X, Y) and ((X + 2 * Y) mod 5 = 0)
+          and not (IsBesideGate(X, Y - 1) or IsBesideGate(X + 1, Y) or IsBesideGate(X, Y + 1) or IsBesideGate(X - 1, Y)));
+  end;
+
+  function IsEnd(X, Y: Integer): Boolean;
+  begin
+    Result := IsPlainWall(X, Y)
+      and (Ord(gTerrain.TileHasWall(X, Y - 1)) + Ord(gTerrain.TileHasWall(X + 1, Y))
+         + Ord(gTerrain.TileHasWall(X, Y + 1)) + Ord(gTerrain.TileHasWall(X - 1, Y)) <= 1);
+  end;
+
+begin
+  Result := IsFifth(aX, aY)
+    or (IsEnd(aX, aY) and not IsEnd(aX, aY - 1) and not IsEnd(aX - 1, aY)
+        and not (IsFifth(aX, aY - 1) or IsFifth(aX + 1, aY) or IsFifth(aX, aY + 1) or IsFifth(aX - 1, aY)));
+end;
+
+
+// The flag of a quarry, on the middle of the wall. Those of one wall do not wave in time
+procedure TKMRenderPool.AddWallFlag(const aLoc: TKMPoint; aFlagColor: TColor4);
+var
+  rxData: TRXData;
+  A: TKMAnimLoop;
+  id: Integer;
+  X, Y: Single;
+
+  procedure AddAnim(aAction: TKMHouseActionType);
+  begin
+    A := gRes.Houses[htQuarry].Anim[aAction];
+    id := gRes.Interpolation.House(htQuarry, aAction, gTerrain.AnimStep + 3 * aLoc.X + aLoc.Y, gGameParams.TickFrac);
+    fRenderList.AddSprite(rxHouses, id, X + (rxData.Pivot[id].X + A.MoveX) / CELL_SIZE_PX,
+                                        Y + (rxData.Pivot[id].Y + A.MoveY + rxData.Size[id].Y) / CELL_SIZE_PX, aFlagColor);
+  end;
+
+begin
+  rxData := fRXData[rxHouses];
+
+  // Put the foot of the pole on the middle of the wall
+  A := gRes.Houses[htQuarry].Anim[haFlagpole];
+  id := A.Step[1] + 1;
+  X := aLoc.X - 0.5 - (rxData.Pivot[id].X + A.MoveX + rxData.Size[id].X / 2) / CELL_SIZE_PX;
+  Y := gTerrain.RenderFlatToHeight(aLoc.X - 0.5, aLoc.Y - 0.5) - WALL_HEIGHT - (rxData.Pivot[id].Y + A.MoveY + rxData.Size[id].Y) / CELL_SIZE_PX;
+
+  AddAnim(haFlagpole);
+  AddAnim(haFlag1);
+end;
+
+
+// A piece of wall, or a shut gate. An open gate lies on the ground, see TKMRenderTerrain.RenderWallGround
+procedure TKMRenderPool.AddWall(const aLoc: TKMPoint; aIsBroken: Boolean; aFlagColor: TColor4);
+const
+  // In the order of the pictures of the corners
+  CORNERS: array [0..3] of record Sides, X, Y: ShortInt; end = (
+    (Sides: WALL_N or WALL_E; X:  1; Y: -1),
+    (Sides: WALL_S or WALL_E; X:  1; Y:  1),
+    (Sides: WALL_S or WALL_W; X: -1; Y:  1),
+    (Sides: WALL_N or WALL_W; X: -1; Y: -1));
+var
+  I, id, sides: Integer;
+begin
+  id := gRes.Sprites.WallSprites;
+
+  if not IsPlainWall(aLoc.X, aLoc.Y) then
+  begin
+    Inc(id, WALL_SPRITE_GATE + 2 * Ord(TKMRenderTerrain.IsGateInNorthSouthWall(aLoc.X, aLoc.Y)) + Ord(aIsBroken));
+    fRenderList.AddSpriteG(rxTiles, id, 0, aLoc.X, aLoc.Y, aLoc.X, aLoc.Y);
+    Exit;
+  end;
+
+  // Gates do not count, so that the wall has a finished end on both sides of them
+  sides := WALL_N * Ord(IsPlainWall(aLoc.X, aLoc.Y - 1))
+         + WALL_E * Ord(IsPlainWall(aLoc.X + 1, aLoc.Y))
+         + WALL_S * Ord(IsPlainWall(aLoc.X, aLoc.Y + 1))
+         + WALL_W * Ord(IsPlainWall(aLoc.X - 1, aLoc.Y));
+  fRenderList.AddSpriteG(rxTiles, id + WALL_SPRITE_PIECE + 16 * Ord(aIsBroken) + sides, 0, aLoc.X, aLoc.Y, aLoc.X, aLoc.Y);
+
+  for I := Low(CORNERS) to High(CORNERS) do
+    if (sides and CORNERS[I].Sides = CORNERS[I].Sides) and not IsPlainWall(aLoc.X + CORNERS[I].X, aLoc.Y + CORNERS[I].Y) then
+      fRenderList.AddSprite(rxTiles, id + WALL_SPRITE_CORNER + I, aLoc.X, aLoc.Y);
+
+  if HasWallFlag(aLoc.X, aLoc.Y) then
+    AddWallFlag(aLoc, aFlagColor);
+end;
+
+
+// The picture of a piece of wall lies on the ground like a tile, but higher, and so it joins the next ones on every slope.
+// Its southern face hangs down to the ground
+procedure TKMRenderPool.RenderWall(aId: Integer; aX, aY: Integer);
+var
+  NW, NE, SW, SE, middle: Single;
+begin
+  if gMySpectator.FogOfWar.CheckVerticeRenderRev(aX, aY) <= FOG_OF_WAR_MIN then Exit;
+
+  NW := aY - 1 - gTerrain.LandExt^[aY, aX].RenderHeight / CELL_HEIGHT_DIV;
+  NE := aY - 1 - gTerrain.LandExt^[aY, aX + 1].RenderHeight / CELL_HEIGHT_DIV;
+  SW := aY - gTerrain.LandExt^[aY + 1, aX].RenderHeight / CELL_HEIGHT_DIV;
+  SE := aY - gTerrain.LandExt^[aY + 1, aX + 1].RenderHeight / CELL_HEIGHT_DIV;
+
+  glColor4ub(255, 255, 255, 255);
+  with gGFXData[rxTiles, aId] do
+  begin
+    TKMRender.BindTexture(Tex.TexID);
+    middle := Tex.v1 + (Tex.v2 - Tex.v1) * WALL_TEX_SIZE / PxHeight;
+
+    // Cut into triangles in the same way as the ground
+    glBegin(GL_TRIANGLE_FAN);
+      glTexCoord2f(Tex.u1, Tex.v1); glVertex2f(aX - 1, NW - WALL_HEIGHT);
+      glTexCoord2f(Tex.u1, middle); glVertex2f(aX - 1, SW - WALL_HEIGHT);
+      glTexCoord2f(Tex.u2, middle); glVertex2f(aX, SE - WALL_HEIGHT);
+      glTexCoord2f(Tex.u2, Tex.v1); glVertex2f(aX, NE - WALL_HEIGHT);
+    glEnd;
+
+    if PxHeight > WALL_TEX_SIZE then
+    begin
+      glBegin(GL_TRIANGLE_FAN);
+        glTexCoord2f(Tex.u1, middle); glVertex2f(aX - 1, SW - WALL_HEIGHT);
+        glTexCoord2f(Tex.u1, Tex.v2); glVertex2f(aX - 1, SW);
+        glTexCoord2f(Tex.u2, Tex.v2); glVertex2f(aX, SE);
+        glTexCoord2f(Tex.u2, middle); glVertex2f(aX, SE - WALL_HEIGHT);
+      glEnd;
+    end;
+  end;
 end;
 
 
@@ -2177,6 +2333,10 @@ begin
   if sp2Exists then
     sp2 := fRenderList[aId + 1];
 
+  // Of all the tiles only the pictures of walls are in this list
+  if sp1.RX = rxTiles then
+    gRenderPool.RenderWall(sp1.Id, Round(sp1.Loc.X), Round(sp1.Loc.Y))
+  else
   if sp1.AlphaStep = -1 then
     gRenderPool.RenderSprite(sp1.RX, sp1.Id, sp1.Loc.X, sp1.Loc.Y, sp1.TeamColor)
   else

@@ -46,7 +46,7 @@ type
 
 implementation
 uses
-  KM_Points, KM_RenderPool, KM_ResTypes, KM_Terrain, KM_UnitWarrior;
+  KM_HandsCollection, KM_Points, KM_RenderPool, KM_Terrain, KM_UnitWarrior;
 
 
 { TKMHouseWall }
@@ -134,38 +134,11 @@ begin
 end;
 
 
-// shortcut: stand-in made of the map's own wall and bridge tiles, one look for every neighbour and state of health, until walls have their own sprites
 procedure TKMHouseWall.Paint;
-const
-  TEX_TOP: array [Boolean] of Word = (223, 246);
-  TEX_FRONT: array [Boolean] of Word = (206, 214);
-  FRONT_HEIGHT = 26;
-  OVERLAP = 8; // Tile sprites are 32 px wide, a tile on the map is 40 px
-var
-  I: Integer;
-  baseX, baseY, topY, ground: Single;
 begin
-  baseX := Position.X - 1;
-  baseY := gTerrain.RenderFlatToHeight(Position.X - 0.5, Position.Y);
-
-  // The planks of an open gate lie on the ground, so whoever is in the gate is in front of them
-  topY := baseY;
-  ground := Position.Y - 1;
+  // An open gate lies on the ground, see TKMRenderTerrain.RenderWallGround
   if IsShut then
-  begin
-    topY := topY - FRONT_HEIGHT / CELL_SIZE_PX;
-    ground := Position.Y;
-  end;
-
-  for I := 0 to 3 do
-    if I = 0 then
-      gRenderPool.RenderList.AddSpriteG(rxTiles, TEX_TOP[IsGate] + 1, 0, baseX, topY - OVERLAP / CELL_SIZE_PX, baseX, ground)
-    else
-      gRenderPool.RenderList.AddSprite(rxTiles, TEX_TOP[IsGate] + 1, baseX + (I mod 2) * OVERLAP / CELL_SIZE_PX, topY - Ord(I < 2) * OVERLAP / CELL_SIZE_PX);
-
-  if IsShut then
-    for I := 0 to 1 do
-      gRenderPool.RenderList.AddSprite(rxTiles, TEX_FRONT[IsGate] + 1, baseX + I * OVERLAP / CELL_SIZE_PX, baseY);
+    gRenderPool.AddWall(Position, 2 * GetHealth < MaxHealth, gHands[Owner].GameFlagColor);
 end;
 
 

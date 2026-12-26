@@ -82,6 +82,7 @@ type
     procedure UpdateVBO(aAnimStep: Integer; aFOW: TKMFogOfWarCommon);
     procedure DoTiles(aFOW: TKMFogOfWarCommon);
     procedure DoTilesLayers(aFOW: TKMFogOfWarCommon);
+    procedure RenderWallGround(aX, aY: Integer);
     procedure DoOverlays(aFOW: TKMFogOfWarCommon);
     procedure DoLighting(aFOW: TKMFogOfWarCommon);
     procedure DoAnimations(aAnimStep: Integer; aFOW: TKMFogOfWarCommon);
@@ -106,6 +107,7 @@ type
     procedure RenderTile(aTerrainId: Word; pX,pY,Rot: Integer; DoHighlight: Boolean = False; HighlightColor: Cardinal = 0); overload;
     procedure RenderTile(pX,pY: Integer; aTileBasic: TKMTerrainTileBasic; DoHighlight: Boolean = False; HighlightColor: Cardinal = 0); overload;
     procedure RenderTileOverlay(pX, pY: Integer; DoHighlight: Boolean = False; HighlightColor: Cardinal = 0);
+    class function IsGateInNorthSouthWall(aX, aY: Integer): Boolean;
   end;
 
 
@@ -114,7 +116,7 @@ uses
   KM_Game,
   KM_GameParams,
   KM_Render, KM_RenderTypes,
-  KM_Resource, KM_ResTypes,
+  KM_Resource, KM_ResTypes, KM_ResWallSprites,
   KM_DevPerfLog, KM_DevPerfLogTypes,
   KM_Terrain;
 
@@ -862,6 +864,49 @@ begin
 end;
 
 
+// The wall runs to where more of its pieces are. A gate that stands alone is across the road
+class function TKMRenderTerrain.IsGateInNorthSouthWall(aX, aY: Integer): Boolean;
+var
+  northSouth, westEast: Integer;
+begin
+  northSouth := Ord(gTerrain.TileHasWall(aX, aY - 1)) + Ord(gTerrain.TileHasWall(aX, aY + 1));
+  westEast := Ord(gTerrain.TileHasWall(aX - 1, aY)) + Ord(gTerrain.TileHasWall(aX + 1, aY));
+  if northSouth <> westEast then
+    Result := northSouth > westEast
+  else
+    Result := gTerrain.TileHasRoad(aX - 1, aY) or gTerrain.TileHasRoad(aX + 1, aY);
+end;
+
+
+// What walls put on the ground: the planks of an open gate, and the shadow of a wall or a shut gate on the tile to the east of it
+procedure TKMRenderTerrain.RenderWallGround(aX, aY: Integer);
+const
+  TILE_PLANKS = 246;
+
+  function IsHigh(X, Y: Integer): Boolean;
+  begin
+    Result := gTerrain.TileInMapCoords(X, Y) and (gTerrain.Land^[Y, X].TileLock = tlWall);
+  end;
+
+  procedure RenderShadow(aKind: Integer);
+  begin
+    DoRenderTile(gRes.Sprites.WallSprites + WALL_SPRITE_SHADOW + aKind - 1, aX, aY, 0, True, False);
+  end;
+
+begin
+  if gTerrain.Land^[aY, aX].TileLock = tlGate then
+    RenderTile(TILE_PLANKS, aX, aY, Ord(IsGateInNorthSouthWall(aX, aY)));
+
+  if IsHigh(aX, aY) then Exit;
+
+  if IsHigh(aX - 1, aY) then
+    RenderShadow(Ord(not IsHigh(aX - 1, aY + 1)))
+  else
+  if IsHigh(aX - 1, aY + 1) then
+    RenderShadow(2);
+end;
+
+
 procedure TKMRenderTerrain.DoOverlays(aFOW: TKMFogOfWarCommon);
 var
   I, K: Integer;
@@ -875,7 +920,11 @@ begin
   for I := fClipRect.Top to fClipRect.Bottom do
     for K := fClipRect.Left to fClipRect.Right do
       if TileHasToBeRendered(False,K,I,aFow) then
+      begin
         RenderTileOverlay(K, I);
+        if gTerrain.WallCount > 0 then
+          RenderWallGround(K, I);
+      end;
 
   {$IFDEF DBG_PERFLOG}
   gPerfLogs.SectionLeave(psFrameOverlays);

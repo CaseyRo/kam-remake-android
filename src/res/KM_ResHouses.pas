@@ -559,7 +559,7 @@ const
     ( //Wall
     PlanYX:           ((0,0,0,0), (0,0,0,0), (0,0,0,0), (0,0,1,0)); //Not a 2: an entrance gets a road, which would make every wall a gate
     NeedsPlayerOrder: False;
-    BuildIcon:        352;
+    BuildIcon:        338; //The wall that the original game was going to have
     TabletSpriteId:   0;
     Input:            (wtNone,       wtNone,       wtNone,       wtNone);
     Output:           (wtNone,       wtNone,       wtNone,       wtNone);
