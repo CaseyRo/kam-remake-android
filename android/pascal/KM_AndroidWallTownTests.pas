@@ -18,7 +18,7 @@ type
     Walls, Gates: string; // Every tile of the line
     Inside: string;       // Before the doors of houses that have to fall. The line is between them and the player
     Outside: string;      // Before each gate, for soldiers of the player
-    Camp: TKMPoint;       // Where the player gathers his army
+    Camp: TKMPoint;       // Where the player gathers his army, out of reach of the towers
   end;
 
 const
@@ -32,12 +32,15 @@ const
      Inside: '155:62 145:25'; Outside: '141:94'; Camp: (X: 134; Y: 104)),
     (Mission: 18; Hand: 1; Army: 1;
      Walls: '60:26 118:20 119:20 119:28 119:29 119:30'; Gates: '60:23 60:24 60:25 119:23 119:24 119:25';
-     Inside: '89:27 89:33 90:21'; Outside: '56:24 123:24'; Camp: (X: 126; Y: 30)),
+     Inside: '89:27 89:33 90:21'; Outside: '56:24 123:24'; Camp: (X: 118; Y: 52)),
     (Mission: 20; Hand: 5; Army: 5;
      Walls: '86:22 87:22'; Gates: '88:22 89:22';
      Inside: '92:8 95:13 100:13'; Outside: '89:26'; Camp: (X: 88; Y: 38))
   );
   SAVE_NAME = 'walltowns'; // Folder in Saves
+
+var
+  gInside: array [1..MAX_MAP_SIZE, 1..MAX_MAP_SIZE] of Boolean; // Behind the line, see FindInside
 
 
 function Tiles(const aText: string): TKMPointArray;
@@ -109,6 +112,24 @@ var
 begin
   for P in Tiles(aTown.Gates) do
     gTerrain.SetWallLock(P, LOCKS[aShut]);
+end;
+
+
+procedure FindInside(const aTown: TKMWalledTown);
+var
+  X, Y: Integer;
+begin
+  CloseGates(aTown, True);
+  for Y := 1 to gTerrain.MapY - 1 do
+    for X := 1 to gTerrain.MapX - 1 do
+      gInside[Y, X] := gTerrain.CheckPassability(KMPoint(X, Y), tpWalk) and not CanWalk(PlayerHome, KMPoint(X, Y));
+  CloseGates(aTown, False);
+end;
+
+
+function IsInside(const aLoc: TKMPoint): Boolean;
+begin
+  Result := gInside[aLoc.Y, aLoc.X];
 end;
 
 
@@ -325,8 +346,6 @@ const
   MAX_TICKS_OUT = 3000;
   SLACK = 600;
   SOLDIERS: array [GROUP_TYPE_MIN..GROUP_TYPE_MAX] of TKMUnitType = (utSwordFighter, utPikeman, utCrossbowman, utKnight);
-var
-  inside: array [1..MAX_MAP_SIZE, 1..MAX_MAP_SIZE] of Boolean;
 
   // Soldiers behind the line who have a house to attack
   function StillInside(const aTown: TKMWalledTown): Integer;
@@ -340,12 +359,12 @@ var
       G := gHands[aTown.Army].UnitGroups[I];
       if not G.IsDead and (G.Order = goAttackHouse) then
         for K := 0 to G.Count - 1 do
-          Inc(Result, Ord(inside[G.Members[K].Position.Y, G.Members[K].Position.X]));
+          Inc(Result, Ord(IsInside(G.Members[K].Position)));
     end;
   end;
 
 var
-  T, I, X, Y, start, men: Integer;
+  T, I, start, men: Integer;
   walled: Boolean;
   positions: TAIDefencePositions;
   attack: TKMAIAttack;
@@ -357,11 +376,7 @@ begin
     for walled := False to True do
     begin
       StartTown(TOWNS[T]);
-      CloseGates(TOWNS[T], True);
-      for Y := 1 to gTerrain.MapY - 1 do
-        for X := 1 to gTerrain.MapX - 1 do
-          inside[Y, X] := gTerrain.CheckPassability(KMPoint(X, Y), tpWalk) and not CanWalk(PlayerHome, KMPoint(X, Y));
-      CloseGates(TOWNS[T], False);
+      FindInside(TOWNS[T]);
       if not walled then
         RemoveWall(TOWNS[T]);
       TestPlay(100); // The soldiers of the mission take their posts
@@ -494,7 +509,8 @@ end;
 
 
 // The player gathers an army and takes the town: every group with swords attacks another piece, crossbowmen shoot over the wall, catapults help.
-// Through a wide breach, or an open gate, everybody goes in. Groups that fall get replaced, so he wins in the end. What counts is the time and the losses
+// Through a wide breach, or an open gate, everybody goes in. When half of the army has fallen it is filled up, so he wins in the end.
+// What counts is the time and the losses
 procedure TakeTown(const aTown: TKMWalledTown; aCatapults: Integer);
 const
   SWORDS = 8; // Groups
@@ -503,8 +519,7 @@ const
   PACE = 25;
   BREACH = 3;     // Pieces that fall before everybody goes in
   SIGHT = 9;
-  WAY_IN = 15;    // From the camp to behind the wall
-  REACH = 30;     // TSK 18 has another entrance far away
+  REACH = 40;     // TSK 18 has two entrances, farther away from each other
   MAX_TICKS = 20000;
 var
   pieces: Integer;
@@ -536,7 +551,7 @@ var
     end;
   end;
 
-  // The closest piece that no other group attacks yet
+  // The closest piece of this entrance that no other group attacks yet
   function GetPiece(aGroup: TKMUnitGroup): TKMHouse;
   var
     I, K: Integer;
@@ -547,7 +562,7 @@ var
     for I := 0 to gHands[aTown.Hand].Houses.Count - 1 do
     begin
       H := gHands[aTown.Hand].Houses[I];
-      if H.IsDestroyed or (H.HouseType <> htWall) or (H.GetDistance(aTown.Camp) > REACH) then Continue;
+      if H.IsDestroyed or (H.HouseType <> htWall) or (H.GetDistance(aGroup.Position) > REACH) then Continue;
       taken := False;
       for K := 0 to gHands[0].UnitGroups.Count - 1 do
         taken := taken or ((gHands[0].UnitGroups[K] <> aGroup) and (gHands[0].UnitGroups[K].OrderTargetHouse = H));
@@ -579,13 +594,13 @@ var
   procedure GiveOrder(aGroup: TKMUnitGroup);
   var
     fallen: Integer;
-    spot: TKMPoint;
+    P, spot: TKMPoint;
     goal, piece: TKMHouse;
     enemy: TKMUnit;
   begin
     fallen := pieces - gHands[aTown.Hand].Stats.GetHouseQty(htWall);
     goal := GetGoal(aGroup.Position);
-    if (goal <> nil) and InRange(fallen, 1, BREACH - 1) and (goal.GetDistance(aGroup.Position) > goal.GetDistance(aTown.Camp) - WAY_IN) then
+    if InRange(fallen, 1, BREACH - 1) and not IsInside(aGroup.Position) then
       goal := nil; // Do not go in one by one
     enemy := GetEnemy(aGroup.Position);
     piece := GetPiece(aGroup);
@@ -614,7 +629,10 @@ var
     else
     if aGroup.IsRanged then
     begin
-      spot := Tiles(aTown.Outside)[High(Tiles(aTown.Outside))];
+      spot := Tiles(aTown.Outside)[0];
+      for P in Tiles(aTown.Outside) do
+        if KMLength(aGroup.Position, P) < KMLength(aGroup.Position, spot) then
+          spot := P;
       if (aGroup.Order <> goWalkTo) and (KMLength(aGroup.Position, spot) > SIGHT) then
         aGroup.OrderWalk(spot, True, wtokPlayerOrder);
     end
@@ -624,9 +642,11 @@ var
   end;
 
 var
-  I, K, firstBreach: Integer;
+  I, K, firstBreach, machinesLost: Integer;
 begin
   StartTown(aTown);
+  if gTerrain.WallCount > 0 then
+    FindInside(aTown);
   // The neighbours were beaten before
   for I := 1 to gHands.Count - 1 do
     if not (I in [aTown.Hand, aTown.Army]) and (gHands[0].Alliances[I] = atEnemy) then
@@ -642,9 +662,12 @@ begin
           gHands[aTown.Hand].Stats.GetArmyCount, gTerrain.WallCount, pieces]);
     if Tick mod PACE = 0 then
     begin
-      AddGroups(utSwordFighter, SWORDS, MEN, 0);
-      AddGroups(utCrossbowman, CROSSBOWS, MEN, 2);
-      AddGroups(utCatapult, Ord(aCatapults > 0), aCatapults, 3);
+      if gHands[0].Stats.GetUnitQty(utSwordFighter) + gHands[0].Stats.GetUnitQty(utCrossbowman) < (SWORDS + CROSSBOWS) * MEN div 2 then
+      begin
+        AddGroups(utSwordFighter, SWORDS, MEN, 0);
+        AddGroups(utCrossbowman, CROSSBOWS, MEN, 2);
+        AddGroups(utCatapult, Ord(aCatapults > 0), aCatapults, 3);
+      end;
       for I := 0 to gHands[0].UnitGroups.Count - 1 do
         if not gHands[0].UnitGroups[I].IsDead and not gHands[0].UnitGroups[I].InFight and (gHands[0].UnitGroups[I].UnitType in [utSwordFighter, utCrossbowman, utCatapult]) then
           GiveOrder(gHands[0].UnitGroups[I]);
@@ -653,7 +676,9 @@ begin
     if (firstBreach = 0) and (gTerrain.WallCount < pieces) then
       firstBreach := Tick;
   end;
-  TestMeasure('TSK %d: breach after %d ticks, taken after %d, %d soldiers lost', [aTown.Mission, firstBreach, Tick, gHands[0].Stats.GetWarriorsLost]);
+  machinesLost := gHands[0].Stats.GetUnitLostQty(utCatapult);
+  TestMeasure('TSK %d: breach after %d ticks, taken after %d, %d soldiers and %d catapults lost',
+              [aTown.Mission, firstBreach, Tick, Integer(gHands[0].Stats.GetWarriorsLost) - machinesLost, machinesLost]);
 
   if aTown.Mission = 18 then // The only enemy
   begin

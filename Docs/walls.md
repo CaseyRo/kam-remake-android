@@ -192,16 +192,16 @@ The castle of TSK 20 only attacks when 70 men are free, so its last two numbers 
   3 games. Such an army drops its task, but keeps its order: when the gate was open again, some groups stood there for up to 5 minutes more, until
   somebody else had destroyed their target.
 
-**The player can take every town, with and without siege weapons.** Averages of 5 seeds of the test `walls towns taken`: 96 sword fighters and 48 crossbowmen, a
-group that falls is replaced, from the first order until the stores, schools, barracks and soldiers of the town are gone. Its neighbours have no soldiers, except
-for hand 2 behind the fort of TSK 15:
+**The player can take every town, with and without siege weapons.** Averages of 5 seeds of the test `walls towns taken`: 96 sword fighters and 48 crossbowmen,
+filled up when half of them have fallen, from the first order until the stores, schools, barracks and soldiers of the town are gone. Its neighbours have no
+soldiers, except for hand 2 behind the fort of TSK 15:
 
-| Time and own men lost | No wall | With swords | And 3 catapults | First piece falls |
+| Time and own soldiers lost | No wall | With swords | And 3 catapults | First piece falls |
 |---|---|---|---|---|
-| TSK 12 | 2:53, 53 | 4:14, 55 | 4:47, 62 | after 50 s, with catapults 43 s |
-| TSK 15, the fort | 3:48, 111 | 7:25, 192 | 5:00, 123 | 64 s, 80 s |
-| TSK 18 | 9:09, 151 | 18:52, 220 | 13:46, 208 | 84 s with catapults |
-| TSK 20 | 3:21, 86 | 4:45, 81 | 4:00, 75 | 2:51, 81 s |
+| TSK 12 | 2:53, 53 | 4:15, 56 | 4:47, 62 | after 50 s, with catapults 43 s |
+| TSK 15, the fort | 3:50, 114 | 7:04, 180 | 4:43, 105 | 64 s, 80 s |
+| TSK 18, with 99 soldiers before the wall | 10:34, 147 | 16:24, 266 | 16:22, 256 | with catapults 4:40 |
+| TSK 20 | 3:06, 87 | 5:19, 82 | 3:44, 74 | 3:30, 81 s |
 
 - These times are from before walls had damage rules of their own, when a catapult needed 101 seconds for a piece. The test prints the new ones.
 - A breach of one piece is a trap, because everybody goes in one by one. With three pieces the army gets in.
