@@ -893,9 +893,20 @@ end;
 //They wait behind the soldiers at home, and stay at the enemy only as long as soldiers attack there
 procedure TKMGeneral.CheckMachines;
 var
+  attackedHouse: TKMHouse;
+
+  //The attack goes on at the house, or at a wall that keeps the soldiers out and can be far away from it
+  function GetDistanceToAttack(aMachines: TKMUnitGroup): Single;
+  begin
+    Result := KMLength(aMachines.Position, attackedHouse.Position);
+    if (gTerrain.WallCount > 0) and (aMachines.GetSoldiersObstacle <> nil) then
+      Result := Min(Result, KMLength(aMachines.Position, aMachines.GetSoldiersObstacle.Position));
+  end;
+
+var
   I: Integer;
   group, home: TKMUnitGroup;
-  attackedHouse, target: TKMHouse;
+  target: TKMHouse;
   enemy: TKMUnit;
   camp: TKMPointDir;
   hasCamp, isFighting: Boolean;
@@ -954,7 +965,7 @@ begin
     //The target is gone, but the attack goes on and we are closer to it than to our camp
     if (attackedHouse <> nil)
     and (group.Order = goNone)
-    and (not hasCamp or (KMLength(group.Position, attackedHouse.Position) < KMLength(group.Position, camp.Loc))) then
+    and (not hasCamp or (GetDistanceToAttack(group) < KMLength(group.Position, camp.Loc))) then
     begin
       target := FindMachinesTarget(attackedHouse.Position);
       if target <> nil then

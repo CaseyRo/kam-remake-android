@@ -89,7 +89,6 @@ type
     function IsRouteBarred(aMember: TKMUnitWarrior): Boolean;
     procedure SetObstacle(aObstacle: TKMHouse; const aSpot: TKMPoint);
     function FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMPoint): TKMHouse;
-    function GetSoldiersObstacle: TKMHouse;
     function LetsSoldiersPass: Boolean;
     function FindObstacle(aMember: TKMUnitWarrior): Boolean;
     function IsObstacleGone: Boolean;
@@ -141,6 +140,7 @@ type
     function IsAttackingHouse: Boolean; //Attacking house
     function IsAttackingUnit: Boolean;
     function IsAtObstacle: Boolean;
+    function GetSoldiersObstacle: TKMHouse;
     function IsBehindObstacle(const aFrom, aLoc: TKMPoint): Boolean;
     function AvoidsGates: Boolean;
     function IsIdleToAI(aOrderWalkKindSet: TKMOrderWalkKindSet = []): Boolean;
