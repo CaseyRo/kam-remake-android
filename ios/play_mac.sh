@@ -14,7 +14,8 @@ case "${1:-}" in
   start)
     stop; mkdir -p "$D"; D="$(cd "$D" && pwd)"; rm -rf "$D"/{data,Campaigns,Maps,MapsMP,Music,Sounds,Tutorials,home,shots,in,out.log} "$D/Modding graphics"
     mkdir -p "$D/home/Documents" "$D/shots"
-    for f in data Campaigns Maps MapsMP Music Sounds Tutorials; do ln -s "$APP/$f" "$D/$f"; done
+    for f in data Campaigns MapsMP Music Sounds Tutorials; do ln -s "$APP/$f" "$D/$f"; done
+    cp -c -R "$APP/Maps" "$D/Maps" # Own copy: the map editor saves here
     [ -z "${KAM_MOD:-}" ] || cp -c -R "$KAM_MOD" "$D/Modding graphics"
     if [ -n "${KAM_LANG:-}" ]; then
       s="$D/home/Documents/My Games/Knights and Merchants Remake"; mkdir -p "$s"
