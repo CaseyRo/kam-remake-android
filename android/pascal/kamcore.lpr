@@ -374,6 +374,7 @@ uses
   KM_AndroidWallToolTests,
   KM_AndroidWallTests,
   KM_AndroidWallPictures,
+  KM_AndroidWallAITests,
   KM_AndroidExports; // C API for the Android host
 
 exports
