@@ -610,23 +610,24 @@ end;
 
 destructor TKMTaskBuildWall.Destroy;
 begin
-  if fDemandSet then
+  if (fUnit <> nil) and fDemandSet then
     gHands[fUnit.Owner].Deliveries.Queue.RemDemand(fUnit);
 
   if fTileLockSet then
     gTerrain.UnlockTile(fLoc);
 
-  if fBuildID = -1 then
-    gHands[fUnit.Owner].Stats.HouseEnded(htWall)
-  else
-  // Yet unstarted. While the game exits some of the hands are gone, and CanAddField looks for the houses of all of them
-  if (gGame <> nil) and not gGame.IsExiting then
-    if gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWall) then
-      // Allow other workers to take this task
-      gHands[fUnit.Owner].Constructions.FieldworksList.ReOpenField(fBuildID)
+  if fUnit <> nil then
+    if fBuildID = -1 then
+      gHands[fUnit.Owner].Stats.HouseEnded(htWall)
     else
-      // This plan is not valid anymore
-      gHands[fUnit.Owner].Constructions.FieldworksList.CloseField(fBuildID);
+    // Yet unstarted. While the game exits some of the hands are gone, and CanAddField looks for the houses of all of them
+    if (gGame <> nil) and not gGame.IsExiting then
+      if gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWall) then
+        // Allow other workers to take this task
+        gHands[fUnit.Owner].Constructions.FieldworksList.ReOpenField(fBuildID)
+      else
+        // This plan is not valid anymore
+        gHands[fUnit.Owner].Constructions.FieldworksList.CloseField(fBuildID);
 
   inherited;
 end;
