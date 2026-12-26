@@ -213,6 +213,7 @@ type
     function CanAddHousePlan(const aLoc: TKMPoint; aHouseType: TKMHouseType): Boolean;
     function CanAddHousePlanAI(aX, aY: Word; aHouseType: TKMHouseType; aCheckInfluence: Boolean): Boolean;
     function GetWallCount: Integer;
+    function IsBelowPlannedEntrance(const aLoc: TKMPoint): Boolean;
 
     procedure AddFirstStorehouse(aEntrance: TKMPoint);
     procedure ResetChooseLocation;
@@ -1062,16 +1063,23 @@ begin
 end;
 
 
-// What a wall needs besides a suitable tile
-function TKMHand.CanAddWallPlan(const aLoc: TKMPoint): Boolean;
+// Will there be the entrance of a house of this player, or of an ally, right above the tile?
+function TKMHand.IsBelowPlannedEntrance(const aLoc: TKMPoint): Boolean;
 var
+  I: Integer;
   housePlan: TKMHousePlan;
 begin
-  Result := fLocks.HouseCanBuild(htWall) and (GetWallCount < WALLS_MAX);
+  Result := False;
+  for I := 0 to gHands.Count - 1 do
+    if (fAlliances[I] = atAlly) and gHands[I].Constructions.HousePlanList.TryGetPlan(KMPointAbove(aLoc), housePlan) then
+      Result := Result or (KMPoint(housePlan.Loc.X + gRes.Houses[housePlan.HouseType].EntranceOffsetX, housePlan.Loc.Y + 1) = aLoc);
+end;
 
-  // Not in front of the entrance of a planned house either
-  if Result and fConstructions.HousePlanList.TryGetPlan(KMPointAbove(aLoc), housePlan) then
-    Result := KMPointAdd(housePlan.Loc, KMPoint(gRes.Houses[housePlan.HouseType].EntranceOffsetX, 0)) <> KMPointAbove(aLoc);
+
+// What a wall needs besides a suitable tile
+function TKMHand.CanAddWallPlan(const aLoc: TKMPoint): Boolean;
+begin
+  Result := fLocks.HouseCanBuild(htWall) and (GetWallCount < WALLS_MAX) and not IsBelowPlannedEntrance(aLoc);
 end;
 
 
@@ -1212,6 +1220,10 @@ begin
       if fAlliances[J] = atAlly then
       begin
         if (gHands[J].fConstructions.FieldworksList.HasField(KMPoint(Tx,Ty)) <> ftNone) then
+          Exit;
+
+        //Entrance must not be behind a planned wall
+        if (HA[I,K] = 2) and (gHands[J].fConstructions.FieldworksList.HasField(KMPoint(Tx,Ty+1)) = ftWall) then
           Exit;
 
         //Surrounding tiles must not be a house

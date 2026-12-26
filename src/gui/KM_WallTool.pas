@@ -86,14 +86,12 @@ var
   function IsBelowEntrance: Boolean;
   var
     H: TKMHouse;
-    plan: TKMHousePlan;
   begin
     H := gHands.HousesHitTest(aLoc.X, aLoc.Y - 1);
     if H <> nil then
       Result := (H.HouseType <> htWall) and (H.PointBelowEntrance = aLoc)
     else
-      Result := hand.Constructions.HousePlanList.TryGetPlan(KMPointAbove(aLoc), plan)
-                and (KMPoint(plan.Loc.X + gRes.Houses[plan.HouseType].EntranceOffsetX, plan.Loc.Y + 1) = aLoc);
+      Result := hand.IsBelowPlannedEntrance(aLoc);
   end;
 
 begin
