@@ -1134,6 +1134,17 @@ begin
   until (shooter <> nil) and (shooter.Action is TKMUnitActionFight);
   Measure('first shot at a soldier after %d ticks', [fTicksDone - start]);
 
+  // When these are dead, the machines go on to the store as long as the soldiers attack it. A group that has fought gets the order to stand still
+  guards.KillGroup;
+  soldiers.OrderAttackHouse(gHands[0].FindHouse(htStore), True);
+  machines.OrderHalt(True);
+  start := fTicksDone;
+  while machines.Order <> goAttackHouse do
+  begin
+    Check(fTicksDone - start < REACTION, 'the machines go home after a fight, although the soldiers still attack', []);
+    Play(1);
+  end;
+
   // While the soldiers fight with others on the way, the machines do not turn around
   StartAttack;
   while soldiers.Order <> goAttackHouse do
