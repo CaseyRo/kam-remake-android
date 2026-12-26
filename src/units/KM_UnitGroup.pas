@@ -3,7 +3,7 @@ unit KM_UnitGroup;
 interface
 uses
   Generics.Collections,
-  KM_Defaults, KM_CommonClasses, KM_Points, KM_Houses, KM_Units,
+  KM_Defaults, KM_CommonClasses, KM_CommonTypes, KM_Points, KM_Houses, KM_Units,
   KM_UnitWarrior,
   KM_UnitGroupTypes,
   KM_HandEntity;
@@ -42,6 +42,7 @@ type
     fObstacleSpot: TKMPoint; //Those who can't do anything about it wait here
     fObstacleWalls: Integer; //Pieces of wall on the map. When one of them falls there may be a way
     fSearchTick: Cardinal; //We found a way without walls. Don't look for them again before this tick
+    fHelpTick: Cardinal; //When there was last somebody who can break the wall. Archers don't wait for him for ever
 
     //don't saved:
     fMapEdCount: Word;
@@ -84,11 +85,13 @@ type
     procedure CheckForFight;
     function IsOnAttack: Boolean;
     function GetOrderReach(aMember: TKMUnitWarrior): Single;
+    function GetTargetLoc(aMember: TKMUnitWarrior): TKMPoint;
     function CanReachTarget(aMember: TKMUnitWarrior): Boolean;
+    function HasShortWay(aMember: TKMUnitWarrior): Boolean;
     function FindWallOnRoute(aRoute: TKMPointList; aPos: Integer): Integer;
     function IsRouteBarred(aMember: TKMUnitWarrior): Boolean;
     procedure SetObstacle(aObstacle: TKMHouse; const aSpot: TKMPoint);
-    function FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMPoint): TKMHouse;
+    function FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMPoint; const aGround: TBooleanArray = nil): TKMHouse;
     function LetsSoldiersPass: Boolean;
     function FindObstacle(aMember: TKMUnitWarrior): Boolean;
     function IsObstacleGone: Boolean;
@@ -261,7 +264,7 @@ type
 implementation
 uses
   Classes, Math, SysUtils, Types, TypInfo,
-  KM_CommonTypes, KM_Entity,
+  KM_Entity,
   KM_Game, KM_GameParams, KM_GameUIDTracker,
   KM_Hand, KM_HandsCollection,
   KM_Terrain, KM_CommonUtils,
@@ -280,7 +283,10 @@ const
   OBSTACLE_TILES = 11 * 11; //Walls on these tiles around the obstacle belong to the same breach
   OBSTACLE_WAIT_DISTANCE = 6; //Archers wait so far away from it, out of reach of the towers behind the wall
   OBSTACLE_WAIT_RADIUS = 8; //Room for the armies that wait there
-  OBSTACLE_SEARCH_PACE = 300; //Ticks until we look for one again when there was none in the way
+  OBSTACLE_SEARCH_PACE = 300; //Ticks until we look again for the best way
+  OBSTACLE_LONG_WAY = 100; //Tiles of a detour that is not worth it, one man breaks a piece in that time. See AVOID_WALL_PENALTY
+  OBSTACLE_PATIENCE = 300; //Ticks for which archers wait before it when there is nobody who can break it. He may only be in a fight
+  OBSTACLE_SHORT_WALK = 20; //Steps from there to a piece of the same breach. Others can be close to it and still a long way off, behind rocks
   SALLY_DISTANCE = 10; //A gate opens when its soldiers are so close
   SALLY_TIME = 100; //Ticks for which it stays open, time to walk these 10 tiles
 
@@ -408,6 +414,7 @@ begin
   LoadStream.Read(fObstacleSpot);
   LoadStream.Read(fObstacleWalls);
   LoadStream.Read(fSearchTick);
+  LoadStream.Read(fHelpTick);
   LoadStream.Read(fTicker);
   LoadStream.Read(fTargetFollowTicker);
   LoadStream.Read(fTimeSinceHungryReminder);
@@ -497,6 +504,7 @@ begin
   SaveStream.Write(fObstacleSpot);
   SaveStream.Write(fObstacleWalls);
   SaveStream.Write(fSearchTick);
+  SaveStream.Write(fHelpTick);
   SaveStream.Write(fTicker);
   SaveStream.Write(fTargetFollowTicker);
   SaveStream.Write(fTimeSinceHungryReminder);
@@ -1069,6 +1077,18 @@ begin
 end;
 
 
+//The place where aMember will be when he gets there
+function TKMUnitGroup.GetTargetLoc(aMember: TKMUnitWarrior): TKMPoint;
+begin
+  case fOrder of
+    goAttackHouse:  Result := OrderTargetHouse.GetClosestCell(aMember.Position);
+    goAttackUnit:   Result := OrderTargetUnit.Position;
+  else
+    Result := fOrderLoc.Loc;
+  end;
+end;
+
+
 function TKMUnitGroup.CanReachTarget(aMember: TKMUnitWarrior): Boolean;
 begin
   case fOrder of
@@ -1077,6 +1097,16 @@ begin
   else
     Result := aMember.CanWalkTo(fOrderLoc.Loc, tpWalk, GetOrderReach(aMember));
   end;
+end;
+
+
+//Can he get there without a very long detour?
+function TKMUnitGroup.HasShortWay(aMember: TKMUnitWarrior): Boolean;
+begin
+  Result := CanReachTarget(aMember)
+            and (not (aMember.Action is TKMUnitActionWalkTo)
+                 or (TKMUnitActionWalkTo(aMember.Action).NodeList.Count - TKMUnitActionWalkTo(aMember.Action).NodePos
+                     <= KMLength(aMember.Position, GetTargetLoc(aMember)) + OBSTACLE_LONG_WAY));
 end;
 
 
@@ -1141,8 +1171,8 @@ end;
 
 
 //The wall of an enemy closest to aLoc that aMember can attack and that nobody attacks yet. In front of a wall there is room for one,
-//others who come for the same piece would only be in the way
-function TKMUnitGroup.FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMPoint): TKMHouse;
+//others who come for the same piece would only be in the way. aGround: where soldiers with hand weapons may stand for it
+function TKMUnitGroup.FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMPoint; const aGround: TBooleanArray = nil): TKMHouse;
 
   function IsTaken(aWall: TKMHouse): Boolean;
   var
@@ -1162,6 +1192,12 @@ function TKMUnitGroup.FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMP
       end;
   end;
 
+  function IsGroundBeside(const aPiece: TKMPoint): Boolean;
+  begin
+    Result := IsRanged or IsOnSide(aGround, KMGetPointInDir(aPiece, dirN)) or IsOnSide(aGround, KMGetPointInDir(aPiece, dirE))
+              or IsOnSide(aGround, KMGetPointInDir(aPiece, dirS)) or IsOnSide(aGround, KMGetPointInDir(aPiece, dirW));
+  end;
+
 var
   I: Integer;
   P: TKMPoint;
@@ -1174,7 +1210,7 @@ begin
   for I := 0 to OBSTACLE_TILES - 1 do
   begin
     P := GetPositionFromIndex(aLoc, I);
-    if not TKMHouseWall.IsBarrier(Owner, P.X, P.Y) or not aMember.CanWalkTo(P, tpWalk, range) then Continue;
+    if not TKMHouseWall.IsBarrier(Owner, P.X, P.Y) or not aMember.CanWalkTo(P, tpWalk, range) or not IsGroundBeside(P) then Continue;
 
     Result := gHands.HousesHitTest(P.X, P.Y);
     if not IsTaken(Result) then Exit;
@@ -1227,7 +1263,6 @@ function TKMUnitGroup.FindObstacle(aMember: TKMUnitWarrior): Boolean;
 var
   K: Integer;
   route: TKMPointList;
-  loc: TKMPoint;
 begin
   if gGame.PathfindingBreach.LastTick = gGameParams.Tick then
   begin
@@ -1235,16 +1270,9 @@ begin
     Exit(False);
   end;
 
-  case fOrder of
-    goAttackHouse:  loc := OrderTargetHouse.GetClosestCell(aMember.Position);
-    goAttackUnit:   loc := OrderTargetUnit.Position;
-  else
-    loc := fOrderLoc.Loc;
-  end;
-
   route := TKMPointList.Create;
   try
-    gGame.PathfindingBreach.Route_Make(Owner, aMember.Position, loc, GetOrderReach(aMember), OrderTargetHouse, route);
+    gGame.PathfindingBreach.Route_Make(Owner, aMember.Position, GetTargetLoc(aMember), GetOrderReach(aMember), OrderTargetHouse, route);
     K := FindWallOnRoute(route, 0);
     Result := K <> -1;
     if Result then
@@ -1315,9 +1343,11 @@ var
   isOwnGate, isFree, isNoWallLeft: Boolean;
   member: TKMUnitWarrior;
   wall: TKMHouse;
+  ground: TBooleanArray;
 begin
   isOwnGate := IsAllyTo(fObstacle);
   isNoWallLeft := False;
+  ground := nil;
 
   for I := 0 to Count - 1 do
   begin
@@ -1339,12 +1369,14 @@ begin
 
     //Leave those alone who are at work or on their way here, and those who got through before the way was cut
     if not isFree
-    and (not aIsNew or CanReachTarget(member) or ((member.OrderTargetHouse <> nil) and (member.OrderTargetHouse.HouseType = htWall))) then Continue;
+    and (not aIsNew or HasShortWay(member) or ((member.OrderTargetHouse <> nil) and (member.OrderTargetHouse.HouseType = htWall))) then Continue;
 
     wall := nil;
     if not isOwnGate and not member.IsRanged and not isNoWallLeft then
     begin
-      wall := FindWallToAttack(member, fObstacle.Position);
+      if ground = nil then
+        ground := GetSideOfWalls(fObstacleSpot, OBSTACLE_SHORT_WALK);
+      wall := FindWallToAttack(member, fObstacle.Position, ground);
       isNoWallLeft := wall = nil;
     end;
 
@@ -1375,10 +1407,35 @@ var
     end
     else
     //Who came to a gate while it was shut for a moment has dropped the order
-    if (cutOff = nil) and (fOrder = goAttackHouse) then
+    if fOrder = goAttackHouse then
       for I := 0 to Count - 1 do
-        if fMembers[I].IsIdle then
+        if fMembers[I].IsIdle and CanReachTarget(fMembers[I]) then
           fMembers[I].OrderAttackHouse(OrderTargetHouse);
+  end;
+
+  //Is there somebody in this attack who can break the wall?
+  function HasHelp: Boolean;
+  var
+    I: Integer;
+    G: TKMUnitGroup;
+  begin
+    Result := IsAllyTo(fObstacle) or CanDamageWalls;
+    for I := 0 to gHands[Owner].UnitGroups.Count - 1 do
+    begin
+      G := gHands[Owner].UnitGroups[I];
+      Result := Result or (not G.IsDead and G.IsOnAttack and G.CanDamageWalls);
+    end;
+  end;
+
+  procedure GoHome;
+  var
+    store: TKMHouse;
+  begin
+    store := gHands[Owner].FindHouse(htStore, Position);
+    if store <> nil then
+      OrderWalk(store.PointBelowEntrance, True, wtokAIGotoDefencePos) //The general finds a post for us when we are there
+    else
+      OrderNone;
   end;
 
   //They are no way for us, because they shut when we come close
@@ -1414,14 +1471,27 @@ begin
   //Some of us could be through already
   cutOff := nil;
   for I := 0 to Count - 1 do
-    if not CanReachTarget(fMembers[I]) or IsRouteBarred(fMembers[I]) then
+    if not HasShortWay(fMembers[I]) or IsRouteBarred(fMembers[I]) then
     begin
       cutOff := fMembers[I];
       Break;
     end;
 
   wall := GetSoldiersObstacle;
-  if (cutOff = nil) and (wall = nil) and LetsSoldiersPass then Exit(True);
+  if (cutOff = nil) and (wall = nil) and LetsSoldiersPass then
+  begin
+    //Meanwhile machines make the breach wider
+    if IsSiegeGroup(Self) and IsObstacleGone then
+    begin
+      wallBeside := FindWallToAttack(FlagBearer, fObstacle.Position);
+      if wallBeside <> nil then
+      begin
+        SetObstacle(wallBeside, fObstacleSpot);
+        DealWithObstacle(True);
+      end;
+    end;
+    Exit(True);
+  end;
 
   isNew := not IsAtObstacle or IsObstacleGone;
 
@@ -1437,11 +1507,11 @@ begin
     end
     else
     begin
-      //The wall is broken, but the way that is free now could still lead through a gate
-      if (cutOff = nil) and IsAtObstacle and HaveEnemiesOpenGates then
+      //The wall is broken, but the way that is free now could still lead through a gate, or be so long that it is faster to break the next piece
+      if (cutOff = nil) and IsAtObstacle and not IsAllyTo(fObstacle) then
         cutOff := FlagBearer;
 
-      if (cutOff = nil) or (gGameParams.Tick < fSearchTick) or not FindObstacle(cutOff) then
+      if (cutOff = nil) or ((gGameParams.Tick < fSearchTick) and not IsAtObstacle) or not FindObstacle(cutOff) then
       begin
         Result := (cutOff <> nil) and (fSearchTick = gGameParams.Tick + 1); //It is our turn in the next tick
         if not Result then
@@ -1451,9 +1521,23 @@ begin
     end;
   end
   else
-  if (cutOff = nil) and (wall = nil) and not HaveEnemiesOpenGates then
+  if (cutOff = nil) and (wall = nil) and not HaveEnemiesOpenGates and (IsAllyTo(fObstacle) or (gGameParams.Tick >= fSearchTick)) then
+    //There is a way, but perhaps only a very long one. Then we go on here
+    if not IsAllyTo(fObstacle) and FindObstacle(FlagBearer) then
+      fSearchTick := gGameParams.Tick + OBSTACLE_SEARCH_PACE
+    else
+    if fSearchTick <> gGameParams.Tick + 1 then
+    begin
+      CarryOn;
+      Exit;
+    end;
+
+  if isNew or HasHelp then
+    fHelpTick := gGameParams.Tick
+  else
+  if gGameParams.Tick > fHelpTick + OBSTACLE_PATIENCE then
   begin
-    CarryOn;
+    GoHome;
     Exit;
   end;
 

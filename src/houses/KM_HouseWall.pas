@@ -66,6 +66,7 @@ type
 
 
 function IsOnSide(const aSide: TBooleanArray; const aLoc: TKMPoint): Boolean;
+function GetSideOfWalls(const aFrom: TKMPoint; aMaxSteps: Integer = MaxInt): TBooleanArray;
 
 
 implementation
@@ -272,10 +273,10 @@ begin
 end;
 
 
-// All tiles to which somebody gets from here while every gate is shut: his side of the walls
-function GetSideOfWalls(const aFrom: TKMPoint): TBooleanArray;
+// All tiles to which somebody gets from here while every gate is shut: his side of the walls. Or only what he reaches with so many steps
+function GetSideOfWalls(const aFrom: TKMPoint; aMaxSteps: Integer = MaxInt): TBooleanArray;
 var
-  first, last: Integer;
+  first, last, step, stepLast: Integer;
   dir: TKMDirection;
   P: TKMPoint;
   tiles: TKMPointArray;
@@ -296,13 +297,20 @@ begin
   first := 0;
   last := -1;
   Visit(aFrom);
-  while first <= last do
+  step := 0;
+  stepLast := last;
+  while (first <= last) and (step < aMaxSteps) do
   begin
     for dir := dirN to dirNW do
     begin
       P := KMGetPointInDir(tiles[first], dir);
       if gTerrain.CanWalkDiagonally(tiles[first], P.X, P.Y) then
         Visit(P);
+    end;
+    if first = stepLast then
+    begin
+      Inc(step);
+      stepLast := last;
     end;
     Inc(first);
   end;
