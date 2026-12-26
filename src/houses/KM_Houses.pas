@@ -135,7 +135,6 @@ type
     fWareOut: array [1..4] of Word; //Resource count in output
     fWareOrder: array [1..4] of Word; //If HousePlaceOrders=True then here are production orders
     fWareOutPool: array[0..19] of Byte;
-    fLastOrderProduced: Byte;
 //    fWareOrderDesired: array [1..4] of Single;
 
     fIsOnSnow: Boolean;
@@ -168,6 +167,7 @@ type
     procedure ShowMsg(aTextID: Integer);
   protected
     fBuildState: TKMHouseBuildState; // = (hbsGlyph, hbsNoGlyph, hbsWood, hbsStone, hbsDone);
+    fLastOrderProduced: Byte;
     FlagAnimStep: Cardinal; //Used for Flags and Burning animation
     //WorkAnimStep: Cardinal; //Used for Work and etc.. which is not in sync with Flags
     procedure Activate(aWasBuilt: Boolean); virtual;
@@ -181,6 +181,7 @@ type
     procedure SetWareOut(aI: Byte; aValue: Word); virtual;
     procedure SetBuildingRepair(aValue: Boolean);
     procedure SetWareOrder(aId: Byte; aValue: Integer); virtual;
+    function CanProduceOrder(aId: Byte): Boolean; virtual;
     procedure SetNewDeliveryMode(aValue: TKMDeliveryMode); virtual;
     procedure CheckTakeOutDeliveryMode; virtual;
     function GetDeliveryModeForCheck(aImmediate: Boolean): TKMDeliveryMode;
@@ -298,7 +299,7 @@ type
 
     function CheckWareIn(aWare: TKMWareType): Word; virtual;
     function CheckWareOut(aWare: TKMWareType): Word; virtual;
-    function PickOrder: Byte; virtual;
+    function PickOrder: Byte;
     function CheckResToBuild: Boolean;
     function GetMaxInWare: Word;
     procedure WareAddToIn(aWare: TKMWareType; aCount: Integer = 1; aFromStaticScript: Boolean = False); virtual; //override for School and etc..
@@ -1570,13 +1571,27 @@ begin
 end;
 
 
+//Can the house start on this order right now?
+function TKMHouse.CanProduceOrder(aId: Byte): Boolean;
+var
+  ware: TKMWareType;
+begin
+  ware := gRes.Houses[fType].WareOutput[aId];
+  Result := (WareOrder[aId] > 0) //Player has ordered some of this
+            and (CheckWareOut(ware) < MAX_WARES_IN_HOUSE) //Output of this is not full
+            //Check we have wares to produce this weapon. If both are the same type check > 1 not > 0
+            and ((WARFARE_COSTS[ware,1] <> WARFARE_COSTS[ware,2]) or (CheckWareIn(WARFARE_COSTS[ware,1]) > 1))
+            and ((WARFARE_COSTS[ware,1] = wtNone) or (CheckWareIn(WARFARE_COSTS[ware,1]) > 0))
+            and ((WARFARE_COSTS[ware,2] = wtNone) or (CheckWareIn(WARFARE_COSTS[ware,2]) > 0));
+end;
+
+
 //Select order we will be making
 //Order picking in sequential, so that if orders for 1st = 6 and for 2nd = 2
 //then the production will go like so: 12121111
 function TKMHouse.PickOrder: Byte;
 var
   I, resI: Integer;
-  ware: TKMWareType;
 //  BestBid: Single;
 //  TotalLeft: Integer;
 //  LeftRatio: array [1..4] of Single;
@@ -1587,13 +1602,7 @@ begin
     for I := 0 to 3 do
     begin
       resI := ((fLastOrderProduced + I) mod 4) + 1; //1..4
-      ware := gRes.Houses[fType].WareOutput[resI];
-      if (WareOrder[resI] > 0) //Player has ordered some of this
-      and (CheckWareOut(ware) < MAX_WARES_IN_HOUSE) //Output of this is not full
-      //Check we have wares to produce this weapon. If both are the same type check > 1 not > 0
-      and ((WARFARE_COSTS[ware,1] <> WARFARE_COSTS[ware,2]) or (CheckWareIn(WARFARE_COSTS[ware,1]) > 1))
-      and ((WARFARE_COSTS[ware,1] = wtNone) or (CheckWareIn(WARFARE_COSTS[ware,1]) > 0))
-      and ((WARFARE_COSTS[ware,2] = wtNone) or (CheckWareIn(WARFARE_COSTS[ware,2]) > 0)) then
+      if CanProduceOrder(resI) then
       begin
         Result := resI;
         fLastOrderProduced := resI;
@@ -2107,7 +2116,8 @@ begin
     htWeaponWorkshop:if (work = haWork2)and(step in [1,10,19]) then gSoundPlayer.Play(sfxSaw, fPosition)
                       else if (work = haWork3)and(step in [10,21]) then gSoundPlayer.Play(sfxCarpenterHammer, fPosition)
                       else if (work = haWork4)and(step in [2,13]) then gSoundPlayer.Play(sfxCarpenterHammer, fPosition);
-    htArmorWorkshop: if (work = haWork2)and(step in [3,13,23]) then gSoundPlayer.Play(sfxSaw, fPosition)
+    htArmorWorkshop,
+    htSiegeWorkshop: if (work = haWork2)and(step in [3,13,23]) then gSoundPlayer.Play(sfxSaw, fPosition)
                       else if (work = haWork3)and(step in [17,28]) then gSoundPlayer.Play(sfxCarpenterHammer, fPosition)
                       else if (work = haWork4)and(step in [10,20]) then gSoundPlayer.Play(sfxCarpenterHammer, fPosition);
     htTannery:       if (work = haWork2)and(step = 5) then gSoundPlayer.Play(sfxLeather, fPosition,True,0.8);

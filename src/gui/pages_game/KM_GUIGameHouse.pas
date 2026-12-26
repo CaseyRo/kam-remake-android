@@ -5,7 +5,7 @@ uses
   StrUtils, SysUtils, Math, Classes,
   KM_Controls, KM_ControlsBase, KM_ControlsProgressBar, KM_ControlsSwitch, KM_ControlsWaresRow,
   KM_CommonClasses, KM_CommonTypes, KM_Pics,
-  KM_InterfaceGame, KM_Houses, KM_HouseMarket;
+  KM_InterfaceGame, KM_Houses, KM_HouseMarket, KM_HouseSiegeWorkshop;
 
 
 type
@@ -59,6 +59,7 @@ type
     procedure ShowCommonDemand(aHouse: TKMHouse; Base: Integer; var Line: Integer; var RowRes: Integer);
     procedure ShowCommonOutput(aHouse: TKMHouse; Base: Integer; var Line: Integer; var RowRes: Integer);
     procedure ShowCommonOrders(aHouse: TKMHouse; Base: Integer; var Line: Integer; var RowRes: Integer);
+    procedure ShowSiegeOrders(aHouse: TKMHouseSiegeWorkshop; Base, Line: Integer);
     procedure ShowTownHall(aHouse: TKMHouse);
     procedure ShowArmorWorkshop(aHouse: TKMHouse);
 
@@ -85,6 +86,7 @@ type
       WareOrderRow_Order: array [1..4] of TKMWareOrderRow; //3 bars is the maximum
       CostsRow_Costs: array [1..4] of TKMCostsRow; //3 bars is the maximum
       Label_DepletedMsg: TKMLabel;
+      PercentBar_SiegeWork: TKMPercentBar;
 
     Panel_HouseMarket: TKMPanel;
       Button_Market: array [0..STORE_RES_COUNT-1] of TKMButtonFlat;
@@ -250,6 +252,8 @@ begin
         Label_DepletedMsg.WordWrap := True;
         Label_DepletedMsg.Hide;
       end;
+
+      PercentBar_SiegeWork := TKMPercentBar.Create(Panel_House_Common, 0, 0, TB_WIDTH, 20);
 
   Create_HouseMarket;
   Create_HouseStore;
@@ -752,7 +756,10 @@ begin
     ShowCommonOutput(aHouse, base, line, rowRes);
 
     //Show Orders
-    ShowCommonOrders(aHouse, base, line, rowRes);
+    if (aHouse is TKMHouseSiegeWorkshop) and gHands[aHouse.Owner].Locks.SiegeAllowed then
+      ShowSiegeOrders(TKMHouseSiegeWorkshop(aHouse), base, line)
+    else
+      ShowCommonOrders(aHouse, base, line, rowRes);
 
     Panel_House_Common.Show;
   end;
@@ -863,6 +870,7 @@ begin
       begin
         CostsRow_Costs[I].Caption := gRes.Wares[W].Title;
         CostsRow_Costs[I].RX := rxGui;
+        CostsRow_Costs[I].Count := 0;
         //Hide the icons when they are not used
         if WARFARE_COSTS[W, 1] = wtNone then
           CostsRow_Costs[I].TexID1 := 0
@@ -879,6 +887,55 @@ begin
         Inc(Line);
       end;
     end;
+  end;
+end;
+
+
+// Orders of the Siege workshop. Its machines are units: they are never in stock, but take long enough to show the progress
+procedure TKMGUIGameHouse.ShowSiegeOrders(aHouse: TKMHouseSiegeWorkshop; Base, Line: Integer);
+const
+  COST_WARES: array [1..2] of TKMWareType = (wtTimber, wtIron);
+var
+  I: Integer;
+  UT: TKMUnitType;
+begin
+  Label_Common_Offer.Show;
+  Label_Common_Offer.Caption := gResTexts[TX_HOUSE_DELIVERS] + '(x1):';
+  Label_Common_Offer.Top := Base + Line * LINE_HEIGHT + 6;
+  Inc(Line);
+  for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
+  begin
+    UT := SIEGE_WORKSHOP_ORDER[I];
+    WareOrderRow_Order[I].WareRow.Caption := gRes.Units[UT].GUIName;
+    WareOrderRow_Order[I].Hint := gRes.Units[UT].GUIName;
+    WareOrderRow_Order[I].WareRow.WareCount := 0;
+    WareOrderRow_Order[I].OrderCount := aHouse.WareOrder[I];
+    WareOrderRow_Order[I].Enabled := not gHands[aHouse.Owner].Locks.GetUnitBlocked(UT);
+    WareOrderRow_Order[I].Show;
+    WareOrderRow_Order[I].Top := Base + Line * LINE_HEIGHT;
+    Inc(Line);
+  end;
+
+  PercentBar_SiegeWork.Visible := aHouse.MachineInWork <> utNone;
+  if PercentBar_SiegeWork.Visible then
+  begin
+    PercentBar_SiegeWork.Caption := gRes.Units[aHouse.MachineInWork].GUIName;
+    PercentBar_SiegeWork.Position := aHouse.GetWorkProgress;
+    PercentBar_SiegeWork.Top := Base + Line * LINE_HEIGHT;
+  end;
+  Inc(Line);
+
+  Label_Common_Costs.Show;
+  Label_Common_Costs.Top := Base + Line * LINE_HEIGHT + 2;
+  Inc(Line);
+  for I := Low(COST_WARES) to High(COST_WARES) do // Both machines cost the same
+  begin
+    CostsRow_Costs[I].Caption := gRes.Wares[COST_WARES[I]].Title;
+    CostsRow_Costs[I].TexID1 := gRes.Wares[COST_WARES[I]].GUIIcon;
+    CostsRow_Costs[I].Count := SIEGE_MACHINE_COST;
+    CostsRow_Costs[I].Show;
+    CostsRow_Costs[I].Top := Base + Line * LINE_HEIGHT - 2*I - 6;
+    Inc(Line);
   end;
 end;
 

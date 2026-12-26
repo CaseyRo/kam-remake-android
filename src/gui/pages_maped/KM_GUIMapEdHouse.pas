@@ -19,6 +19,7 @@ type
     procedure Create_Barracks;
     procedure Create_TownHall;
     procedure Create_Woodcutters;
+    procedure Create_SiegeWorkshop;
 
     procedure HouseChange(Sender: TObject; const aValue: Integer);
     procedure HouseHealthChange(Sender: TObject; Shift: TShiftState);
@@ -35,6 +36,7 @@ type
     procedure BarracksRefresh;
     procedure TownHallRefresh;
     procedure WoodcuttersRefresh;
+    procedure SiegeWorkshopRefresh;
     procedure StoreRefresh;
 
     procedure BarracksSelectWare(Sender: TObject);
@@ -67,6 +69,9 @@ type
 
     Panel_HouseWoodcutters: TKMPanel;
       Button_Woodcutters_CuttingPoint: TKMButtonFlat;
+
+    Panel_HouseSiegeWorkshop: TKMPanel;
+      Button_SiegeWorkshop_RallyPoint: TKMButtonFlat;
 
     Panel_HouseStore: TKMPanel;
       Button_Store: array [1..STORE_RES_COUNT] of TKMButtonFlat;
@@ -121,6 +126,7 @@ begin
   Create_Barracks;
   Create_TownHall;
   Create_Woodcutters;
+  Create_SiegeWorkshop;
 end;
 
 
@@ -217,6 +223,17 @@ begin
 end;
 
 
+procedure TKMMapEdHouse.Create_SiegeWorkshop;
+begin
+  Panel_HouseSiegeWorkshop := TKMPanel.Create(Panel_House,0,165,Panel_House.Width,40); // Below the wares it needs
+    Button_SiegeWorkshop_RallyPoint := TKMButtonFlat.Create(Panel_HouseSiegeWorkshop, 0, 0, Panel_HouseSiegeWorkshop.Width, 22, 0);
+    Button_SiegeWorkshop_RallyPoint.CapOffsetY := -11;
+    Button_SiegeWorkshop_RallyPoint.Caption := gResTexts[TX_HOUSES_RALLY_POINT];
+    Button_SiegeWorkshop_RallyPoint.Hint := Format(gResTexts[TX_MAPED_RALLY_POINT_HINT], [gRes.Houses[htSiegeWorkshop].HouseName]);
+    Button_SiegeWorkshop_RallyPoint.OnClick := SetRallyPointClick;
+end;
+
+
 {Barracks page}
 procedure TKMMapEdHouse.Create_Barracks;
 var
@@ -307,6 +324,7 @@ begin
       htBarracks:    Button_Barracks_RallyPoint.Down := (gCursor.Mode = cmMarkers) and (gCursor.Tag1 = MARKER_RALLY_POINT);
       htTownHall:    Button_TownHall_RallyPoint.Down := (gCursor.Mode = cmMarkers) and (gCursor.Tag1 = MARKER_RALLY_POINT);
       htWoodcutters: Button_Woodcutters_CuttingPoint.Down := (gCursor.Mode = cmMarkers) and (gCursor.Tag1 = MARKER_RALLY_POINT);
+      htSiegeWorkshop: SiegeWorkshopRefresh;
     end;
 end;
 
@@ -436,6 +454,11 @@ begin
                       Panel_HouseWoodcutters.Show;
                       WoodcuttersRefresh;
                     end;
+    htSiegeWorkshop:
+                    begin
+                      Panel_HouseSiegeWorkshop.Show;
+                      SiegeWorkshopRefresh;
+                    end;
   else
     Panel_HouseWoodcutters.Hide;
     Panel_House.Show;
@@ -515,6 +538,12 @@ end;
 procedure TKMMapEdHouse.WoodcuttersRefresh;
 begin
   Button_Woodcutters_CuttingPoint.Down := (gCursor.Mode = cmMarkers) and (gCursor.Tag1 = MARKER_RALLY_POINT);
+end;
+
+
+procedure TKMMapEdHouse.SiegeWorkshopRefresh;
+begin
+  Button_SiegeWorkshop_RallyPoint.Down := (gCursor.Mode = cmMarkers) and (gCursor.Tag1 = MARKER_RALLY_POINT);
 end;
 
 
@@ -629,7 +658,8 @@ var
 begin
   if (Sender <> Button_Barracks_RallyPoint)
   and (Sender <> Button_TownHall_RallyPoint)
-  and (Sender <> Button_Woodcutters_CuttingPoint) then
+  and (Sender <> Button_Woodcutters_CuttingPoint)
+  and (Sender <> Button_SiegeWorkshop_RallyPoint) then
     Exit;
 
   btn := TKMButtonFlat(Sender);

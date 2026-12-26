@@ -279,7 +279,7 @@ end;
 
 function TKMGUIGameSpectatorItemLineCustomBuildings.GetTagCount: Integer;
 begin
-  Result := HOUSES_CNT - 1; //-1 for htSiegeWorkshop
+  Result := GUI_HOUSE_COUNT;
 end;
 
 

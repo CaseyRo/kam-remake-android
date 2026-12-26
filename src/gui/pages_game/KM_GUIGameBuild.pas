@@ -203,6 +203,10 @@ var
   I: Integer;
 begin
   for I := 1 to GUI_HOUSE_COUNT do
+    if GUIHouseOrder[I] = htSiegeWorkshop then
+      Button_Build[I].Visible := gMySpectator.Hand.Locks.SiegeAllowed; // Elsewhere there is no such house at all
+
+  for I := 1 to GUI_HOUSE_COUNT do
   if GUIHouseOrder[I] <> htNone then
   if gMySpectator.Hand.Locks.HouseCanBuild(GUIHouseOrder[I]) then
   begin

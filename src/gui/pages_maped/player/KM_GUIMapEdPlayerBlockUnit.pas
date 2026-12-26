@@ -4,7 +4,7 @@ interface
 uses
   Classes,
   KM_Controls, KM_ControlsBase,
-  KM_Pics, KM_InterfaceGame;
+  KM_Pics, KM_InterfaceGame, KM_HouseSiegeWorkshop;
 
 type
   TKMMapEdPlayerBlockUnit = class
@@ -12,17 +12,21 @@ type
     procedure Player_BlockUnitClick(Sender: TObject; Shift: TShiftState);
     procedure Player_BlockBarracksWarriorsClick(Sender: TObject; Shift: TShiftState);
     procedure Player_BlockTHWarriorsClick(Sender: TObject; Shift: TShiftState);
+    procedure Player_BlockMachinesClick(Sender: TObject; Shift: TShiftState);
     procedure Player_BlockUnitRefresh;
     procedure Player_BlockBarracksWarriorsRefresh;
     procedure Player_BlockTHWarriorsRefresh;
+    procedure Player_BlockMachinesRefresh;
   protected
     Panel_BlockUnit: TKMPanel;
     Button_BlockUnit: array [0..13] of TKMButtonFlat;
     Button_BlockBarracksWarriors: array [0..High(Barracks_Order)] of TKMButtonFlat;
     Button_BlockTHWarriors: array [0..High(TownHall_Order)] of TKMButtonFlat;
+    Button_BlockMachines: array [Low(SIEGE_WORKSHOP_ORDER)..High(SIEGE_WORKSHOP_ORDER)] of TKMButtonFlat;
     Image_BlockUnit: array [0..13] of TKMImage;
     Image_BlockBarracksWarriors: array[0..High(Barracks_Order)] of TKMImage;
     Image_BlockTHWarriors: array[0..High(TownHall_Order)] of TKMImage;
+    Image_BlockMachines: array[Low(SIEGE_WORKSHOP_ORDER)..High(SIEGE_WORKSHOP_ORDER)] of TKMImage;
   public
     constructor Create(aParent: TKMPanel);
     procedure Show;
@@ -36,7 +40,7 @@ implementation
 uses
   KM_HandsCollection,
   KM_RenderUI,
-  KM_Resource, KM_ResTexts, KM_ResUnits, KM_ResFonts, KM_ResTypes,
+  KM_Resource, KM_ResTexts, KM_ResUnits, KM_ResHouses, KM_ResFonts, KM_ResTypes,
   KM_Defaults;
 
 
@@ -85,6 +89,18 @@ begin
     Image_BlockTHWarriors[I].Hitable := False;
     Image_BlockTHWarriors[I].ImageCenter;
   end;
+
+  TKMLabel.Create(Panel_BlockUnit, 9, 307, Panel_BlockUnit.Width - 9, 0, gRes.Houses[htSiegeWorkshop].HouseName + ':', fntMetal, taLeft);
+  for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
+  begin
+    Button_BlockMachines[I] := TKMButtonFlat.Create(Panel_BlockUnit, 9 + (I - 1)*37, 327, 33, 33, gRes.Units[SIEGE_WORKSHOP_ORDER[I]].GUIIcon, rxGui);
+    Button_BlockMachines[I].Hint := gRes.Units[SIEGE_WORKSHOP_ORDER[I]].GUIName;
+    Button_BlockMachines[I].Tag := I;
+    Button_BlockMachines[I].OnClickShift := Player_BlockMachinesClick;
+    Image_BlockMachines[I] := TKMImage.Create(Panel_BlockUnit, 9 + (I - 1)*37 + 15, 327 + 15, 16, 16, 0, rxGuiMain);
+    Image_BlockMachines[I].Hitable := False;
+    Image_BlockMachines[I].ImageCenter;
+  end;
 end;
 
 
@@ -127,6 +143,18 @@ begin
   gMySpectator.Hand.Locks.SetUnitBlocked(not gMySpectator.Hand.Locks.GetUnitBlocked(W, True), W, True);
 
   Player_BlockTHWarriorsRefresh;
+end;
+
+
+procedure TKMMapEdPlayerBlockUnit.Player_BlockMachinesClick(Sender: TObject; Shift: TShiftState);
+var
+  U: TKMUnitType;
+begin
+  U := SIEGE_WORKSHOP_ORDER[TKMButtonFlat(Sender).Tag];
+
+  gMySpectator.Hand.Locks.SetUnitBlocked(not gMySpectator.Hand.Locks.GetUnitBlocked(U), U);
+
+  Player_BlockMachinesRefresh;
 end;
 
 
@@ -190,6 +218,18 @@ begin
 end;
 
 
+procedure TKMMapEdPlayerBlockUnit.Player_BlockMachinesRefresh;
+var
+  I: Integer;
+begin
+  for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
+    if gMySpectator.Hand.Locks.GetUnitBlocked(SIEGE_WORKSHOP_ORDER[I]) then
+      Image_BlockMachines[I].TexID := 32
+    else
+      Image_BlockMachines[I].TexID := 0;
+end;
+
+
 procedure TKMMapEdPlayerBlockUnit.UpdatePlayerColor;
 var
   I: Integer;
@@ -211,6 +251,7 @@ begin
   Player_BlockUnitRefresh;
   Player_BlockBarracksWarriorsRefresh;
   Player_BlockTHWarriorsRefresh;
+  Player_BlockMachinesRefresh;
   Panel_BlockUnit.Show;
 end;
 

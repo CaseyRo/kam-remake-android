@@ -1489,6 +1489,14 @@ begin
 end;
 
 
+// A machine takes its 5 timber and 5 iron at once, while the smithies and workshops use up one or two at a time. If the wares it already has
+// counted against the Siege workshop as they do for other houses, it would never see the last ones as long as the others have work
+function IsCollectingForMachine(aHouse: TKMHouse): Boolean;
+begin
+  Result := (aHouse.HouseType = htSiegeWorkshop) and (aHouse.WareOrder[1] + aHouse.WareOrder[2] > 0);
+end;
+
+
 //Calc bid cost between offer object (house, serf) and demand object (house, unit - worker or warrior)
 function TKMDeliveries.TryCalculateBidBasic(aCalcKind: TKMDeliveryCalcKind; aOfferPos: TKMPoint; aOfferCnt: Cardinal; aOfferHouseType: TKMHouseType;
                                             aOwner: TKMHandID; var aBidBasicCost: TKMDeliveryBid; aSerf: TKMUnitSerf = nil;
@@ -1517,7 +1525,8 @@ begin
     if fDemand[dWT,iD].Loc_House.IsComplete
       and (gRes.Houses[fDemand[dWT,iD].Loc_House.HouseType].DoesOrders or (fDemand[dWT,iD].Loc_House.HouseType = htIronSmithy))
       and (aOfferCnt <= 2) //Little resources to share around
-      and (fDemand[dWT,iD].Loc_House.CheckWareIn(dWT) <= 1) then //Few resources already delivered
+      and ((fDemand[dWT,iD].Loc_House.CheckWareIn(dWT) <= 1) //Few resources already delivered
+           or IsCollectingForMachine(fDemand[dWT,iD].Loc_House)) then
     begin
       if aCalcKind = dckAccurate then
         Exit;
@@ -1616,7 +1625,12 @@ begin
       and (dWT <> wtAll)
       and (dWT <> wtWarfare) //Except Barracks and Store, where supply doesn't matter or matter less
       and (fDemand[dWT,iD].Loc_House.HouseType <> htTownHall) then //Except TownHall as well, where supply doesn't matter or matter less
-      aBidCost.IncAddition(20 * fDemand[dWT,iD].Loc_House.CheckWareIn(dWT));
+      if IsCollectingForMachine(fDemand[dWT,iD].Loc_House) then
+        //Like an empty house, only a little better with every ware: with fewer demands left it has fewer chances among equal bids.
+        //So it gets about the same share of scarce wares as a smithy
+        aBidCost.IncAddition(-0.5 * fDemand[dWT,iD].Loc_House.CheckWareIn(dWT))
+      else
+        aBidCost.IncAddition(20 * fDemand[dWT,iD].Loc_House.CheckWareIn(dWT));
 
     if (fDemand[dWT,iD].Loc_House <> nil)
       and (fDemand[dWT,iD].Loc_House.HouseType = htTownHall) then

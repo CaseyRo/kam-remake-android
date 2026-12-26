@@ -55,7 +55,7 @@ type
 implementation
 uses
   SysUtils,
-  KM_ResUnits, KM_Houses, KM_HouseWoodcutters,
+  KM_ResUnits, KM_Houses, KM_HouseWoodcutters, KM_HouseSiegeWorkshop,
   KM_ResHouses,
   KM_Terrain,
   KM_Resource, KM_CommonUtils;
@@ -447,6 +447,19 @@ begin
                           SubActAdd(haWork4,1);
                         end;
                         SubActAdd(haWork5,1);
+                        fIssued := True;
+                      end else
+
+                      if aHome = htSiegeWorkshop then
+                      begin
+                        ResourcePlan(wtTimber,SIEGE_MACHINE_COST,wtIron,SIEGE_MACHINE_COST,wtNone); //The workshop knows which machine it is
+                        //84 sec. The original has 80 sec here and 31 .. 40 sec for the weapon workshops and smithies (WorkerWork in houses.dat)
+                        for I := 0 to 6 do
+                        begin
+                          SubActAdd(haWork2,2);
+                          SubActAdd(haWork3,1);
+                          SubActAdd(haWork4,1);
+                        end;
                         fIssued := True;
                       end;
     utBaker:         if aHome = htMill then

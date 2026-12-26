@@ -3,7 +3,7 @@ unit KM_HouseSiegeWorkshop;
 interface
 uses
   KM_Defaults,
-  KM_Houses;
+  KM_Houses, KM_ResTypes;
 
 const
   // What WareOrder[1] and WareOrder[2] of the workshop stand for
@@ -15,8 +15,11 @@ type
   // Builds siege machines to order and sends them to its rally point
   // A machine is a unit, not a ware, so the workshop has nothing in its output
   TKMHouseSiegeWorkshop = class(TKMHouseWFlagPoint)
+  protected
+    function CanProduceOrder(aId: Byte): Boolean; override;
   public
-    function PickOrder: Byte; override;
+    function MachineInWork: TKMUnitType;
+    function GetWorkProgress: Single;
     procedure ReleaseMachine(aUnitType: TKMUnitType);
   end;
 
@@ -24,14 +27,40 @@ type
 implementation
 uses
   KM_Hand, KM_HandsCollection,
-  KM_UnitWarrior;
+  KM_Units, KM_UnitWarrior, KM_UnitTaskMining;
 
 
 { TKMHouseSiegeWorkshop }
-//todo -cPractical: Pick an order and let the worker build it
-function TKMHouseSiegeWorkshop.PickOrder: Byte;
+function TKMHouseSiegeWorkshop.CanProduceOrder(aId: Byte): Boolean;
 begin
-  Result := 0;
+  Result := (aId <= High(SIEGE_WORKSHOP_ORDER))
+            and (WareOrder[aId] > 0)
+            and gHands[Owner].Locks.SiegeAllowed
+            and not gHands[Owner].Locks.GetUnitBlocked(SIEGE_WORKSHOP_ORDER[aId])
+            // Serfs could carry a ware away before the carpenter gets to take all of them
+            and (DeliveryMode <> dmTakeOut)
+            and (CheckWareIn(wtTimber) >= SIEGE_MACHINE_COST)
+            and (CheckWareIn(wtIron) >= SIEGE_MACHINE_COST);
+end;
+
+
+// The machine that the carpenter is building, if any
+function TKMHouseSiegeWorkshop.MachineInWork: TKMUnitType;
+begin
+  if GetState = hstWork then
+    Result := SIEGE_WORKSHOP_ORDER[fLastOrderProduced]
+  else
+    Result := utNone;
+end;
+
+
+// How far the machine in work is, from 0 to 1
+function TKMHouseSiegeWorkshop.GetWorkProgress: Single;
+begin
+  if HasWorker and (TKMUnit(Worker).Task is TKMTaskMining) then
+    Result := TKMTaskMining(TKMUnit(Worker).Task).GetWorkProgress
+  else
+    Result := 0;
 end;
 
 
