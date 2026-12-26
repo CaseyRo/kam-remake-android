@@ -369,6 +369,7 @@ uses
   KM_MethodParserParams,
 
   KM_AndroidWallTests,
+  KM_AndroidWallPictures,
   KM_AndroidExports; // C API for the Android host
 
 exports
