@@ -160,7 +160,7 @@ both. It runs for his groups that have the order to attack a house or soldiers, 
   a gate that is held open is a way like any other.
 - **One man per piece**, on the pieces up to 5 tiles away from the first one on their way. Who finds none waits 6 tiles before the wall.
 - **Archers wait there, too**, because they can't harm a wall, and shoot at everybody they see from there.
-- **Siege machines** shoot at a piece beside the soldiers, whose rocks would hit them. They also help when they could already shoot at their own target.
+- **Siege machines** shoot at a piece beside the soldiers, because their rocks would hit them. They help even when they could shoot at their own target.
 - **As soon as there is a way they go on with their order**, also when a piece fell somewhere else. Archers and machines let the soldiers go in before
   them. They stop as soon as they can shoot, often right behind the breach, and then nobody got through it any more. Meanwhile the machines widen it.
 - Enemies behind the wall don't distract those who wait (`CheckForEnemyPassingBy`). Who is attacked defends himself.
