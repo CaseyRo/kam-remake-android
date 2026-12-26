@@ -903,6 +903,89 @@ begin
 end;
 
 
+// A piece is planned behind a gate that is shut because of an enemy. There is a way around, but it is long and leads past the enemies.
+// So the labourers wait until the gate opens again
+procedure WallBuildersShutGate;
+const
+  X = 26;
+  LAST_Y = 50;
+  LOC: TKMPoint = (X: 38; Y: 27);
+var
+  I, K: Integer;
+  enemy: TKMUnitGroup;
+  fault: string;
+begin
+  StartArena;
+  AddTown(20, 3, 3);
+  AddWalls(0, X, 1, X, LAST_Y);
+  Check(CanWalk(KMPoint(X - 1, LAST_Y + 2), KMPoint(X + 1, LAST_Y + 2)), 'no way around', []);
+  enemy := AddSoldier(1, X + 3, ROAD_Y - 2);
+  enemy.FlagBearer.SetActionLockedStay(100000, uaWalk);
+  PlayOn(50);
+  Check(WallAt(X, ROAD_Y).IsShut, 'the gate is open', []);
+  PlanWalls(LOC.X, LOC.Y, LOC.X, LOC.Y);
+  for I := 1 to 1500 do
+  begin
+    PlayOn;
+    for K := 0 to gHands[0].Units.Count - 1 do
+      Check(gHands[0].Units[K].IsIdle, 'tick %d: somebody goes around, he is at %s', [Tick, gHands[0].Units[K].Position.ToString]);
+  end;
+
+  enemy.KillGroup;
+  I := Tick;
+  Build(3000);
+  I := Tick - I;
+  TestPlay(200);
+  fault := FindFault(LAST_Y + 1);
+  Check(fault = '', 'in the end:%s', [fault]);
+  TestMeasure('nobody goes around in 1500 ticks; built %d ticks after the enemy is gone', [I]);
+end;
+
+
+// The only way to a piece leads past a watchtower of the enemy. No labourer comes near one, so he must not even set out: he would stop on the way,
+// the plan would be lost, and later he might not get home. The piece waits until the tower is gone
+procedure WallBuildersEnemyTower;
+const
+  X = 44;
+  GAP_Y = 40;
+  LOC: TKMPoint = (X: 54; Y: 24);
+var
+  I, K, pieces: Integer;
+  tower: TKMHouse;
+  fault: string;
+begin
+  StartArena;
+  AddTown(20, 3, 3);
+  AddWalls(0, X, 1, X, GAP_Y - 1);
+  AddWalls(0, X, GAP_Y + 1, X, gTerrain.MapY - 1);
+  tower := gHands[1].AddHouse(htWatchTower, X + 5, GAP_Y, False);
+  tower.WareAddToIn(wtStone, 5);
+  gHands[1].AddUnit(utRecruit, tower.PointBelowEntrance);
+  PlayOn(300);
+  Check(gHands.DistanceToEnemyTowers(KMPoint(X, GAP_Y), 0) <= WATCHTOWER_RANGE_MAX, 'the tower does not guard the gap', []);
+  Check(CanWalk(KMPoint(X - 1, GAP_Y), LOC), 'no way through the gap', []);
+
+  PlanWalls(LOC.X, LOC.Y, LOC.X, LOC.Y);
+  pieces := gHands[0].GetWallCount;
+  for I := 1 to 1500 do
+  begin
+    PlayOn;
+    Check(gHands[0].GetWallCount = pieces, 'tick %d: the plan is lost', [Tick]);
+    for K := 0 to gHands[0].Units.Count - 1 do
+      Check(gHands[0].Units[K].IsIdle, 'tick %d: somebody goes there, he is at %s', [Tick, gHands[0].Units[K].Position.ToString]);
+  end;
+
+  tower.Demolish(0);
+  I := Tick;
+  Build(4000);
+  I := Tick - I;
+  TestPlay(200);
+  fault := FindFault(pieces);
+  Check(fault = '', 'in the end:%s', [fault]);
+  TestMeasure('nobody goes there in 1500 ticks; built %d ticks after the tower fell', [I]);
+end;
+
+
 // Without stones a plan waits for a long time. Meanwhile no woodcutter plants a tree there
 procedure WallBuildersTrees;
 const
@@ -1039,6 +1122,8 @@ initialization
   AddTest('walls builders enemy', WallBuildersEnemy);
   AddTest('walls builders gate', WallBuildersGate);
   AddTest('walls builders corridor', WallBuildersCorridor);
+  AddTest('walls builders shut gate', WallBuildersShutGate);
+  AddTest('walls builders enemy tower', WallBuildersEnemyTower);
   AddTest('walls builders trees', WallBuildersTrees);
   AddTest('walls builders random', WallBuildersRandom);
 

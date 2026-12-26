@@ -1484,7 +1484,8 @@ var
         if fWorkers[K].Worker.IsIdle then
         begin
           newBid := fWorkers[K].Worker.Position.GetLengthDiag(loc);
-          if (newBid < bestBid) and ways.CanBegin(loc, spot) and fWorkers[K].Worker.CanWalkTo(spot, 0) then
+          if (newBid < bestBid) and ways.CanBegin(loc, spot) and fWorkers[K].Worker.CanWalkTo(spot, 0)
+          and ways.HasOpenWay(fWorkers[K].Worker.Position) then //Or he would go around the map while a gate is shut
           begin
             bestBid := newBid;
             aJobID := pieces[I];
@@ -1510,7 +1511,7 @@ begin
 
   SetLength(pieces, fFieldworksList.fFieldsCount);
   pieceCount := 0;
-  ways := TKMWaysHome.Create(hand);
+  ways := TKMWaysHome.Create(hand, True);
   try
     for I := 0 to fFieldworksList.fFieldsCount - 1 do
       if fFieldworksList.fFields[I].FieldType = ftWall then

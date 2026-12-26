@@ -66,7 +66,9 @@ type
 
   // The ways from everywhere to the stores of a player, as they will be when every piece of wall stands at which somebody is at work now.
   // They lead over a piece that is only planned when there is no other way. So they tell who would be shut out, where a labourer has to stand
-  // to be on the right side of the wall when it is finished, and which pieces have to wait because the way to other work leads over them
+  // to be on the right side of the wall when it is finished, and which pieces have to wait because the way to other work leads over them.
+  // A gate that is shut because of enemies will open again. Without it the way home could lead around the whole map, through the land of the enemy.
+  // No labourer comes near a watchtower of the enemy (TKMUnitActionWalkTo.CheckForObstacle), he would stop there and the plan be lost
   TKMWaysHome = class
   private
     fTiles: array of record
@@ -74,15 +76,16 @@ type
       Next: Integer;     // The next tile on the way, 0 = here is a store
       Pieces: Integer;   // How many unfinished pieces are on the way, this tile included
       IsPiece: Boolean;  // Planned or being built, also a gate
-      IsClosed: Boolean; // Being built. A gate stays open
+      IsClosed: Boolean; // Nobody gets through now: a piece that is being built, or a shut gate that will open again
       IsNeeded: Boolean; // On the way of somebody who builds or will build
       IsTaken: Boolean;  // Here stands a labourer who builds a piece
     end;
     procedure MarkNeeded(aTile: Integer);
     function IsOpen(aTile: Integer): Boolean;
   public
-    constructor Create(aHand: TKMHandID);
+    constructor Create(aHand: TKMHandID; aAvoidTowers: Boolean = False);
     function HasWay(const aLoc: TKMPoint): Boolean;
+    function HasOpenWay(const aLoc: TKMPoint): Boolean;
     procedure AddPlanned(const aPiece: TKMPoint);
     procedure AddBegun(const aPiece, aSpot: TKMPoint);
     function CanBegin(const aPiece: TKMPoint; out aSpot: TKMPoint): Boolean;
@@ -96,6 +99,7 @@ function IsEnemyNear(const aLoc: TKMPoint; aHand: TKMHandID): Boolean;
 
 implementation
 uses
+  Math,
   KM_GameParams, KM_HandConstructions, KM_HandsCollection, KM_RenderPool, KM_Resource, KM_ResTypes, KM_ResUnits, KM_Terrain, KM_UnitWarrior;
 
 const
@@ -458,7 +462,7 @@ begin
 end;
 
 
-constructor TKMWaysHome.Create(aHand: TKMHandID);
+constructor TKMWaysHome.Create(aHand: TKMHandID; aAvoidTowers: Boolean = False);
 var
   tiles, crossings: array of Integer;
   tileCount, crossingCount: Integer;
@@ -483,9 +487,35 @@ var
       Add(aTile);
   end;
 
+  // The same towers as in TKMHandsCollection.DistanceToEnemyTowers
+  procedure CloseAroundTowers(aEnemy: TKMHandID);
+  var
+    I, X, Y: Integer;
+    H: TKMHouse;
+  begin
+    for I := 0 to gHands[aEnemy].Houses.Count - 1 do
+    begin
+      H := gHands[aEnemy].Houses[I];
+      if not (H is TKMHouseTower) or not H.IsComplete or H.IsDestroyed or not H.HasWorker or (H.CurrentAction.State = hstEmpty) then Continue;
+
+      for Y := Max(H.Position.Y - Trunc(WATCHTOWER_RANGE_MAX), 1) to Min(H.Position.Y + Trunc(WATCHTOWER_RANGE_MAX), gTerrain.MapY - 1) do
+        for X := Max(H.Position.X - Trunc(WATCHTOWER_RANGE_MAX), 1) to Min(H.Position.X + Trunc(WATCHTOWER_RANGE_MAX), gTerrain.MapX - 1) do
+          if KMLength(H.Position, KMPoint(X, Y)) <= WATCHTOWER_RANGE_MAX then
+            fTiles[TileIndex(KMPoint(X, Y))].IsClosed := True;
+    end;
+  end;
+
+  // Is that the gate of a friend, and does he not keep it shut himself?
+  function WillOpenAgain(aX, aY: Integer): Boolean;
+  begin
+    Result := gTerrain.TileHasHighWall(aX, aY) and gTerrain.TileHasRoad(aX, aY)
+              and (gHands[aHand].Alliances[gTerrain.Land^[aY, aX].TileOwner] = atAlly) and (gHands.HousesHitTest(aX, aY).DeliveryMode <> dmClosed);
+  end;
+
   procedure VisitAround(aTile: Integer);
   var
     I, K, X, Y, tile: Integer;
+    canPass: Boolean;
   begin
     X := aTile mod gTerrain.MapX;
     Y := aTile div gTerrain.MapX;
@@ -494,9 +524,14 @@ var
       begin
         tile := aTile + I * gTerrain.MapX + K;
         // Most of them are known already, so ask for that first
-        if (fTiles[tile].Order = 0) and (fTiles[tile].Pieces = 0) and not fTiles[tile].IsClosed
-        and (tpWalk in gTerrain.Land^[Y + I, X + K].Passability) and gTerrain.CanWalkDiagonally(KMPoint(X, Y), X + K, Y + I) then
+        if (fTiles[tile].Order > 0) or (fTiles[tile].Pieces > 0) or fTiles[tile].IsClosed then Continue;
+
+        canPass := tpWalk in gTerrain.Land^[Y + I, X + K].Passability;
+        if (canPass or WillOpenAgain(X + K, Y + I)) and gTerrain.CanWalkDiagonally(KMPoint(X, Y), X + K, Y + I) then
+        begin
           Visit(tile, aTile);
+          fTiles[tile].IsClosed := not canPass;
+        end;
       end;
   end;
 
@@ -526,6 +561,11 @@ begin
       fTiles[TileIndex(loc)].IsPiece := True;
       fTiles[TileIndex(loc)].IsClosed := (fieldworks.Fields[I].JobStatus = jsTaken) and not gTerrain.TileHasRoad(loc);
     end;
+
+  if aAvoidTowers then
+    for I := 0 to gHands.Count - 1 do
+      if gHands[aHand].Alliances[I] = atEnemy then
+        CloseAroundTowers(I);
 
   SetLength(tiles, Length(fTiles));
   SetLength(crossings, fieldworks.Count);
@@ -568,7 +608,7 @@ begin
 end;
 
 
-// Has nobody begun a piece on the way since it was found?
+// Can one go there now? Nobody has begun a piece on the way since it was found, and no gate on it is shut
 function TKMWaysHome.IsOpen(aTile: Integer): Boolean;
 begin
   while (aTile > 0) and not fTiles[aTile].IsClosed do
@@ -580,6 +620,12 @@ end;
 function TKMWaysHome.HasWay(const aLoc: TKMPoint): Boolean;
 begin
   Result := fTiles[TileIndex(aLoc)].Order > 0;
+end;
+
+
+function TKMWaysHome.HasOpenWay(const aLoc: TKMPoint): Boolean;
+begin
+  Result := HasWay(aLoc) and IsOpen(TileIndex(aLoc));
 end;
 
 

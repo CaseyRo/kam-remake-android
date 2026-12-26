@@ -15,6 +15,8 @@ of their own. What was left out on purpose is at the end.
   plants a tree there. When stones get scarce later, for example because the player plans a house, a labourer who still waits for his gives up and is free.
 - **The plan stays until the piece stands.** So the eraser works at any time: the labourer is free at once, stones that he already had are lost. When he
   starves somebody else goes on. But nobody begins a piece while an enemy soldier is within 5 tiles, and when an enemy kills him the plan is gone.
+- **Nobody is sent through the land of the enemy.** A piece behind a gate that is shut waits until the gate opens. And labourers never come near a watchtower
+  of the enemy that has a recruit and stones, on roads and houses neither. So a piece to which every way leads past one waits until the tower is gone.
 - **A piece on a road is a gate.** Nobody has to choose: where a line of wall crosses a finished road, the road stays and goes through the gate. On a
   planned road there can be no wall yet.
 - **Where:** on every tile where somebody can walk, also beside rocks and water where no road can be. Not on a corn field or vineyard, on a tree or
@@ -90,6 +92,7 @@ Everywhere else the game must play tick for tick as before.
   walls he pushed them all back again who had made room for the serf with his stone, and that never ended.
 - **No piece may be begun that is on the only way** to an unfinished one, or home from a labourer at work. `TKMWaysHome` finds the ways from the stores outwards,
   over as few planned pieces as possible. On such a way only the last piece can be begun, so there is always one, and nobody is shut in at his work.
+  Gates that are shut because of enemies count as open there. Without them the only way home led around the whole map, and walls were built from the outside.
   The search takes 1.2 ms on an open map of 256x256 tiles and 0.3 ms with 128x128. It runs when a labourer without work could begin a piece, and before
   a piece is closed.
 - The terrain can tell 255 separate areas apart and stops the game with an assertion at the next one. The limit of 300 pieces keeps players away from that.
@@ -395,7 +398,8 @@ The people around a wall that is being built (`android/pascal/KM_AndroidWallBuil
 TSK 12, 13 rings around the store in TSK 14, 16 and 18, and walls of several rows, all with other random numbers. In the end every piece has to stand, and nobody
 may be shut out or still wait for something. Then the school of TSK 14 with too few stones for the wall, the last gate with the quarry outside, the eraser and
 an entrance in every phase of the work, a tower in the wall, people outside before the last gap is closed, a piece between two gates, a road between two
-walls, a woodcutter beside planned walls, and enemies. And 8 games with lines, blocks and rings at random between rocks and houses, because those found what nobody had thought of.
+walls, a woodcutter beside planned walls, enemies, a shut gate, and a watchtower of the enemy beside the only way. And 8 games with lines, blocks and rings at
+random between rocks and houses, because those found what nobody had thought of.
 
 The controls have tests of their own (`android/pascal/KM_AndroidWallToolTests.pas`), which touch and click like the player does: lines in all directions,
 over the sidebar and beside the map, two fingers, the eraser, the top of a wall, drawing on at a finished wall, the limit, every reason, the panel, the
