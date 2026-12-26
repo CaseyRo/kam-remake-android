@@ -291,10 +291,12 @@ end;
 
 
 type
-  // A computer player attacks a town behind a wall with soldiers and siege machines. There are soldiers of the player before the wall and archers behind
-  // it. The machines shoot at the soldiers, help to break the wall, and then go on to the house that they were sent against
+  // A computer player attacks a town behind a wall with an army and siege machines. There are soldiers of the player before the wall and archers behind
+  // it. The machines shoot at the soldiers, then at the wall, and then they go on to the house that they were sent against. With archers they are the
+  // only ones who can break the wall
   TKMBreachGame = class(TKMWallGame)
   private
+    fOnlyArchers: Boolean;
     fShots: array [0..2] of Integer; // At soldiers, at the wall, at other houses
     fFirstBreach: Integer;
   protected
@@ -303,6 +305,8 @@ type
     function IsInTheMiddle: Boolean; override;
     function IsDone: Boolean; override;
     function Report: string; override;
+  public
+    constructor Create(aOnlyArchers: Boolean);
   end;
 
 const
@@ -312,9 +316,18 @@ const
   MID_Y = 32;
 
 
+constructor TKMBreachGame.Create(aOnlyArchers: Boolean);
+begin
+  inherited Create;
+  fOnlyArchers := aOnlyArchers;
+end;
+
+
 procedure TKMBreachGame.SetUp;
 const
-  ARMY: array [0..5] of TKMUnitType = (utSwordFighter, utSwordFighter, utPikeman, utCrossbowman, utCatapult, utBallista);
+  ARMY: array [Boolean, 0..5] of TKMUnitType = (
+    (utSwordFighter, utSwordFighter, utPikeman, utCrossbowman, utCatapult, utBallista),
+    (utCrossbowman, utCrossbowman, utBowman, utBowman, utCatapult, utBallista));
   ATTACK_AT = 200;
 var
   I: Integer;
@@ -325,13 +338,14 @@ begin
   gHands[COMPUTER].AddHouse(htStore, 6, MID_Y, False);
   gHands[COMPUTER].AI.General.DefencePositions.Add(KMPointDir(8, 54, dirE), gtMelee, 10, dtFrontLine);
   gHands[COMPUTER].AddUnitGroup(utMilitia, KMPoint(8, 54), dirE, 3, 9);
-  for I := 0 to High(ARMY) do
-    gHands[COMPUTER].AddUnitGroup(ARMY[I], KMPoint(12, 14 + 6 * I), dirE, 4, IfThen(ARMY[I] in UNITS_SIEGE, 2, 12));
-  gHands[COMPUTER].AI.General.Attacks.AddAttack(aatOnce, ATTACK_AT, 48, 2, 1, 1, 0, False, attClosestBuildingFromArmy, 0, KMPOINT_ZERO);
+  for I := 0 to 5 do
+    gHands[COMPUTER].AddUnitGroup(ARMY[fOnlyArchers, I], KMPoint(12, 14 + 6 * I), dirE, 4, IfThen(ARMY[fOnlyArchers, I] in UNITS_SIEGE, 2, 12));
+  gHands[COMPUTER].AI.General.Attacks.AddAttack(aatOnce, ATTACK_AT, 48, 0, 0, 0, 0, True, attClosestBuildingFromArmy, 0, KMPOINT_ZERO);
 
   AddWalls(0, ARENA_WALL_X, 1, ARENA_WALL_X, ARENA_LAST);
   gHands[0].AddHouse(htStore, 54, MID_Y, False);
   gHands[0].AddUnitGroup(utAxeFighter, KMPoint(ARENA_WALL_X - 4, MID_Y), dirW, 6, 12);
+  gHands[0].AddUnitGroup(utBowman, KMPoint(ARENA_WALL_X - 2, MID_Y + 6), dirW, 6, 6); // They hit the machines. After such a fight these have to go on, too
   gHands[0].AddUnitGroup(utBowman, KMPoint(ARENA_WALL_X + 2, MID_Y), dirW, 6, 12);
 end;
 
@@ -379,7 +393,13 @@ end;
 
 procedure TogetherBreach;
 begin
-  PlayGame(TKMBreachGame.Create, 6000);
+  PlayGame(TKMBreachGame.Create(False), 6000);
+end;
+
+
+procedure TogetherMachines;
+begin
+  PlayGame(TKMBreachGame.Create(True), 6000);
 end;
 
 
@@ -633,6 +653,7 @@ end;
 initialization
   AddTest('walls together sally', TogetherSally);
   AddTest('walls together breach', TogetherBreach);
+  AddTest('walls together machines', TogetherMachines);
   AddTest('walls together TSK 12', TogetherTown12);
   AddTest('walls together TSK 15', TogetherTown15);
   AddTest('walls together TSK 18', TogetherTown18);
