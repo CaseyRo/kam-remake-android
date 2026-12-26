@@ -81,7 +81,7 @@ Everywhere else the game must play tick for tick as before.
   then one where a piece can be. So on the way back nothing is added, and a tree beside the line makes no gap. Starting on a planned piece erases, as
   with roads.
 - Over the sidebar nothing is drawn. When the finger comes back, the line goes on straight from where it left the map. Beside the map it follows the
-  edge. A drag that starts on the sidebar neither draws nor erases.
+  edge. A drag that starts on the sidebar neither draws nor erases. One that starts where nobody was yet begins with the first explored tile.
 - **Two fingers move the map.** Therefore the wall tool, and the eraser as soon as there are walls, wait on a touch screen until the finger moves or lifts
   (`tsWallPending` in `KM_AndroidExports.pas`). Space and the mouse on a Mac count as two fingers (`ios/host/main.m`).
 - **A text above the tile** says why there can be no wall (`WhyNoWall`), that the piece becomes a gate, and how many pieces and stones the line has. Tiles

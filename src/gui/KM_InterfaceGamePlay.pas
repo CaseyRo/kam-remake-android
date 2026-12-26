@@ -3832,13 +3832,15 @@ begin
         cmRoad:   HandleFieldLMBDown(P, ftRoad);
         cmField:  HandleFieldLMBDown(P, ftCorn);
         cmWine:   HandleFieldLMBDown(P, ftWine);
-        cmWall,
-        cmErase:  begin
-                    fLastDragPoint := KMPOINT_ZERO; // It is still set when the last drag ended over a control
-                    if fWallTool.Press then
-                      fLastDragPoint := gCursor.AdjustedCell; // For MouseUp there is nothing left to erase here
-                  end;
       end;
+
+    // A wall may also begin where nobody was yet, it starts at the first tile that is explored
+    if gCursor.Mode in [cmWall, cmErase] then
+    begin
+      fLastDragPoint := KMPOINT_ZERO; // It is still set when the last drag ended over a control
+      if fWallTool.Press then
+        fLastDragPoint := gCursor.AdjustedCell; // For MouseUp there is nothing left to erase here
+    end;
   end;
 
   // See if we can show DirectionSelector
@@ -4142,7 +4144,7 @@ begin
         // Only allow placing of roads etc. with the left mouse button
         if gMySpectator.FogOfWar.CheckTileRevelation(P.X, P.Y) = 0 then
         begin
-          if (gCursor.Mode in [cmErase, cmRoad, cmField, cmWine, cmWall, cmHouses]) and not gGameParams.IsReplayOrSpectate then
+          if (gCursor.Mode in [cmErase, cmRoad, cmField, cmWine, cmHouses]) and not gGameParams.IsReplayOrSpectate then
             // Can't place noise when clicking on unexplored areas
             gSoundPlayer.Play(sfxCantPlace, P, False, 4);
         end

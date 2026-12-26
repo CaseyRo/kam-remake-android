@@ -292,6 +292,13 @@ begin
     DragTo([wood, PixelsOf(30, 30), PixelsOf(33, 30), PixelsOf(33, 34)], mouse);
     Check(PieceCount = 6, 'only %d of 6 pieces are left after a finger that started on the sidebar', [PieceCount]);
 
+    // The wall begins with the first tile that is explored
+    gHands[0].FogOfWar.CoverRect(KMPoint(40, 36), KMPoint(50, 44));
+    ChooseTool(cmWall);
+    DrawOver([KMPoint(44, 40), KMPoint(34, 40)], mouse);
+    Check(IsClosedLine(KMPoint(38, 40), KMPoint(34, 40)) and not IsPlanned(42, 40), 'the line out of the dark has %d pieces', [PlanCount]);
+    RemoveAllPlans;
+
     // The whole map is smaller than the screen now. Beside it the line goes along its edge
     LookAt(32, 32, SMALL);
     ChooseTool(cmWall);

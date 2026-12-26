@@ -227,7 +227,7 @@ var
 begin
   P := gCursor.Cell;
   //The wall in front of an open gate hides most of it. The gate has more to select it for, so it gets all of its Cell
-  if not gTerrain.TileHasWall(P.X, P.Y) or gTerrain.TileHasHighWall(P.X, P.Y) then
+  if (gTerrain.WallCount > 0) and (not gTerrain.TileHasWall(P.X, P.Y) or gTerrain.TileHasHighWall(P.X, P.Y)) then
     P := HitTestCell(KMPOINT_ZERO);
   Result := gHands.HousesHitTest(P.X, P.Y);
 end;
