@@ -409,7 +409,8 @@ type
   TKMTownGame = class(TKMWallGame)
   private
     fTown: TKMWalledTown;
-    fCatapults, fFirstBreach, fFallen, fInside: Integer;
+    fCatapults, fFirstBreach, fFallen: Integer;
+    fInside: TList<Integer>; // Sword fighters who got in. Not how many are there at the same time, that depends on the battle
   protected
     procedure SetUp; override;
     procedure GiveOrders; override;
@@ -419,6 +420,7 @@ type
     function Report: string; override;
   public
     constructor Create(const aTown: TKMWalledTown; aCatapults: Integer);
+    destructor Destroy; override;
   end;
 
 
@@ -427,6 +429,14 @@ begin
   inherited Create;
   fTown := aTown;
   fCatapults := aCatapults;
+  fInside := TList<Integer>.Create;
+end;
+
+
+destructor TKMTownGame.Destroy;
+begin
+  fInside.Free;
+  inherited;
 end;
 
 
@@ -462,11 +472,11 @@ begin
   fFallen := Length(Tiles(fTown.Walls)) + Length(Tiles(fTown.Gates)) - gTerrain.WallCount;
   if (fFirstBreach = 0) and (fFallen > 0) then
     fFirstBreach := Tick;
-  fInside := 0;
   for I := 0 to gHands[0].Units.Count - 1 do
   begin
     U := gHands[0].Units[I];
-    Inc(fInside, Ord((U.UnitType = utSwordFighter) and not U.IsDeadOrDying and IsInside(U.Position)));
+    if (U.UnitType = utSwordFighter) and not U.IsDeadOrDying and IsInside(U.Position) and not fInside.Contains(U.UID) then
+      fInside.Add(U.UID);
   end;
 end;
 
@@ -481,14 +491,14 @@ function TKMTownGame.IsDone: Boolean;
 const
   SOLDIERS = 24;
 begin
-  Result := (fInside >= SOLDIERS) and (fFallen >= WIDE_BREACH);
+  Result := (fInside.Count >= SOLDIERS) and (fFallen >= WIDE_BREACH);
 end;
 
 
 function TKMTownGame.Report: string;
 begin
-  Result := Format('TSK %d: first piece fell in tick %d, %d in all, %d sword fighters are inside after %d; %d soldiers and %d catapults lost',
-                   [fTown.Mission, fFirstBreach, fFallen, fInside, Tick, Integer(gHands[0].Stats.GetWarriorsLost - gHands[0].Stats.GetUnitLostQty(utCatapult)),
+  Result := Format('TSK %d: first piece fell in tick %d, %d in all, %d sword fighters got in within %d; %d soldiers and %d catapults lost',
+                   [fTown.Mission, fFirstBreach, fFallen, fInside.Count, Tick, Integer(gHands[0].Stats.GetWarriorsLost - gHands[0].Stats.GetUnitLostQty(utCatapult)),
                    gHands[0].Stats.GetUnitLostQty(utCatapult)]);
 end;
 
