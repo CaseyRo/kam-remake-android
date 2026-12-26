@@ -115,9 +115,51 @@ const
   SCRIPT_LOG_EXT = '.log.txt';
 
 
+  // In scripts the siege machines come after all other unit types and not between the soldiers and the animals. Some maps (e.g. CiW 1x1) give
+  // animals by number, GiveAnimalEx(30, X, Y), and that has to be the same animal as before there were machines
+  function UnitTypeFromScript(aType: TKMUnitType): TKMUnitType;
+  function UnitTypesFromScript(aTypes: TKMUnitTypeSet): TKMUnitTypeSet;
+  function UnitTypeToScript(aType: TKMUnitType): TKMUnitType;
+
+
 implementation
 uses
   SysUtils, TypInfo;
+
+
+const
+  MACHINES_CNT = Ord(utBallista) - Ord(utCatapult) + 1;
+  ANIMALS_CNT = Ord(ANIMAL_MAX) - Ord(ANIMAL_MIN) + 1;
+
+
+function UnitTypeFromScript(aType: TKMUnitType): TKMUnitType;
+begin
+  Result := aType;
+  case Ord(aType) - Ord(utCatapult) of // Any other number is not changed, it could be no unit at all
+    0..ANIMALS_CNT - 1:                           Result := TKMUnitType(Ord(aType) + MACHINES_CNT);
+    ANIMALS_CNT..ANIMALS_CNT + MACHINES_CNT - 1:  Result := TKMUnitType(Ord(aType) - ANIMALS_CNT);
+  end;
+end;
+
+
+function UnitTypesFromScript(aTypes: TKMUnitTypeSet): TKMUnitTypeSet;
+var
+  UT: TKMUnitType;
+begin
+  Result := [];
+  for UT in aTypes do
+    Include(Result, UnitTypeFromScript(UT));
+end;
+
+
+function UnitTypeToScript(aType: TKMUnitType): TKMUnitType;
+begin
+  Result := aType;
+  if aType in UNITS_SIEGE then
+    Result := TKMUnitType(Ord(aType) + ANIMALS_CNT);
+  if aType in UNITS_ANIMALS then
+    Result := TKMUnitType(Ord(aType) - MACHINES_CNT);
+end;
 
 
 { TKMDefencePositionInfo }

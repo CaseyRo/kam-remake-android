@@ -1093,6 +1093,7 @@ function TKMScriptActions.GiveGroupEx(aHand: Integer; aType: TKMUnitType; X,Y: I
 var
   G: TKMUnitGroup;
 begin
+  aType := UnitTypeFromScript(aType);
   try
     Result := UID_NONE;
     //Verify all input parameters
@@ -1152,6 +1153,7 @@ function TKMScriptActions.GiveUnitEx(aHand: Integer; aType: TKMUnitType; X,Y: In
 var
   U: TKMUnit;
 begin
+  aType := UnitTypeFromScript(aType);
   try
     Result := UID_NONE;
 
@@ -2003,6 +2005,7 @@ function TKMScriptActions.GiveAnimalEx(aType: TKMUnitType; X,Y: Integer): Intege
 var
   U: TKMUnit;
 begin
+  aType := UnitTypeFromScript(aType);
   try
     Result := UID_NONE;
 
@@ -2683,6 +2686,7 @@ procedure TKMScriptActions.PlayerUnitTypeCanTrain(aHand: Integer; aUnitType: TKM
 var
   I: Integer;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     if ((aHand = -1) or (InRange(aHand, 0, gHands.Count - 1) and gHands[aHand].Enabled))
       and (aUnitType in UNITS_VALID) then
@@ -3091,6 +3095,7 @@ function TKMScriptActions.HouseTownHallEquipEx(aHouseID: Integer; aUnitType: TKM
 var
   H: TKMHouse;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     Result := 0;
     if (aHouseID > 0)
@@ -3549,6 +3554,7 @@ function TKMScriptActions.HouseSchoolQueueAddEx(aHouseID: Integer; aUnitType: TK
 var
   H: TKMHouse;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     Result := 0;
     if (aHouseID > 0) and (aCount > 0) and (aUnitType in UNITS_CITIZEN) then
@@ -3604,6 +3610,7 @@ function TKMScriptActions.HouseBarracksEquipEx(aHouseID: Integer; aUnitType: TKM
 var
   H: TKMHouse;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     Result := 0;
     if (aHouseID > 0)

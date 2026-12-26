@@ -1200,6 +1200,7 @@ function TKMScriptStates.ClosestUnitEx(aHand, X, Y: Integer; aUnitType: TKMUnitT
 var
   succeed: Boolean;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     Result := _ClosestUnit(aHand, X, Y, aUnitType, succeed);
     if not succeed then
@@ -1282,6 +1283,7 @@ var
   strSet: string;
   UT: TKMUnitType;
 begin
+  aUnitTypes := UnitTypesFromScript(aUnitTypes);
   try
     Result := _ClosestUnitMultipleTypes(aHand, X, Y, aUnitTypes, succeed);
     if not succeed then
@@ -2019,6 +2021,7 @@ var
   UT: TKMUnitType;
   strSet: string;
 begin
+  aTypes := UnitTypesFromScript(aTypes);
   try
     Result := 0;
     if InRange(aHand, 0, gHands.Count - 1)
@@ -2072,6 +2075,7 @@ end;
 //* Result: Number of units
 function TKMScriptStates.StatUnitTypeCountEx(aHand: Integer; aUnitType: TKMUnitType): Integer;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   Result := 0;
   try
     if InRange(aHand, 0, gHands.Count - 1) and gHands[aHand].Enabled
@@ -2113,6 +2117,7 @@ end;
 //* Result: Number of killed units
 function TKMScriptStates.StatUnitKilledCountEx(aHand: Integer; aUnitType: TKMUnitType): Integer;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     if InRange(aHand, 0, gHands.Count - 1) and gHands[aHand].Enabled
       and ((aUnitType = utAny) or (aUnitType in [HUMANS_MIN..HUMANS_MAX])) then
@@ -2164,6 +2169,7 @@ var
   UT: TKMUnitType;
   strSet: string;
 begin
+  aTypes := UnitTypesFromScript(aTypes);
   try
     Result := 0;
     if InRange(aHand, 0, gHands.Count - 1)
@@ -2217,6 +2223,7 @@ end;
 //* Result: Number of lost units
 function TKMScriptStates.StatUnitLostCountEx(aHand: Integer; aUnitType: TKMUnitType): Integer;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     if InRange(aHand, 0, gHands.Count - 1) and gHands[aHand].Enabled
       and ((aUnitType = utAny) or (aUnitType in [HUMANS_MIN..HUMANS_MAX])) then
@@ -2270,6 +2277,7 @@ var
   UT: TKMUnitType;
   strSet: string;
 begin
+  aTypes := UnitTypesFromScript(aTypes);
   try
     Result := 0;
     if InRange(aHand, 0, gHands.Count - 1)
@@ -2544,6 +2552,7 @@ end;
 //* Result: Unit could be trained / equipped
 function TKMScriptStates.PlayerUnitTypeCanTrain(aHand: Integer; aUnitType: TKMUnitType): Boolean;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     if InRange(aHand, 0, gHands.Count - 1)
       and gHands[aHand].Enabled
@@ -5224,7 +5233,7 @@ begin
     begin
       U := fIDCache.GetUnit(aUnitID);
       if U <> nil then
-        Result := U.UnitType;
+        Result := UnitTypeToScript(U.UnitType);
     end
     else
       LogIntParamWarn('States.UnitTypeEx', [aUnitID]);
@@ -5266,6 +5275,7 @@ end;
 //* Result: Unit type name
 function TKMScriptStates.UnitTypeNameEx(aUnitType: TKMUnitType): AnsiString;
 begin
+  aUnitType := UnitTypeFromScript(aUnitType);
   try
     if (aUnitType in UNITS_VALID) then
       Result := '<%' + AnsiString(IntToStr(gRes.Units[aUnitType].GUITextID)) + '>'
