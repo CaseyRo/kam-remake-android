@@ -119,6 +119,7 @@ type
     procedure SetPositionRoundByPosF;
     procedure SetCondition(aValue: Integer);
     function CanAccessHome: Boolean;
+    function IsShutOut: Boolean;
     procedure SetHome(aHome: TKMHouse);
 
     procedure SetThought(aThought: TKMUnitThought);
@@ -656,7 +657,11 @@ begin
         if CanAccessHome then
           fTask := TKMTaskGoHome.Create(Self)
         else
+        begin
+          if (gTerrain.WallCount > 0) and not IsHungry then
+            Thought := thHome; //A wall or a shut gate is in his way
           SetActionStay(60, uaWalk); //Home can't be reached
+        end;
       end else
       begin
         if not gRes.Houses[fHome.HouseType].IsWorkshop
@@ -938,6 +943,12 @@ begin
     if oldThought <> thQuest then
       fThought := oldThought;
 
+    if IsShutOut then
+      fThought := thHome
+    else
+    if fThought = thHome then
+      fThought := thNone;
+
     SetActionStay(60,uaWalk); //Stay idle
   end;
 
@@ -1066,8 +1077,11 @@ begin
 
   CheckCondition;
 
-  if (fThought = thBuild) and (fTask = nil) then
+  if (fThought in [thBuild, thHome]) and (fTask = nil) then
     Thought := thNone; //Remove build thought if we are no longer doing anything
+
+  if (fTask = nil) and IsShutOut then
+    Thought := thHome;
 
   if (fTask = nil) and (fAction = nil) then SetActionStay(20, uaWalk);
 
@@ -1632,6 +1646,15 @@ end;
 function TKMUnit.CanAccessHome: Boolean;
 begin
   Result := (fHome = nil) or CanWalkTo(fHome.PointBelowEntrance, tpWalk, 0);
+end;
+
+
+//Is there a wall or a shut gate between him and every store? Serfs and labourers show it as somebody does who can not get to his house.
+//Later they get hungry, and show that
+function TKMUnit.IsShutOut: Boolean;
+begin
+  Result := (gTerrain.WallCount > 0) and not IsHungry
+            and (gHands[Owner].FindHouse(htStore) <> nil) and (gHands[Owner].FindStoreInReach(Position) = nil);
 end;
 
 
