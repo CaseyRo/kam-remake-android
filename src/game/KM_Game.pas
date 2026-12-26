@@ -5,7 +5,7 @@ uses
   Generics.Collections,
   KM_WorkerThread,
   KM_Networking,
-  KM_PathFinding,
+  KM_PathFinding, KM_PathFindingBreach,
   KM_GameParams, KM_GameInputProcess,
   KM_GameSavePoints,
   KM_GameOptions, KM_GameTypes,
@@ -26,6 +26,7 @@ type
     fGameInputProcess: TKMGameInputProcess;
     fTextMission: TKMTextLibraryMulti;
     fPathfinding: TKMPathFinding;
+    fPathfindingBreach: TKMPathFindingBreach; // Only created when walls are in the way of somebody
     fActiveInterface: TKMUserInterfaceGame; // Shortcut for both of UI
     fGamePlayInterface: TKMGamePlayInterface;
     fMapEditorInterface: TKMMapEdInterface;
@@ -109,6 +110,7 @@ type
 
     function GetMapEditor: TKMMapEditor;
     function GetGamePlayInterface: TKMGamePlayInterface;
+    function GetPathfindingBreach: TKMPathFindingBreach;
 
     procedure GameMPDisconnect(const aReason: UnicodeString);
     procedure OtherPlayerDisconnected(aDefeatedPlayerHandId: Integer);
@@ -284,6 +286,7 @@ type
     function GetHandsCount: Integer;
 
     property Pathfinding: TKMPathFinding read fPathfinding;
+    property PathfindingBreach: TKMPathFindingBreach read GetPathfindingBreach;
     property GameInputProcess: TKMGameInputProcess read fGameInputProcess write fGameInputProcess;
     property Options: TKMGameOptions read fOptions;
     property ActiveInterface: TKMUserInterfaceGame read fActiveInterface;
@@ -492,6 +495,7 @@ begin
   FreeAndNil(gAIFields);
   FreeAndNil(gProjectiles);
   FreeAndNil(fPathfinding);
+  FreeAndNil(fPathfindingBreach);
   FreeAndNil(fScripting);
   FreeAndNil(gScriptSounds);
   FreeAndNil(fMapTxtInfo);
@@ -1643,6 +1647,15 @@ begin
   if Self = nil then Exit(nil);
 
   Result := fMapEditor;
+end;
+
+
+function TKMGame.GetPathfindingBreach: TKMPathFindingBreach;
+begin
+  if fPathfindingBreach = nil then
+    fPathfindingBreach := TKMPathFindingBreach.Create;
+
+  Result := fPathfindingBreach;
 end;
 
 

@@ -36,8 +36,8 @@ function WholeSaveChecksum: Cardinal;
 procedure LoadSave(const aName: string);
 procedure StartReplay(const aName: string);
 procedure Check(aOk: Boolean; const aText: string; const aArgs: array of const);
-procedure StartMission(aNumber: Integer; const aCommands, aScript: string);
-procedure StartArena(aNumber: Integer = SIEGE_MISSION);
+procedure StartMission(aNumber: Integer; const aCommands, aScript: string; aMapSize: Integer = 64);
+procedure StartArena(aNumber: Integer = SIEGE_MISSION; aMapSize: Integer = 64);
 procedure TestPlay(aTicks: Integer);
 procedure TestMeasure(const aText: string; const aArgs: array of const);
 
@@ -381,7 +381,7 @@ end;
 
 // Starts a small mission on an empty map: a map of its own, or in the place of a mission of The Shattered Kingdom,
 // because the campaign decides if there are siege weapons
-procedure StartMission(aNumber: Integer; const aCommands, aScript: string);
+procedure StartMission(aNumber: Integer; const aCommands, aScript: string; aMapSize: Integer = 64);
 var
   path: string;
 
@@ -399,15 +399,16 @@ var
   end;
 
 begin
-  path := SAVES_FOLDER_NAME + PathDelim + SIEGE_SAVE + PathDelim + 'mission';
+  path := SAVES_FOLDER_NAME + PathDelim + SIEGE_SAVE + PathDelim + 'mission' + IntToStr(aMapSize);
   if not FileExists(ExeDir + path + '.map') then
   begin
-    gGameApp.NewGameMapEditor('', 64, 64);
+    gGameApp.NewGameMapEditor('', aMapSize, aMapSize);
     gTerrain.SaveToFile(UnicodeString(ExeDir + path + '.map'));
   end;
   Write('.dat', '!SET_MAX_PLAYER 2'#10'!SET_HUMAN_PLAYER 0'#10 +
                 '!SET_CURR_PLAYER 0'#10'!ENABLE_PLAYER 0'#10'!SET_USER_PLAYER'#10'!CENTER_SCREEN 32 32'#10'!CLEAR_UP 255'#10 + aCommands + #10 +
-                '!SET_CURR_PLAYER 1'#10'!ENABLE_PLAYER 1'#10'!SET_AI_PLAYER'#10'!CENTER_SCREEN 32 32'#10'!CLEAR_UP 255');
+                '!SET_CURR_PLAYER 1'#10'!ENABLE_PLAYER 1'#10 +
+                IfThen(Pos('!SET_ADVANCED_AI_PLAYER', aCommands) = 0, '!SET_AI_PLAYER'#10) + '!CENTER_SCREEN 32 32'#10'!CLEAR_UP 255');
   Write('.script', 'procedure OnMissionStart;'#10'begin'#10 + aScript + #10'end;');
 
   if aNumber = NO_CAMPAIGN then
@@ -419,11 +420,11 @@ end;
 
 
 // A mission with siege weapons where nobody does anything on his own
-procedure StartArena(aNumber: Integer = SIEGE_MISSION);
+procedure StartArena(aNumber: Integer = SIEGE_MISSION; aMapSize: Integer = 64);
 var
   I: Integer;
 begin
-  StartMission(aNumber, '', '');
+  StartMission(aNumber, '', '', aMapSize);
   Check((gGame <> nil) and (gHands.Count = 2), 'the arena does not start', []);
   // The AI would answer every shot. And one without a town does not continue in the same way after loading a save
   for I := 0 to gHands.Count - 1 do

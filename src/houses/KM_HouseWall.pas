@@ -42,6 +42,8 @@ type
 
     function IsGate: Boolean;
     function IsShut: Boolean;
+    class function IsBarrier(aHand: TKMHandID; aX, aY: Integer): Boolean; static;
+    class function IsSallyGate(aHand: TKMHandID; aX, aY: Integer): Boolean; static;
     function AllowDeliveryModeChange: Boolean; override;
     function GetConnected(aOnlyGates: Boolean; aMaxDistance: Integer = 2 * MAX_MAP_SIZE): TKMHouseArray;
 
@@ -107,6 +109,27 @@ end;
 function TKMHouseWall.IsShut: Boolean;
 begin
   Result := gTerrain.Land^[Position.Y, Position.X].TileLock = tlWall;
+end;
+
+
+// Does a wall or gate on this tile keep the soldiers of aHand out? Also an open gate, for it shuts when they come close, unless it is held open
+class function TKMHouseWall.IsBarrier(aHand: TKMHandID; aX, aY: Integer): Boolean;
+begin
+  Result := gTerrain.TileHasWall(aX, aY)
+            and (gHands[aHand].Alliances[gTerrain.Land^[aY, aX].TileOwner] = atEnemy)
+            and (gTerrain.TileHasHighWall(aX, aY) or (gHands.HousesHitTest(aX, aY).DeliveryMode <> dmTakeOut));
+end;
+
+
+// Is there a shut gate that opens when soldiers of aHand want to go out and attack? Computer players do that for each other, see SallyUntilTick
+class function TKMHouseWall.IsSallyGate(aHand: TKMHandID; aX, aY: Integer): Boolean;
+var
+  owner: TKMHandID;
+begin
+  if not gTerrain.TileHasHighWall(aX, aY) or not gTerrain.TileHasRoad(aX, aY) then Exit(False);
+
+  owner := gTerrain.Land^[aY, aX].TileOwner;
+  Result := gHands[owner].IsComputer and (gHands[owner].Alliances[aHand] = atAlly);
 end;
 
 

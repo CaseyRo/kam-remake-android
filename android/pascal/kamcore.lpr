@@ -256,6 +256,7 @@ uses
   KM_PathFindingAStarOld,
   KM_PathFindingAStarNew,
   KM_PathFindingJPS,
+  KM_PathFindingBreach,
   KM_PathFindingRoad,
   KM_Projectiles,
   KM_Render,
@@ -374,6 +375,7 @@ uses
   KM_AndroidWallCombatTests,
   KM_AndroidWallTests,
   KM_AndroidWallPictures,
+  KM_AndroidWallAITests,
   KM_AndroidExports; // C API for the Android host
 
 exports

@@ -480,6 +480,7 @@
         <DCCReference Include="src\pathfinding\KM_PathFindingAStarOld.pas"/>
         <DCCReference Include="src\pathfinding\KM_PathFindingAStarNew.pas"/>
         <DCCReference Include="src\pathfinding\KM_PathFindingJPS.pas"/>
+        <DCCReference Include="src\pathfinding\KM_PathFindingBreach.pas"/>
         <DCCReference Include="src\pathfinding\KM_PathFindingRoad.pas"/>
         <DCCReference Include="src\KM_Projectiles.pas"/>
         <DCCReference Include="src\render\KM_Render.pas"/>

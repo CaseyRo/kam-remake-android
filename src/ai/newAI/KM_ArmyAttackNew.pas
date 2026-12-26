@@ -425,6 +425,10 @@ begin
   if (fTargetHouse <> nil) and (fTargetHouse.IsDestroyed) then
     SetTargetHouse(nil);
 
+  // The group deals with a wall that is in the way of its last order, a new one would interrupt it
+  if fGroup.IsAtObstacle then
+    Exit;
+
   // Orders
   ActPos := Position;
   if (fTargetUnit <> nil) OR (fTargetGroup <> nil) then

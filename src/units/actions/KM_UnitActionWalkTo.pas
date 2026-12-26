@@ -59,6 +59,7 @@ type
     function CanAbandonInternal: Boolean;
     function GetNextNextPosition(out NextNextPos: TKMPoint): Boolean;
     function GetEffectivePassability: TKMTerrainPassability; //Returns passability that unit is allowed to walk on
+    function GetSoldierOf: TKMHandID;
     procedure ExplanationLogCreate;
     procedure ExplanationLogAdd;
     function CheckAllTilesAroundHouseLocked: Boolean;
@@ -86,6 +87,8 @@ type
     function WasPushed: Boolean;
     property WalkFrom: TKMPoint read fWalkFrom;
     property WalkTo: TKMPoint read fWalkTo;
+    property NodeList: TKMPointList read fNodeList;
+    property NodePos: Integer read fNodePos;
     function RouteBuilt: Boolean;
 
     //Modify route to go to this destination instead
@@ -456,6 +459,7 @@ var
   I: Integer;
   nodeList2: TKMPointList;
   avoidLocked: TKMPathAvoidLocked;
+  soldierOf: TKMHandID;
 begin
   //Build a piece of route to return to nearest road piece connected to destination road network
   if (fPass = tpWalkRoad)
@@ -475,12 +479,13 @@ begin
     else
       avoidLocked := palAvoidAsUnwalkable;
   end;
+  soldierOf := GetSoldierOf;
 
   //Build a route A*
   if fNodeList.Count = 0 then //Build a route from scratch
   begin
     if CanWalkToTarget(fWalkFrom, fPass) then
-      gGame.Pathfinding.Route_Make(fWalkFrom, fWalkTo, [fPass], fDistance, fTargetHouse, fNodeList, avoidLocked); //Try to make the route with fPass
+      gGame.Pathfinding.Route_Make(fWalkFrom, fWalkTo, [fPass], fDistance, fTargetHouse, fNodeList, avoidLocked, soldierOf); //Try to make the route with fPass
   end
   else //Append route to existing part
   begin
@@ -488,7 +493,7 @@ begin
     try
       //Make a route
       if CanWalkToTarget(fNodeList[fNodeList.Count-1], fPass) then
-        gGame.Pathfinding.Route_Make(fNodeList.Last, fWalkTo, [fPass], fDistance, fTargetHouse, nodeList2, avoidLocked); //Try to make the route with fPass
+        gGame.Pathfinding.Route_Make(fNodeList.Last, fWalkTo, [fPass], fDistance, fTargetHouse, nodeList2, avoidLocked, soldierOf); //Try to make the route with fPass
 
       //If this part of the route fails, the whole route has failed
       //At minimum Route_Make returns Count = 1 (fWalkTo)
@@ -544,7 +549,9 @@ begin
     fTargetHouse.GetListOfCellsAround(cellsAround, fPass);
 
     for I := 0 to cellsAround.Count - 1 do
-      if not gTerrain.TileIsLocked(cellsAround[I].Loc) then
+      if not gTerrain.TileIsLocked(cellsAround[I].Loc)
+      // The other side of a wall is not locked, but out of reach. Looking for a route to there takes long
+      and ((gTerrain.WallCount = 0) or gTerrain.RouteCanBeMade(fUnit.Position, cellsAround[I].Loc, fPass)) then
         Exit(False);
   finally
     cellsAround.Free;
@@ -932,7 +939,7 @@ begin
       // In that case we can still get a serf going offroad in some cases when its better for him to make a shortcut
       // Better would be to try to make a new route, which will try to reunite with an old route and then those routes will be merged
       // This way we will get still only-road route except the small route around blocked tile
-      if gGame.Pathfinding.Route_MakeAvoid(fUnit.Position, fWalkTo, fPass, GetEffectivePassability, fDistance, fTargetHouse, newNodeList) then
+      if gGame.Pathfinding.Route_MakeAvoid(fUnit.Position, fWalkTo, fPass, GetEffectivePassability, fDistance, fTargetHouse, newNodeList, GetSoldierOf) then
         //Check if the new route still goes through busy units (no other route exists)
         if (newNodeList.Count > 1) and gTerrain.TileIsLocked(newNodeList[1]) then
         begin
@@ -1141,6 +1148,15 @@ begin
     Result := tpWalk
   else
     Result := fPass;
+end;
+
+
+// Open gates of enemies shut in front of soldiers. Those of a computer player avoid them when his group knows a way without
+function TKMUnitActionWalkTo.GetSoldierOf: TKMHandID;
+begin
+  Result := HAND_NONE;
+  if (fUnit is TKMUnitWarrior) and TKMUnitGroup(TKMUnitWarrior(fUnit).Group).AvoidsGates then
+    Result := fUnit.Owner;
 end;
 
 

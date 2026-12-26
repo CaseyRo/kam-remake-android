@@ -109,6 +109,7 @@ type
     function GetAttackingUnit: TKMUnit;
     function WithinFightRange(const aValue: TKMPoint): Boolean;
     function OrderDone: Boolean;
+    property OrderTargetHouse: TKMHouse read GetOrderHouseTarget;
     property RequestedFood: Boolean read fRequestedFood write fRequestedFood; //Cleared by Serf delivering food
     property LastShootTime: Cardinal read fLastShootTime;
     function IsRanged: Boolean;
@@ -654,6 +655,9 @@ procedure TKMUnitWarrior.CheckForEnemyPassingBy;
 var
   newEnemy: TKMUnit;
 begin
+  // Those behind the wall that is in our way would make us forget the order that brought us here
+  if TKMUnitGroup(fGroup).IsAtObstacle then Exit;
+
   // This function should not be run too often, as it will take some time to execute (e.g. with lots of warriors in the range area to check)
   newEnemy := gTerrain.UnitsHitTestWithinRad(Position, GetFightMinRange, gHands[Owner].AI.Setup.AutoAttackRange, Owner, atEnemy, dirNA, FEAT_ARCHER_RANDOM_TARGETS);
 
