@@ -18,6 +18,10 @@ const
 
   WALL_ATTACK_RADIUS = 10; // Soldiers sent against one piece spread over those that are not farther away from it
 
+  WALL_REPAIR_DELAY = 100; // Ticks after a hit in which nobody repairs. Otherwise one labourer mends faster than one catapult breaks
+
+  NO_WAY_TO_STORE = 1000000; // Farther than any store on any map
+
 type
   // One piece of a wall. For what can happen to it on the map it is a house: of one tile, without entrance, worker and wares.
   // On a road it is a gate: a road like any other while it is open, a wall while it is shut
@@ -46,6 +50,10 @@ type
     procedure AddDamage(aAmount: Word; aAttacker: TObject; aIsEditor: Boolean = False); override;
     function HasRoomFor(aSoldier: TKMUnit): Boolean;
 
+    class function DistanceToStore(const aLoc: TKMPoint; aOwner: TKMHandID): Integer; static;
+    function FindRepairSpot(aWorker: TKMUnit; out aSpot: TKMPointDir): Boolean;
+    function CanBeRepairedBy(aWorker: TKMUnit): Boolean;
+
     // Nobody repairs a wall for a while after it was hit
     property LastHitTick: Cardinal read fLastHitTick write fLastHitTick;
     // Until then the gate of a computer player stays open for his own soldiers, as if no enemy were near
@@ -58,7 +66,8 @@ type
 
 implementation
 uses
-  KM_GameParams, KM_HandsCollection, KM_RenderPool, KM_Resource, KM_ResUnits, KM_Terrain, KM_UnitWarrior;
+  Math,
+  KM_GameParams, KM_HandsCollection, KM_RenderPool, KM_Resource, KM_ResTypes, KM_ResUnits, KM_Terrain, KM_UnitWarrior;
 
 const
   SIDES: array [0..3] of TKMDirection = (dirN, dirE, dirS, dirW);
@@ -197,6 +206,72 @@ begin
     P := KMGetPointInDir(Position, SIDES[I]);
     Result := Result or (CanWorkFrom(P, aSoldier) and IsFreeFor(P, aSoldier));
   end;
+end;
+
+
+// To the nearest one that can be reached from there, squared
+class function TKMHouseWall.DistanceToStore(const aLoc: TKMPoint; aOwner: TKMHandID): Integer;
+var
+  I: Integer;
+  store: TKMHouse;
+begin
+  Result := NO_WAY_TO_STORE;
+  I := 1;
+  store := gHands[aOwner].FindHouse(htStore, I);
+  while store <> nil do
+  begin
+    if gTerrain.RouteCanBeMade(aLoc, store.PointBelowEntrance, tpWalk) then
+      Result := Min(Result, KMLengthSqr(aLoc, store.PointBelowEntrance));
+    Inc(I);
+    store := gHands[aOwner].FindHouse(htStore, I);
+  end;
+end;
+
+
+// Where a labourer stands to repair the piece: on that side of the wall which is nearest to a store. The gates may shut while he is at work, and on
+// the other side he would be locked out. In the corner of a wall, or beside a house, that can be a tile at an angle to the piece
+function TKMHouseWall.FindRepairSpot(aWorker: TKMUnit; out aSpot: TKMPointDir): Boolean;
+var
+  dir, best, beside: TKMDirection;
+  P: TKMPoint;
+  cost: array [dirN..dirNW] of Integer;
+begin
+  best := dirN;
+  for dir := dirN to dirNW do
+  begin
+    P := KMGetPointInDir(Position, dir);
+    cost[dir] := MaxInt;
+    if CanWorkFrom(P, aWorker) then
+    begin
+      cost[dir] := DistanceToStore(P, Owner);
+      if cost[dir] = NO_WAY_TO_STORE then
+        Inc(cost[dir], KMLengthSqr(P, aWorker.Position));
+    end;
+    if cost[dir] < cost[best] then
+      best := dir;
+  end;
+
+  // Rather straight in front of it, if he can stand there on the same side
+  if best in [dirNE, dirSE, dirSW, dirNW] then
+  begin
+    beside := KMPrevDirection(best);
+    if cost[KMNextDirection(best)] < cost[beside] then
+      beside := KMNextDirection(best);
+    if cost[beside] < MaxInt then
+      best := beside;
+  end;
+
+  P := KMGetPointInDir(Position, best);
+  aSpot := KMPointDir(P, KMGetDirection(P, Position));
+  Result := (cost[best] < MaxInt) and IsFreeFor(P, aWorker);
+end;
+
+
+function TKMHouseWall.CanBeRepairedBy(aWorker: TKMUnit): Boolean;
+var
+  spot: TKMPointDir;
+begin
+  Result := (gGameParams.Tick >= fLastHitTick + WALL_REPAIR_DELAY) and FindRepairSpot(aWorker, spot);
 end;
 
 

@@ -153,7 +153,7 @@ uses
   KM_Entity,
   KM_HandLogistics, KM_HandsCollection, KM_Resource, KM_ResMapElements,
   KM_Game, KM_RenderPool,
-  KM_Hand, KM_HandTypes, KM_HandEntity,
+  KM_Hand, KM_HandTypes, KM_HandEntity, KM_HouseWall,
   KM_ScriptingEvents;
 
 
@@ -661,25 +661,6 @@ end;
 
 // Choose the side of the wall on which the worker will be: the one nearest to home, because the wall might cut him off
 function TKMTaskBuildWall.FindSpotAside(out aSpot: TKMPoint): Boolean;
-const
-  NO_WAY = 1000000; // Farther than any store on any map
-
-  function DistanceToStore(const aLoc: TKMPoint): Integer;
-  var
-    I: Integer;
-    store: TKMHouse;
-  begin
-    Result := NO_WAY;
-    I := 1;
-    store := gHands[fUnit.Owner].FindHouse(htStore, I);
-    while store <> nil do
-    begin
-      if gTerrain.RouteCanBeMade(aLoc, store.PointBelowEntrance, tpWalk) then
-        Result := Min(Result, KMLengthSqr(aLoc, store.PointBelowEntrance));
-      Inc(I);
-      store := gHands[fUnit.Owner].FindHouse(htStore, I);
-    end;
-  end;
 
   // Otherwise the walk ends at once, see TKMUnitActionWalkTo.CheckForObstacle
   function IsAwayFromTowers(const aLoc: TKMPoint): Boolean;
@@ -701,10 +682,10 @@ begin
     loc := KMGetPointInDir(fLoc, dir);
     if not fUnit.CanStepTo(loc.X, loc.Y, tpWalk) then Continue;
 
-    cost := DistanceToStore(loc) + 4 * NO_WAY * Ord(not IsAwayFromTowers(loc));
+    cost := TKMHouseWall.DistanceToStore(loc, fUnit.Owner) + 4 * NO_WAY_TO_STORE * Ord(not IsAwayFromTowers(loc));
     // Better not in a gate and not where the next piece is being built
     if gTerrain.Land^[loc.Y, loc.X].TileLock <> tlNone then
-      Inc(cost, NO_WAY div 2);
+      Inc(cost, NO_WAY_TO_STORE div 2);
 
     if cost < bestCost then
     begin
@@ -1229,7 +1210,8 @@ function TKMTaskBuildHouseRepair.WalkShouldAbandon: Boolean;
 begin
   Result := fHouse.IsDestroyed
             or not fHouse.IsDamaged
-            or not fHouse.BuildingRepair;
+            or not fHouse.BuildingRepair
+            or ((fHouse is TKMHouseWall) and not TKMHouseWall(fHouse).CanBeRepairedBy(fUnit)); //It was hit again, or cut off from us
 end;
 
 
@@ -1252,7 +1234,8 @@ begin
 
   with TKMUnitWorker(fUnit) do
     case fPhase of
-      0:  if PickRandomSpot(fCells, fBuildFrom) then
+      0:  if ((fHouse is TKMHouseWall) and TKMHouseWall(fHouse).FindRepairSpot(fUnit, fBuildFrom)) //Mostly a single tile, often the one he stands on
+          or (not (fHouse is TKMHouseWall) and PickRandomSpot(fCells, fBuildFrom)) then
           begin
             Thought := thBuild;
             SetActionWalkToSpot(fBuildFrom.Loc);

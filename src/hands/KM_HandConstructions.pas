@@ -4,7 +4,7 @@ interface
 uses
   KM_Defaults, KM_CommonClasses, KM_Points,
   KM_ResHouses, KM_ResTypes,
-  KM_Units, KM_Houses;
+  KM_Units, KM_Houses, KM_HouseWall;
 
 
 type
@@ -186,7 +186,7 @@ type
     procedure RemWorker(aIndex: Integer);
     procedure RemoveExtraWorkers;
     function GetIdleWorkerCount: Integer;
-    function GetBestWorker(const aPoint: TKMPoint): TKMUnitWorker;
+    function GetBestWorker(const aPoint: TKMPoint; aRepairWall: TKMHouseWall = nil): TKMUnitWorker;
 
     procedure AssignFieldworks;
     procedure AssignHousePlans;
@@ -1032,7 +1032,8 @@ begin
     newBid := aWorker.Position.GetLengthDiag(fHouses[I].House.Position);
     newBid := newBid + fHouses[I].Assigned * BID_MODIF;
 
-    if newBid < bestBid then
+    if (newBid < bestBid)
+    and (not (fHouses[I].House is TKMHouseWall) or TKMHouseWall(fHouses[I].House).CanBeRepairedBy(aWorker)) then
     begin
       bestBid := newBid;
       Result := I;
@@ -1251,7 +1252,8 @@ begin
 end;
 
 
-function TKMHandConstructions.GetBestWorker(const aPoint: TKMPoint): TKMUnitWorker;
+//For a wall that needs repair he has to get to one of the tiles beside it. The one below it is often another piece
+function TKMHandConstructions.GetBestWorker(const aPoint: TKMPoint; aRepairWall: TKMHouseWall = nil): TKMUnitWorker;
 var
   I: Integer;
   newBid, bestBid: Single;
@@ -1259,7 +1261,9 @@ begin
   Result := nil;
   bestBid := MaxSingle;
   for I := 0 to fWorkersCount - 1 do
-    if fWorkers[I].Worker.IsIdle and fWorkers[I].Worker.CanWalkTo(aPoint, 0) then
+    if fWorkers[I].Worker.IsIdle
+    and (((aRepairWall = nil) and fWorkers[I].Worker.CanWalkTo(aPoint, 0))
+         or ((aRepairWall <> nil) and aRepairWall.CanBeRepairedBy(fWorkers[I].Worker))) then
     begin
       newBid := fWorkers[I].Worker.Position.GetLengthDiag(aPoint);
       if newBid < bestBid then
@@ -1380,7 +1384,10 @@ begin
       if (fRepairList.fHouses[i].House <> nil)
       and(fRepairList.fHouses[I].Assigned < MAX_WORKERS[fRepairList.fHouses[i].House.HouseType]) then
       begin
-        bestWorker := GetBestWorker(fRepairList.fHouses[I].House.PointBelowEntrance);
+        if fRepairList.fHouses[I].House is TKMHouseWall then
+          bestWorker := GetBestWorker(fRepairList.fHouses[I].House.Position, TKMHouseWall(fRepairList.fHouses[I].House))
+        else
+          bestWorker := GetBestWorker(fRepairList.fHouses[I].House.PointBelowEntrance);
         if bestWorker <> nil then
           fRepairList.GiveTask(I, bestWorker);
       end;
