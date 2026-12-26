@@ -10,14 +10,17 @@ type
   // Attack a house
   TKMTaskAttackHouse = class(TKMUnitTask)
   private
-    fHouse: TKMHouse;
+    fOrderHouse: TKMHouse; // What we were sent against
+    fHouse: TKMHouse; // What we attack: the same, or another piece of that wall
+    function IsAlongWall: Boolean;
+    function FindPieceOfWall: Boolean;
   public
     constructor Create(aWarrior: TKMUnitWarrior; aHouse: TKMHouse);
     constructor Load(LoadStream: TKMemoryStream); override;
     procedure SyncLoad; override;
     destructor Destroy; override;
 
-    property House: TKMHouse read fHouse;
+    property House: TKMHouse read fOrderHouse;
 
     function WalkShouldAbandon: Boolean; override;
     function Execute: TKMTaskResult; override;
@@ -28,9 +31,9 @@ type
 implementation
 uses
   KM_Entity,
-  KM_HandsCollection,
-  KM_Resource, KM_ResSound, KM_ResUnits,
-  KM_Sound, KM_Projectiles, KM_GameParams;
+  KM_HandsCollection, KM_HouseWall,
+  KM_Resource, KM_ResSound, KM_ResTypes, KM_ResUnits,
+  KM_Sound, KM_Projectiles, KM_GameParams, KM_UnitGroup;
 
 
 const
@@ -46,6 +49,7 @@ constructor TKMTaskAttackHouse.Create(aWarrior: TKMUnitWarrior; aHouse: TKMHouse
 begin
   inherited Create(aWarrior);
   fType := uttAttackHouse;
+  fOrderHouse := aHouse.GetPointer;
   fHouse := aHouse.GetPointer;
 end;
 
@@ -54,6 +58,7 @@ constructor TKMTaskAttackHouse.Load(LoadStream: TKMemoryStream);
 begin
   inherited;
   LoadStream.CheckMarker('TaskAttackHouse');
+  LoadStream.Read(fOrderHouse, 4);
   LoadStream.Read(fHouse, 4);
 end;
 
@@ -61,24 +66,102 @@ end;
 procedure TKMTaskAttackHouse.SyncLoad;
 begin
   inherited;
+  fOrderHouse := gHands.GetHouseByUID(Integer(fOrderHouse));
   fHouse := gHands.GetHouseByUID(Integer(fHouse));
 end;
 
 
 destructor TKMTaskAttackHouse.Destroy;
 begin
+  gHands.CleanUpHousePointer(fOrderHouse);
   gHands.CleanUpHousePointer(fHouse);
   inherited;
+end;
+
+
+// Along a straight wall there is only one tile from which a man can hit a piece. So the soldiers of a group spread over the pieces beside the one
+// they were sent against. Machines all shoot at the same piece
+function TKMTaskAttackHouse.IsAlongWall: Boolean;
+begin
+  Result := (fOrderHouse.HouseType = htWall) and not TKMUnitWarrior(fUnit).IsRanged;
+end;
+
+
+// The piece that we were sent against if nobody of our group is there, or else the next free one. Rather one on our side of it, so that nobody has to
+// cross the way of the others
+function TKMTaskAttackHouse.FindPieceOfWall: Boolean;
+const
+  OCCUPIED_HANDICAP = 100; // The farthest free piece is better than being the second one at a piece
+
+  function GetOthers(aPiece: TKMHouse): Integer;
+  var
+    I: Integer;
+    group: TKMUnitGroup;
+    U: TKMUnitWarrior;
+  begin
+    Result := 0;
+    group := TKMUnitGroup(TKMUnitWarrior(fUnit).Group);
+    for I := 0 to group.Count - 1 do
+    begin
+      U := group.Members[I];
+      if (U <> fUnit) and (U.Task is TKMTaskAttackHouse) and (U.Task.Phase > 0) // Not when he is still looking for a piece
+      and (TKMTaskAttackHouse(U.Task).fHouse = aPiece) then
+        Inc(Result);
+    end;
+  end;
+
+var
+  I: Integer;
+  bid, bestBid: Single;
+  pieces: TKMHouseArray;
+  best: TKMHouse;
+begin
+  best := nil;
+  bestBid := MaxSingle;
+  pieces := TKMHouseWall(fOrderHouse).GetConnected(False, WALL_ATTACK_RADIUS);
+  for I := 0 to High(pieces) do
+    if TKMHouseWall(pieces[I]).HasRoomFor(fUnit) then
+    begin
+      bid := GetOthers(pieces[I]) * OCCUPIED_HANDICAP
+             + pieces[I].Position.GetLengthDiag(fOrderHouse.Position) * 2
+             + pieces[I].Position.GetLengthDiag(fUnit.Position);
+      if bid < bestBid then
+      begin
+        bestBid := bid;
+        best := pieces[I];
+      end;
+    end;
+
+  Result := best <> nil;
+  if not Result then
+    best := fOrderHouse;
+
+  if fHouse <> best then
+  begin
+    gHands.CleanUpHousePointer(fHouse);
+    fHouse := best.GetPointer;
+  end;
 end;
 
 
 function TKMTaskAttackHouse.WalkShouldAbandon: Boolean;
 begin
   Result := fHouse.IsDestroyed;
+  if Result or not IsAlongWall then Exit;
+
+  if fOrderHouse.IsDestroyed then
+    // The job is done. Only who has broken more than half of another piece finishes it
+    Result := (fPhase <= 1) or (2 * fHouse.GetHealth >= fHouse.MaxHealth)
+  else
+    // On the way: somebody else is in front of the piece now
+    Result := (fPhase = 1) and not TKMHouseWall(fHouse).HasRoomFor(fUnit);
 end;
 
 
 function TKMTaskAttackHouse.Execute: TKMTaskResult;
+const
+  WAIT_FOR_ROOM = 20; //Ticks until he looks again
+  PUSHED_AWAY = 5; //Who comes later pushes the others about. If they came back at once, they would never come to rest
 var
    AnimLength: Integer;
    Delay, Cycle: Integer;
@@ -86,10 +169,24 @@ var
 begin
   Result := trTaskContinues;
 
-  //If the house is destroyed drop the task
   if WalkShouldAbandon then
   begin
-    Result := trTaskDone;
+    //If the house is destroyed drop the task
+    if not IsAlongWall or fOrderHouse.IsDestroyed then
+    begin
+      Result := trTaskDone;
+      Exit;
+    end;
+    fPhase := 0; //The wall goes on beside our piece
+  end;
+
+  if (fPhase = 0) and IsAlongWall and not FindPieceOfWall then
+  begin
+    //Wait near the wall until a man or a piece falls there
+    if fOrderHouse.GetDistance(fUnit.Position) > WALL_ATTACK_RADIUS + PUSHED_AWAY then
+      fUnit.SetActionWalkToHouse(fOrderHouse, WALL_ATTACK_RADIUS)
+    else
+      fUnit.SetActionStay(WAIT_FOR_ROOM, uaWalk);
     Exit;
   end;
 
@@ -114,6 +211,16 @@ begin
               begin
                 SetActionStay(0, uaWalk);
                 fPhase := 0;
+                Exit;
+              end;
+
+              //Archers can do nothing to a wall. When they are in a group with machines they come along, and shoot at everybody they see from there
+              if (fHouse.HouseType = htWall) and (TKMHouseWall.DamageFactor(UnitType) = 0) then
+              begin
+                Direction := KMGetDirection(PositionNext, fHouse.Entrance);
+                FaceDir := Direction;
+                SetActionStay(0, uaWalk);
+                Result := trTaskDone;
                 Exit;
               end;
 
@@ -219,6 +326,7 @@ begin
   inherited;
 
   SaveStream.PlaceMarker('TaskAttackHouse');
+  SaveStream.Write(fOrderHouse.UID);
   SaveStream.Write(fHouse.UID);
 end;
 

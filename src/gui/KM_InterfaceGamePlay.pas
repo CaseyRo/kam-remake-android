@@ -409,7 +409,7 @@ uses
   KM_Entity,
   KM_GameInputProcess, KM_GameInputProcess_Multi, KM_AI, KM_RenderUI, KM_Cursor, KM_Maps,
   KM_HandsCollection, KM_Hand,
-  KM_RenderPool, KM_ResTexts, KM_Game, KM_GameApp, KM_HouseBarracks, KM_HouseTownHall, KM_HouseSiegeWorkshop,
+  KM_RenderPool, KM_ResTexts, KM_Game, KM_GameApp, KM_HouseBarracks, KM_HouseTownHall, KM_HouseSiegeWorkshop, KM_HouseWall,
   KM_ScriptingEvents, KM_AIFields, KM_GameAppSettings, KM_GameSettings,
   KM_ControlsDragger, KM_ResTheme,
   KM_CommonUtils, KM_ResLocales, KM_ResSound, KM_Resource, KM_Log, KM_ResKeys,
@@ -4051,7 +4051,8 @@ begin
   and not gMySpectator.Hand.InCinematic
   and (gMySpectator.FogOfWar.CheckTileRevelation(gCursor.Cell.X, gCursor.Cell.Y) > 0) then
   begin
-    if (entity <> nil) and (gMySpectator.Hand.Alliances[entity.Owner] = atEnemy) then
+    if (entity <> nil) and (gMySpectator.Hand.Alliances[entity.Owner] = atEnemy)
+    and (not (entity is TKMHouseWall) or TKMUnitGroup(gMySpectator.Selected).CanDamageWalls) then
       gSystem.Cursor := kmcAttack
     else
       if not fViewport.Scrolling then
@@ -4305,6 +4306,10 @@ begin
               gGame.GameInputProcess.CmdArmy(gicArmyAttackUnit, group, TKMUnit(pbj));
               gSoundPlayer.PlayWarrior(group.UnitType, spAttack);
             end
+            else
+            // Archers can do nothing to a wall
+            if (pbj is TKMHouseWall) and (gMySpectator.Hand.Alliances[TKMHouse(pbj).Owner] = atEnemy) and not group.CanDamageWalls then
+              gSoundPlayer.Play(sfxCantPlace, P, False, 4)
             else
             // If there's no unit - try to Attack house
             if (pbj is TKMHouse) and (gMySpectator.Hand.Alliances[TKMHouse(pbj).Owner] = atEnemy) then

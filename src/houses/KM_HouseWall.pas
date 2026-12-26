@@ -2,8 +2,8 @@ unit KM_HouseWall;
 {$I KaM_Remake.inc}
 interface
 uses
-  KM_CommonClasses, KM_Defaults,
-  KM_Houses;
+  KM_CommonClasses, KM_Defaults, KM_Points,
+  KM_Houses, KM_Units;
 
 const
   // First values, see Docs/walls.md
@@ -15,6 +15,8 @@ const
   WALL_DAMAGE_ARROW = 0;  // Also bolts and sling stones. Nine archers would break a wall faster than a catapult
   WALL_DAMAGE_MELEE = 1;
   WALL_DAMAGE_SIEGE = 2;
+
+  WALL_ATTACK_RADIUS = 10; // Soldiers sent against one piece spread over those that are not farther away from it
 
 type
   // One piece of a wall. For what can happen to it on the map it is a house: of one tile, without entrance, worker and wares.
@@ -38,10 +40,11 @@ type
     function IsGate: Boolean;
     function IsShut: Boolean;
     function AllowDeliveryModeChange: Boolean; override;
-    function GetConnected(aOnlyGates: Boolean): TKMHouseArray;
+    function GetConnected(aOnlyGates: Boolean; aMaxDistance: Integer = 2 * MAX_MAP_SIZE): TKMHouseArray;
 
     class function DamageFactor(aAttacker: TKMUnitType): Integer; static;
     procedure AddDamage(aAmount: Word; aAttacker: TObject; aIsEditor: Boolean = False); override;
+    function HasRoomFor(aSoldier: TKMUnit): Boolean;
 
     // Nobody repairs a wall for a while after it was hit
     property LastHitTick: Cardinal read fLastHitTick write fLastHitTick;
@@ -55,7 +58,10 @@ type
 
 implementation
 uses
-  KM_GameParams, KM_HandsCollection, KM_Points, KM_RenderPool, KM_Resource, KM_ResUnits, KM_Terrain, KM_Units, KM_UnitWarrior;
+  KM_GameParams, KM_HandsCollection, KM_RenderPool, KM_Resource, KM_ResUnits, KM_Terrain, KM_UnitWarrior;
+
+const
+  SIDES: array [0..3] of TKMDirection = (dirN, dirE, dirS, dirW);
 
 
 { TKMHouseWall }
@@ -100,29 +106,30 @@ begin
 end;
 
 
-// All pieces of the owner that hang together side by side, beginning with this one: the whole wall, or only the whole gate
-function TKMHouseWall.GetConnected(aOnlyGates: Boolean): TKMHouseArray;
+// All pieces of the owner that hang together side by side, beginning with this one: the whole wall, or only the whole gate, or what is near
+function TKMHouseWall.GetConnected(aOnlyGates: Boolean; aMaxDistance: Integer = 2 * MAX_MAP_SIZE): TKMHouseArray;
 
-  procedure Add(X, Y: Integer);
+  procedure Add(const aLoc: TKMPoint);
   var
     I: Integer;
     H: TKMHouse;
   begin
-    if not gTerrain.TileHasWall(X, Y) or (aOnlyGates and not gTerrain.TileHasRoad(X, Y)) then Exit;
-
-    H := gHands[Owner].HousesHitTest(X, Y);
-    if H = nil then Exit;
+    if not gTerrain.TileHasWall(aLoc.X, aLoc.Y)
+    or (aOnlyGates and not gTerrain.TileHasRoad(aLoc))
+    or (KMLengthSqr(Position, aLoc) > Sqr(aMaxDistance)) then Exit;
 
     for I := 0 to High(Result) do
-      if Result[I] = H then Exit;
+      if Result[I].Position = aLoc then Exit;
+
+    H := gHands[Owner].HousesHitTest(aLoc.X, aLoc.Y); // Looks through all houses, so do this last
+    if H = nil then Exit;
 
     SetLength(Result, Length(Result) + 1);
     Result[High(Result)] := H;
   end;
 
 var
-  I: Integer;
-  P: TKMPoint;
+  I, K: Integer;
 begin
   SetLength(Result, 1);
   Result[0] := Self;
@@ -130,11 +137,8 @@ begin
   I := 0;
   while I < Length(Result) do
   begin
-    P := Result[I].Position;
-    Add(P.X, P.Y - 1);
-    Add(P.X + 1, P.Y);
-    Add(P.X, P.Y + 1);
-    Add(P.X - 1, P.Y);
+    for K := Low(SIDES) to High(SIDES) do
+      Add(KMGetPointInDir(Result[I].Position, SIDES[K]));
     Inc(I);
   end;
 end;
@@ -164,6 +168,35 @@ begin
   fLastHitTick := gGameParams.Tick;
 
   inherited AddDamage(aAmount, aAttacker, aIsEditor);
+end;
+
+
+// Can he stand there to work on the piece beside it? Not in a gate, because that can't shut while somebody works there
+function CanWorkFrom(const aLoc: TKMPoint; aUnit: TKMUnit): Boolean;
+begin
+  Result := aUnit.CanWalkTo(aLoc, tpWalk, 0) and not gTerrain.TileHasWall(aLoc.X, aLoc.Y);
+end;
+
+
+// Is nobody else at work there?
+function IsFreeFor(const aLoc: TKMPoint; aUnit: TKMUnit): Boolean;
+begin
+  Result := not gTerrain.TileIsLocked(aLoc) or (gTerrain.Land^[aLoc.Y, aLoc.X].IsUnit = aUnit);
+end;
+
+
+// Is there a tile beside the piece from which he can hit it? Along a straight wall that is a single one, so there is room for one man
+function TKMHouseWall.HasRoomFor(aSoldier: TKMUnit): Boolean;
+var
+  I: Integer;
+  P: TKMPoint;
+begin
+  Result := False;
+  for I := Low(SIDES) to High(SIDES) do
+  begin
+    P := KMGetPointInDir(Position, SIDES[I]);
+    Result := Result or (CanWorkFrom(P, aSoldier) and IsFreeFor(P, aSoldier));
+  end;
 end;
 
 

@@ -130,6 +130,7 @@ type
     function IsAllyTo(aEntity: TKMHandEntity): Boolean;
     function CanTakePlayerOrders: Boolean;
     function CanTakeOrdersByScript: Boolean;
+    function CanDamageWalls: Boolean;
     function CanWalkTo(const aTo: TKMPoint; aDistance: Single): Boolean;
     function FightMaxRange: Single;
     function IsRanged: Boolean;
@@ -246,7 +247,7 @@ uses
   KM_Hungarian, KM_UnitActionWalkTo, KM_ResUnits, KM_ScriptingEvents,
   KM_UnitActionStormAttack, KM_CommonClassesExt, KM_RenderAux,
   KM_GameTypes, KM_Log, KM_DevPerfLog, KM_DevPerfLogTypes,
-  KM_HandTypes, KM_UnitVisual;
+  KM_HandTypes, KM_UnitVisual, KM_HouseWall, KM_ResTypes;
 
 
 const
@@ -722,6 +723,17 @@ end;
 function TKMUnitGroup.CanTakeOrdersByScript: Boolean;
 begin
   Result := (IsRanged or not InFight);
+end;
+
+
+// Archers can't. When there are machines in their group they come along
+function TKMUnitGroup.CanDamageWalls: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to Count - 1 do
+    Result := Result or (TKMHouseWall.DamageFactor(fMembers[I].UnitType) > 0);
 end;
 
 
@@ -1332,6 +1344,14 @@ begin
 
   //Can attack only enemy houses
   if gHands[Owner].Alliances[aHouse.Owner] <> atEnemy then Exit;
+
+  if (aHouse.HouseType = htWall) and not CanDamageWalls then
+  begin
+    //Repeated order of a group that has lost its machines
+    if OrderTargetHouse = aHouse then
+      OrderNone;
+    Exit;
+  end;
 
   if aClearOffenders and CanTakePlayerOrders then
     ClearOffenders;
