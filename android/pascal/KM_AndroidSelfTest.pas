@@ -481,10 +481,12 @@ begin
   gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlGranted; // Like The Cruel King 9
   workshop := AddWorkshop;
   gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, 1, 1);
+  gGame.GameInputProcess.CmdHouse(gicHouseSiegeWorkshopRally, workshop, FLAG);
   Play(1500);
   Check((workshop.CheckWareIn(wtTimber) = MAX_WARES_IN_HOUSE) and (workshop.CheckWareIn(wtIron) = MAX_WARES_IN_HOUSE),
         '%d timber and %d iron in the workshop, should be %d of each', [workshop.CheckWareIn(wtTimber), workshop.CheckWareIn(wtIron), MAX_WARES_IN_HOUSE]);
   Check((CountWare(gHands[0], wtTimber) = ARENA_STOCK) and (CountWare(gHands[0], wtIron) = ARENA_STOCK), 'the workshop works where it is not allowed', []);
+  Check(not TKMHouseSiegeWorkshop(workshop).IsFlagPointSet, 'the workshop has a flag where it is not allowed', []);
 
   StartArena;
   workshop := AddWorkshop;
@@ -813,14 +815,15 @@ end;
 // The other campaigns and the maps: FinishItem checks SiegeWeaponsIn for every item of the usual test
 procedure TKMSelfTest.SiegeAvailability;
 
-  // The first player after an iron smithy, in a mission with these commands and this script
-  procedure CheckMission(aNumber: Integer; const aCommands, aScript: string; aAllowed: Boolean);
+  // The first player after an iron smithy, in a mission where these commands or this script set this permission for the workshop
+  procedure CheckMission(aNumber: Integer; const aCommands, aScript: string; aLock: TKMHandHouseLock; aAllowed: Boolean);
   var
     what: string;
   begin
     what := Format('%s with "%s%s"', [IfThen(aNumber = NO_CAMPAIGN, 'a map', 'TSK ' + IntToStr(aNumber)), aCommands, aScript]);
     StartMission(aNumber, aCommands, aScript);
     Check(gGame <> nil, '%s does not start: %s', [what, fError]);
+    Check(gHands[0].Locks.HouseLock[htSiegeWorkshop] = aLock, '%s: the permission is %d, not %d', [what, Ord(gHands[0].Locks.HouseLock[htSiegeWorkshop]), Ord(aLock)]);
     gHands[0].Locks.HouseCreated(htIronSmithy);
     Check(gHands[0].Locks.HouseCanBuild(htSiegeWorkshop) = aAllowed, '%s: the workshop should %sbe allowed', [what, IfThen(aAllowed, '', 'not ')]);
     Check(gHands[0].Locks.SiegeAllowed = aAllowed, '%s: the house and the orders do not agree', [what]);
@@ -844,15 +847,16 @@ begin
     end;
   end;
 
-  CheckMission(NO_CAMPAIGN, '', '', False);
-  CheckMission(NO_CAMPAIGN, '!RELEASE_ALL_HOUSES', '', False);
-  CheckMission(NO_CAMPAIGN, '!RELEASE_HOUSE 23', '', False);
-  CheckMission(NO_CAMPAIGN, '', 'Actions.PlayerHouseTypeLock(0, htSiegeWorkshop, hlGranted);', False);
-  CheckMission(NO_CAMPAIGN, '', 'Actions.HouseUnlock(0, 23);', False);
-  CheckMission(SIEGE_MISSION - 1, '!RELEASE_HOUSE 23', '', False);
-  CheckMission(SIEGE_MISSION, '', '', True);
-  CheckMission(SIEGE_MISSION, '!BLOCK_HOUSE 23', '', False);
-  CheckMission(SIEGE_MISSION, '', 'Actions.HouseAllow(0, 23, False);', True); // The scripts of these missions do that, see TKMScriptActions.HouseAllow
+  CheckMission(NO_CAMPAIGN, '', '', hlDefault, False);
+  CheckMission(NO_CAMPAIGN, '!RELEASE_ALL_HOUSES', '', hlGranted, False);
+  CheckMission(NO_CAMPAIGN, '!RELEASE_HOUSE 23', '', hlGranted, False);
+  CheckMission(NO_CAMPAIGN, '', 'Actions.PlayerHouseTypeLock(0, htSiegeWorkshop, hlGranted);', hlGranted, False);
+  CheckMission(NO_CAMPAIGN, '', 'Actions.HouseUnlock(0, 23);', hlGranted, False);
+  CheckMission(SIEGE_MISSION - 1, '!RELEASE_HOUSE 23', '', hlGranted, False);
+  CheckMission(SIEGE_MISSION, '', '', hlDefault, True);
+  CheckMission(SIEGE_MISSION, '!BLOCK_HOUSE 23', '', hlBlocked, False);
+  // The scripts of these missions block every house and forget to allow the workshop again, see TKMScriptActions.HouseAllow
+  CheckMission(SIEGE_MISSION, '', 'Actions.HouseUnlock(0, 23); Actions.HouseAllow(0, 23, False);', hlGranted, True);
   Measure('20 missions of TSK and 9 other ones as designed', []);
 end;
 

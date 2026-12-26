@@ -1051,7 +1051,8 @@ begin
         gicHouseTownHallEquip:              TKMHouseTownHall(srcHouse).Equip(TKMUnitType(IntParams[1]), IntParams[2]);
         gicHouseTownHallRally:              TKMHouseTownHall(srcHouse).FlagPoint := KMPoint(IntParams[1], IntParams[2]);
         gicHouseTownHallMaxGold:            TKMHouseTownHall(srcHouse).GoldMaxCnt := EnsureRange(IntParams[1], 0, High(Word));
-        gicHouseSiegeWorkshopRally:         TKMHouseSiegeWorkshop(srcHouse).FlagPoint := KMPoint(IntParams[1], IntParams[2]);
+        gicHouseSiegeWorkshopRally:         if gHands[srcHouse.Owner].Locks.SiegeAllowed then //Elsewhere the workshop does nothing, as before
+                                              TKMHouseSiegeWorkshop(srcHouse).FlagPoint := KMPoint(IntParams[1], IntParams[2]);
         gicHouseSchoolTrain:                TKMHouseSchool(srcHouse).AddUnitToQueue(TKMUnitType(IntParams[1]), IntParams[2]);
         gicHouseSchoolTrainChOrder:         TKMHouseSchool(srcHouse).ChangeUnitTrainOrder(IntParams[1], IntParams[2]);
         gicHouseSchoolTrainChLastUOrder:    TKMHouseSchool(srcHouse).ChangeUnitTrainOrder(IntParams[1]);

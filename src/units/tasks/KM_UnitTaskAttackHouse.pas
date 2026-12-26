@@ -144,7 +144,7 @@ begin
                 utBowman:     gSoundPlayer.Play(sfxBowDraw,      PositionF); //Aiming
                 utRogue,
                 utCatapult,
-                utBallista:    ; //They have no aiming sound
+                utBallista:    ; //They have no aiming sound. The machines are wound up during the animation, see TKMUnitActionStay.MakeSound
                 else           raise Exception.Create('Unknown shooter');
               end;
             end
