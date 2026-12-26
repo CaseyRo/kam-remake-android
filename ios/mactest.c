@@ -2,7 +2,7 @@
 // Not the iPad host; it only proves the engine runs on Darwin before a device is involved.
 // Usage: mactest <data dir> [selftest mode] [frames before exit]
 // With KAM_STDIN=1 it is driven line by line from stdin: "tap X Y", "right X Y", "move X Y", "wheel STEPS X Y", "key VK", "shot FILE.ppm", "quit"
-// KAM_SIZE=2266x1488 KAM_DENSITY=2 gives the pixels and interface size of an iPad mini
+// KAM_SIZE=2266x1488 KAM_DENSITY=2 gives the pixels and interface size of an iPad mini, also on a smaller screen
 #define GL_SILENCE_DEPRECATION
 #include <GLUT/glut.h>
 #include <fcntl.h>
@@ -33,7 +33,8 @@ extern void kam_video_finished(void);
 extern void kam_selftest(const char *mode);
 
 static const char *g_selftest;
-static int g_frames, g_max_frames, g_stdin;
+static int g_frames, g_max_frames, g_stdin, g_w = 1280, g_h = 800;
+static GLuint g_fbo;
 
 static void cb_msg(const char *t, const char *x) { fprintf(stderr, "MESSAGE %s: %s\n", t, x); }
 static void cb_clip_set(const char *t) { (void)t; }
@@ -43,8 +44,23 @@ static void cb_quit(void) { exit(0); }
 static void cb_video(const char *p, int v, int s) { (void)v; (void)s; fprintf(stderr, "VIDEO %s (skipped)\n", p); kam_video_finished(); }
 static void cb_video_stop(void) {}
 
+// No window is larger than the screen. Then the game draws into a buffer of the wanted size, and the window stays black
+static void draw_off_screen(void) {
+  GLuint rb[2];
+  glGenFramebuffersEXT(1, &g_fbo);
+  glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, g_fbo);
+  glGenRenderbuffersEXT(2, rb);
+  glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, rb[0]);
+  glRenderbufferStorageEXT(GL_RENDERBUFFER_EXT, GL_RGBA8, g_w, g_h);
+  glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_RENDERBUFFER_EXT, rb[0]);
+  glBindRenderbufferEXT(GL_RENDERBUFFER_EXT, rb[1]);
+  glRenderbufferStorageEXT(GL_RENDERBUFFER_EXT, GL_DEPTH24_STENCIL8_EXT, g_w, g_h);
+  glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_DEPTH_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, rb[1]);
+  glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_STENCIL_ATTACHMENT_EXT, GL_RENDERBUFFER_EXT, rb[1]);
+}
+
 static void shot(const char *path) {
-  int w = glutGet(GLUT_WINDOW_WIDTH), h = glutGet(GLUT_WINDOW_HEIGHT);
+  int w = g_fbo ? g_w : glutGet(GLUT_WINDOW_WIDTH), h = g_fbo ? g_h : glutGet(GLUT_WINDOW_HEIGHT);
   unsigned char *px = malloc((size_t)w * h * 3);
   FILE *f = fopen(path, "wb");
   if (px && f) {
@@ -94,7 +110,10 @@ static void display(void) {
   if (g_max_frames && g_frames >= g_max_frames) exit(0);
 }
 static void idle(void) { glutPostRedisplay(); }
-static void reshape(int w, int h) { kam_resize(w, h); }
+static void reshape(int w, int h) {
+  if (!g_frames && (w < g_w || h < g_h)) draw_off_screen();
+  if (!g_fbo) kam_resize(w, h);
+}
 static void mouse(int button, int state, int x, int y) {
   kam_mouse(state == GLUT_DOWN ? 0 : 2, button == GLUT_RIGHT_BUTTON ? 1 : 0, x, y);
 }
@@ -108,14 +127,13 @@ int main(int argc, char **argv) {
   g_stdin = getenv("KAM_STDIN") != NULL;
   if (g_stdin) fcntl(0, F_SETFL, O_NONBLOCK);
   glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH | GLUT_STENCIL);
-  int w = 1280, h = 800;
-  if (getenv("KAM_SIZE")) sscanf(getenv("KAM_SIZE"), "%dx%d", &w, &h);
+  if (getenv("KAM_SIZE")) sscanf(getenv("KAM_SIZE"), "%dx%d", &g_w, &g_h);
   if (getenv("KAM_DENSITY")) kam_set_ui_density((float)atof(getenv("KAM_DENSITY")));
-  glutInitWindowSize(w, h);
+  glutInitWindowSize(g_w, g_h);
   glutCreateWindow("KaM Remake engine smoke test");
   static kam_host_callbacks cb = {cb_msg, cb_clip_set, cb_clip_get, cb_url, cb_quit, cb_video, cb_video_stop};
   kam_set_callbacks(&cb);
-  if (!kam_init(argv[1], w, h)) { fprintf(stderr, "kam_init failed\n"); return 1; }
+  if (!kam_init(argv[1], g_w, g_h)) { fprintf(stderr, "kam_init failed\n"); return 1; }
   glutDisplayFunc(display);
   glutIdleFunc(idle);
   glutReshapeFunc(reshape);
