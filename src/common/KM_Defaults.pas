@@ -463,6 +463,7 @@ type
     cmRoad,
     cmField,
     cmWine,
+    cmWall, //Pieces of wall, or gates where there is a road
     cmHouses, // Gameplay
 
     //Map Editor
