@@ -13,7 +13,8 @@ const
   STORE_X = 16;
 
 function Tick: Integer;
-// Plays on, and checks after every tick what always has to be true: nobody is inside a wall, and the terrain and the houses agree about the walls
+// Plays on, and checks after every tick what always has to be true: nobody is inside a wall, and the terrain and the houses agree about the walls.
+// Now and then also if the areas of the terrain are the right ones
 procedure PlayOn(aTicks: Integer = 1);
 // A store with stones, a road, labourers and serfs, for a game that was just started with StartArena
 function AddTown(aStones, aLabourers, aSerfs: Integer): TKMHouse;
@@ -42,7 +43,57 @@ begin
 end;
 
 
+// Looks for the ways on the terrain itself: two tiles must have the number of the same area exactly when there is a way from one to the other
+procedure CheckAreas(aWC: TKMWalkConnect; aPass: TKMTerrainPassability; aDiagonals: Boolean);
+var
+  done: array of array of Boolean;
+  tiles: array of TKMPoint;
+  used: set of Byte;
+  X, Y, first, last: Integer;
+  dir: TKMDirection;
+  P: TKMPoint;
+  id: Byte;
+begin
+  SetLength(done, gTerrain.MapY + 1, gTerrain.MapX + 1);
+  SetLength(tiles, gTerrain.MapY * gTerrain.MapX);
+  used := [];
+  for Y := 1 to gTerrain.MapY do
+    for X := 1 to gTerrain.MapX do
+    begin
+      if done[Y, X] or not gTerrain.CheckPassability(KMPoint(X, Y), aPass) then Continue;
+
+      tiles[0] := KMPoint(X, Y);
+      done[Y, X] := True;
+      first := 0;
+      last := 0;
+      while first <= last do
+      begin
+        for dir := dirN to dirNW do
+        begin
+          P := KMGetPointInDir(tiles[first], dir);
+          if not gTerrain.TileInMapCoords(P.X, P.Y) or done[P.Y, P.X] or not gTerrain.CheckPassability(P, aPass)
+          or ((dir in [dirNE, dirSE, dirSW, dirNW]) and not (aDiagonals and gTerrain.CanWalkDiagonally(tiles[first], P.X, P.Y))) then Continue;
+          done[P.Y, P.X] := True;
+          Inc(last);
+          tiles[last] := P;
+        end;
+        Inc(first);
+      end;
+      if last = 0 then Continue; // Single tiles have no number
+
+      id := gTerrain.GetConnectID(aWC, tiles[0]);
+      Check((id <> 0) and not (id in used), 'tick %d: the area of %s has the number %d, like another one', [Tick, tiles[0].ToString, id]);
+      Include(used, id);
+      for first := 1 to last do
+        Check(gTerrain.GetConnectID(aWC, tiles[first]) = id, 'tick %d: there is a way from %s to %s, but their areas are %d and %d',
+              [Tick, tiles[0].ToString, tiles[first].ToString, id, gTerrain.GetConnectID(aWC, tiles[first])]);
+    end;
+end;
+
+
 procedure PlayOn(aTicks: Integer = 1);
+const
+  AREAS_PACE = 50;
 var
   T, I, K, cnt: Integer;
   H: TKMHouse;
@@ -72,6 +123,12 @@ begin
       end;
     end;
     Check(cnt = gTerrain.WallCount, 'tick %d: %d pieces of wall, the terrain counts %d', [Tick, cnt, gTerrain.WallCount]);
+    if Tick mod AREAS_PACE = 0 then
+    begin
+      CheckAreas(wcWalk, tpWalk, True);
+      CheckAreas(wcRoad, tpWalkRoad, False);
+      CheckAreas(wcWork, tpWorker, True);
+    end;
   end;
 end;
 
