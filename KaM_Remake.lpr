@@ -282,6 +282,7 @@ uses
   KM_ResSprites in 'src\res\KM_ResSprites.pas',
   KM_ResTheme in 'src\res\KM_ResTheme.pas',
   KM_ResTexts in 'src\res\KM_ResTexts.pas',
+  KM_ResWallTexts in 'src\res\KM_ResWallTexts.pas',
   KM_ResTileset in 'src\res\KM_ResTileset.pas',
   KM_ResUnits in 'src\res\KM_ResUnits.pas',
   KM_ResWallSprites in 'src\res\KM_ResWallSprites.pas',
@@ -361,6 +362,7 @@ uses
   KM_MethodParserParams in 'src\utils\method_parser\KM_MethodParserParams.pas',
 
   KM_Viewport in 'src\KM_Viewport.pas',
+  KM_WallTool in 'src\gui\KM_WallTool.pas',
   KM_WareDistribution in 'src\KM_WareDistribution.pas',
 
   KM_Video in 'src\media\KM_Video.pas',

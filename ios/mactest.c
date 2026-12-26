@@ -27,6 +27,7 @@ extern void kam_frame(void);
 extern void kam_set_ui_density(float density);
 extern void kam_resize(int width, int height);
 extern void kam_mouse(int action, int button, int x, int y);
+extern void kam_touch(int action, int count, float x0, float y0, float x1, float y1);
 extern void kam_key(int action, int vk, int shift);
 extern void kam_wheel(int steps, int x, int y);
 extern void kam_video_finished(void);
@@ -84,6 +85,7 @@ static void drive(void) {
   if (n > 0) len += n;
   buf[len] = 0;
   char *nl = strchr(buf, '\n'), arg[1024];
+  float t[6];
   if (!nl) return;
   *nl = 0;
   int x, y, steps;
@@ -95,6 +97,11 @@ static void drive(void) {
   else if (sscanf(buf, "wheel %d %d %d", &steps, &x, &y) == 3) kam_wheel(steps, x, y);
   else if (sscanf(buf, "key %d", &x) == 1) { kam_key(0, x, 0); kam_key(1, x, 0); }
   else if (sscanf(buf, "shot %1023[^\n]", arg) == 1) shot(arg);
+  // "down X Y", any number of "move X Y" and "up X Y" drag the mouse
+  else if (sscanf(buf, "down %d %d", &x, &y) == 2) { kam_mouse(1, 0, x, y); kam_mouse(0, 0, x, y); }
+  else if (sscanf(buf, "up %d %d", &x, &y) == 2) kam_mouse(2, 0, x, y);
+  // "touch ACTION FINGERS X0 Y0 X1 Y1" as the iPad sends it: 0 down, 1 move, 2 up, 3 cancel, 5 second finger down, 6 second finger up
+  else if (sscanf(buf, "touch %f %f %f %f %f %f", t, t + 1, t + 2, t + 3, t + 4, t + 5) == 6) kam_touch((int)t[0], (int)t[1], t[2], t[3], t[4], t[5]);
   else if (!strcmp(buf, "quit")) exit(0);
   else fprintf(stderr, "unknown command: %s\n", buf);
   len -= (int)(nl + 1 - buf);

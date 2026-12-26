@@ -22,6 +22,7 @@ type
       Button_BuildRoad: TKMButtonFlat;
       Button_BuildField: TKMButtonFlat;
       Button_BuildWine: TKMButtonFlat;
+      Button_BuildWall: TKMButtonFlat;
       Button_BuildCancel: TKMButtonFlat;
       Button_Build: array [1..GUI_HOUSE_COUNT] of TKMButtonFlat;
   public
@@ -42,7 +43,7 @@ implementation
 uses
   KM_Defaults, KM_Utils,
   KM_RenderUI, KM_Cursor, KM_HandsCollection,
-  KM_Resource, KM_ResFonts, KM_ResHouses, KM_ResTexts, KM_ResTypes, KM_ResTheme;
+  KM_Resource, KM_ResFonts, KM_ResHouses, KM_ResTexts, KM_ResTypes, KM_ResTheme, KM_ResWallTexts;
 
 
 { TKMGUIGameBuild }
@@ -66,10 +67,12 @@ begin
     Button_BuildRoad    := TKMButtonFlat.Create(Panel_Build,   0, 80, 33, 33, 335);
     Button_BuildField   := TKMButtonFlat.Create(Panel_Build,  37, 80, 33, 33, 337);
     Button_BuildWine    := TKMButtonFlat.Create(Panel_Build,  74, 80, 33, 33, 336);
+    Button_BuildWall    := TKMButtonFlat.Create(Panel_Build, 111, 80, 33, 33, gRes.Houses[htWall].GUIIcon);
     Button_BuildCancel  := TKMButtonFlat.Create(Panel_Build, 148, 80, 33, 33, 340);
     Button_BuildRoad.OnClick    := Build_ButtonClick;
     Button_BuildField.OnClick   := Build_ButtonClick;
     Button_BuildWine.OnClick    := Build_ButtonClick;
+    Button_BuildWall.OnClick    := Build_ButtonClick;
     Button_BuildCancel.OnClick  := Build_ButtonClick;
 
     for I := 1 to GUI_HOUSE_COUNT do
@@ -159,6 +162,9 @@ begin
   if Button_BuildWine.Down then
     SetCost(cmWine, 0, 336, 1, 0, gResTexts[TX_BUILD_WINE])
   else
+  if Button_BuildWall.Down then
+    SetCost(cmWall, 0, gRes.Houses[htWall].GUIIcon, 0, WALL_STONE_COST, WallText(wtxBuild))
+  else
   begin
     house := TKMHouseType(TKMButton(Sender).Tag);
     houseSpec := gRes.Houses[house];
@@ -194,6 +200,7 @@ begin
   Button_BuildRoad.Hint   := GetHintWHotkey(TX_BUILD_ROAD_HINT,   kfPlanRoad);
   Button_BuildField.Hint  := GetHintWHotkey(TX_BUILD_FIELD_HINT,  kfPlanField);
   Button_BuildWine.Hint   := GetHintWHotkey(TX_BUILD_WINE_HINT,   kfPlanWine);
+  Button_BuildWall.Hint   := WallText(wtxBuildHint);
   Button_BuildCancel.Hint := GetHintWHotkey(TX_BUILD_CANCEL_HINT, kfErasePlan);
 end;
 
@@ -202,6 +209,8 @@ procedure TKMGUIGameBuild.UpdateState;
 var
   I: Integer;
 begin
+  Button_BuildWall.Visible := gMySpectator.Hand.Locks.HouseCanBuild(htWall);
+
   for I := 1 to GUI_HOUSE_COUNT do
     if GUIHouseOrder[I] = htSiegeWorkshop then
       Button_Build[I].Visible := gMySpectator.Hand.Locks.SiegeAllowed; // Elsewhere there is no such house at all

@@ -10,6 +10,7 @@ const
   // As detailed as the ground: 32 pixels for a tile, which is 40 pixels wide on the screen
   WALL_TEX_SIZE = 32;
   WALL_TEX_HEIGHT = 21; // Hides somebody who stands right behind the wall up to his knees
+  WALL_HEIGHT = WALL_TEX_HEIGHT / WALL_TEX_SIZE; // In tiles
 
   // The sides on which the wall goes on. The pictures of the pieces are in this order
   WALL_N = 1;

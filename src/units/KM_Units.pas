@@ -379,7 +379,7 @@ uses
   Math, SysUtils, TypInfo,
   KM_Entity,
   KM_CommonUtils, KM_Terrain, KM_HouseBarracks,
-  KM_Game, KM_GameParams, KM_RenderPool, KM_RenderAux, KM_ResHouses, KM_ResTexts, KM_ResUnits,
+  KM_Game, KM_GameParams, KM_RenderPool, KM_RenderAux, KM_ResHouses, KM_ResTexts, KM_ResUnits, KM_ResWallTexts,
   KM_HandsCollection, KM_UnitWarrior, KM_Resource,
   KM_Hand, KM_MapEdTypes,
 
@@ -2329,11 +2329,11 @@ const
       TX_UNIT_TASK_INN,        //uttGoOutShowHungry
       -1,                      //uttAttackHouse (overridden by Warrior)
       -1,                      //uttThrowRock (never visible)
-      -1                       //uttBuildWall (not in the game's text files)
+      -1                       //uttBuildWall (see KM_ResWallTexts)
     );
 begin
   if fTask is TKMTaskBuildWall then
-    Result := 'Building a wall'
+    Result := WallText(wtxTask)
   else
   if (fTask <> nil) and (TASK_TEXT[fTask.TaskType] <> -1) then
     Result := gResTexts[TASK_TEXT[fTask.TaskType]]

@@ -237,6 +237,7 @@
         <DCCReference Include="src\gui\KM_InterfaceMapEditor.pas"/>
         <DCCReference Include="src\gui\KM_InterfaceTypes.pas"/>
         <DCCReference Include="src\gui\KM_Viewport.pas"/>
+        <DCCReference Include="src\gui\KM_WallTool.pas"/>
         <DCCReference Include="src\gui\pages_common\KM_GUICommonKeys.pas"/>
         <DCCReference Include="src\gui\pages_common\KM_GUICommonGameOptions.pas"/>
         <DCCReference Include="src\gui\pages_common\KM_GUICommonOptions.pas"/>
@@ -423,6 +424,7 @@
         <DCCReference Include="src\res\KM_ResSprites.pas"/>
         <DCCReference Include="src\res\KM_ResTheme.pas"/>
         <DCCReference Include="src\res\KM_ResTexts.pas"/>
+        <DCCReference Include="src\res\KM_ResWallTexts.pas"/>
         <DCCReference Include="src\res\KM_ResTypes.pas"/>
         <DCCReference Include="src\res\KM_ResTileset.pas"/>
         <DCCReference Include="src\res\KM_ResTilesetTypes.pas"/>

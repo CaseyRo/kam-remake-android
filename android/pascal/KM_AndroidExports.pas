@@ -7,6 +7,7 @@ unit KM_AndroidExports;
 //  - one finger drag on UI = left button drag (sliders, scrollbars, minimap); a vertical drag on a scrolling sidebar
 //    or scroll panel (Options page) scrolls it
 //  - one finger drag on map = scroll the map (or left button drag while a build/editor tool is active)
+//    With the tools for walls the button only goes down when the finger moves or lifts, see IsWallTool
 //  - long press on map = right button press; keep holding and move to pick troop direction, release to finish
 //  - two finger tap = right click
 //  - pinch = zoom, two finger drag = scroll
@@ -71,7 +72,7 @@ uses
   KM_InterfaceDefaults, KM_InterfaceGame, KM_InterfaceGamePlay, KM_InterfaceMapEditor, KM_Game, KM_Viewport,
   KM_Controls, KM_ControlsBase, KM_ControlsEdit, KM_ControlsScroll, KM_ControlsSwitch,
   KM_Log, dglOpenGL, KM_Resource, KM_ResSprites, KM_ResTypes, KM_Video, KM_Render, KM_MainSettings,
-  KM_AndroidSelfTest,
+  KM_AndroidSelfTest, KM_Terrain,
   KMAndroidHost, KMAndroidLog;
 
 const
@@ -83,7 +84,7 @@ const
 
 type
   TKMTouchState = (tsIdle, tsUIDrag, tsMapPending, tsMapPan, tsMapDragLeft, tsRightHold, tsPinch, tsConsumed,
-                   tsSidebarPending, tsSidebarScroll);
+                   tsSidebarPending, tsSidebarScroll, tsWallPending);
 
 var
   gCallbacks: TKMHostCallbacks;
@@ -761,6 +762,15 @@ begin
 end;
 
 
+// A wall is often longer than the screen, so in between the player moves the map with two fingers. The first of them must not
+// plan a piece every time, or worse: tear one down, because walls fall without a question
+function IsWallTool: Boolean;
+begin
+  Result := (gCursor <> nil) and (gGame <> nil)
+            and ((gCursor.Mode = cmWall) or ((gCursor.Mode = cmErase) and (gTerrain.WallCount > 0)));
+end;
+
+
 procedure PanViewport(dX, dY: Single);
 var
   vp: TKMViewport;
@@ -874,6 +884,9 @@ begin
             fTouchState := tsUIDrag;
           end
           else
+          if IsWallTool then
+            fTouchState := tsWallPending
+          else
           if MapToolActive then
           begin
             SendDown(mbLeft, P0);
@@ -886,7 +899,7 @@ begin
       TOUCH_POINTER_DOWN:
         if aPointerCount >= 2 then
           case fTouchState of
-            tsMapPending, tsMapPan:
+            tsMapPending, tsMapPan, tsWallPending:
               StartPinch(P0, P1);
             tsMapDragLeft:
               begin
@@ -921,6 +934,14 @@ begin
               if (fScrollTarget is TKMScrollPanel) or ((gGame <> nil) and (gGameApp.ActiveInterface = fScrollTarget)) then
                 ScrollSidebarOf(fScrollTarget, Round(fLastPos.Y - P0.Y));
               fLastPos := P0;
+            end;
+          tsWallPending:
+            if Dist(P0, fDownPos) > TAP_SLOP then
+            begin
+              SendDown(mbLeft, fDownPos);
+              SendMove(P0);
+              fLastPos := P0;
+              fTouchState := tsMapDragLeft;
             end;
           tsUIDrag, tsMapDragLeft, tsRightHold:
             begin
@@ -984,7 +1005,7 @@ begin
                 if (ActiveControls <> nil) and (ActiveControls.HitControl(Round(P0.X), Round(P0.Y)) is TKMSelectableEdit) then
                   fTextFieldTapped := True;
               end;
-            tsMapPending:
+            tsMapPending, tsWallPending:
               begin
                 // Tap on the map = left click
                 SendDown(mbLeft, fDownPos);

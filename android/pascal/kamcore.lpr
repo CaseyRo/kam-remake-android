@@ -106,6 +106,7 @@ uses
   KM_InterfaceMapEditor,
   KM_InterfaceTypes,
   KM_Viewport,
+  KM_WallTool,
   KM_GUICommonKeys,
   KM_GUICommonGameOptions,
   KM_GUICommonOptions,
@@ -281,6 +282,7 @@ uses
   KM_ResSound,
   KM_ResSprites,
   KM_ResTexts,
+  KM_ResWallTexts,
   KM_ResTypes,
   KM_ResTileset,
   KM_ResTilesetTypes,
@@ -368,6 +370,7 @@ uses
   KM_MethodParser,
   KM_MethodParserParams,
 
+  KM_AndroidWallToolTests,
   KM_AndroidWallTests,
   KM_AndroidWallPictures,
   KM_AndroidExports; // C API for the Android host

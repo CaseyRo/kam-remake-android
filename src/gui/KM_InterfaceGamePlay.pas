@@ -17,7 +17,8 @@ uses
   KM_GUIGameResultsSP,
   KM_GUIGameResultsMP,
   KM_GUIGameAllies, KM_GUIGameBuild, KM_GUIGameChat, KM_GUIGameHouse, KM_GUIGameUnit, KM_GUIGameRatios, KM_GUIGameStats,
-  KM_GUIGameSpectator;
+  KM_GUIGameSpectator,
+  KM_WallTool;
 
 const
   MAX_VISIBLE_MSGS = 32;
@@ -54,6 +55,7 @@ type
     fOpenedMenu: TKMTabButtons;
     fShowTeamNames: Boolean; // True while the SC_SHOW_TEAM key is pressed
     fLastDragPoint: TKMPoint; // Last mouse point that we drag placed/removed a road/field
+    fWallTool: TKMWallTool;
     fLastBeaconTime: Cardinal; //Last time a beacon was sent to enforce cooldown
     fShownMessage: Integer;
     fPlayMoreMsg: TKMGameResultMsg; // Remember which message we are showing
@@ -865,6 +867,7 @@ begin
 
   fMessageStack := TKMMessageStack.Create;
   fSaves := TKMSavesCollection.Create;
+  fWallTool := TKMWallTool.Create;
 
   fUnitsTeamNames := TList<TKMUnit>.Create;
   fGroupsTeamNames := TList<TKMUnitGroup>.Create;
@@ -1003,6 +1006,7 @@ begin
 
   fMessageStack.Free;
   fSaves.Free;
+  fWallTool.Free;
   FreeAndNil(fHousesTeamNames);
   FreeAndNil(fGroupsTeamNames);
   FreeAndNil(fUnitsTeamNames);
@@ -3829,6 +3833,14 @@ begin
         cmField:  HandleFieldLMBDown(P, ftCorn);
         cmWine:   HandleFieldLMBDown(P, ftWine);
       end;
+
+    // A wall may also begin where nobody was yet, it starts at the first tile that is explored
+    if gCursor.Mode in [cmWall, cmErase] then
+    begin
+      fLastDragPoint := KMPOINT_ZERO; // It is still set when the last drag ended over a control
+      if fWallTool.Press then
+        fLastDragPoint := gCursor.AdjustedCell; // For MouseUp there is nothing left to erase here
+    end;
   end;
 
   // See if we can show DirectionSelector
@@ -3904,6 +3916,7 @@ var
   entity: TKMHandEntity;
   P: TKMPoint;
   group: TKMUnitGroup;
+  wallErased: Boolean;
 begin
   inherited MouseMove(Shift, X, Y, aHandled);
   if aHandled then Exit;
@@ -3962,11 +3975,14 @@ begin
   end;
 
   UpdateGameCursor(X,Y,Shift);
+  fWallTool.Locate;
 
   if ssLeft in Shift then // Only allow placing of roads etc. with the left mouse button
   begin
-    P := gCursor.Cell; // Get cursor position tile-wise
+    P := gCursor.AdjustedCell; // Get cursor position tile-wise
     if gMySpectator.Hand.FogOfWar.CheckTileRevelation(P.X, P.Y) > 0 then
+    begin
+      wallErased := fWallTool.Drag; // First, what is here now may be a wall or a plan of it
       case gCursor.Mode of
         cmRoad:   HandleFieldLMBDrag(P, ftRoad);
         cmField:  HandleFieldLMBDrag(P, ftCorn);
@@ -3986,6 +4002,9 @@ begin
                       end;
                   end;
       end;
+      if wallErased then
+        fLastDragPoint := P;
+    end;
   end;
 
   if gCursor.Mode <> cmNone then
@@ -4060,6 +4079,9 @@ begin
     fGuiGameChat.Unfocus
   else
     fGuiGameChat.Focus; // Set focus to MP chat
+
+  if Button = mbLeft then
+    fWallTool.Release;
 
   if fPlacingBeacon and (Button = mbRight) then
   begin
@@ -4190,6 +4212,7 @@ begin
             cmErase:
               if KMSamePoint(fLastDragPoint, KMPOINT_ZERO) then
               begin
+                P := gCursor.AdjustedCell;
                 H := gMySpectator.Hand.HousesHitTest(P.X, P.Y);
                 // Ask wherever player wants to destroy own house (don't ask about houses that are not started, they are removed below)
                 if H <> nil then
@@ -4791,6 +4814,9 @@ begin
     end;
   end;
   Label_TeamName.Visible := False; // Only visible while we're using it, otherwise it shows up in other places
+
+  if fMyControls.CtrlOver = nil then
+    fWallTool.Paint(fViewport);
 
   inherited;
 end;

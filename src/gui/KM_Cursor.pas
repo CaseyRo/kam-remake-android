@@ -65,6 +65,7 @@ type
 
     constructor Create;
     property Mode: TKMCursorMode read fMode write SetMode;
+    function AdjustedCell: TKMPoint;
   end;
 
 
@@ -110,6 +111,13 @@ begin
   fMode := aMode;
 
   Reset;
+end;
+
+
+// Cell where the tool acts
+function TKMCursor.AdjustedCell: TKMPoint;
+begin
+  Result := KMPointAdd(Cell, DragOffset);
 end;
 
 

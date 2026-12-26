@@ -39,6 +39,7 @@ uses
   KM_ResWares in '../../src/res/KM_ResWares.pas',
   KM_ResTypes in '../../src/res/KM_ResTypes.pas',
   KM_ResHouses in '../../src/res/KM_ResHouses.pas',
+  KM_ResWallTexts in '../../src/res/KM_ResWallTexts.pas',
   KM_ResTexts in '../../src/res/KM_ResTexts.pas',
   KM_ResLocales in '../../src/res/KM_ResLocales.pas',
 

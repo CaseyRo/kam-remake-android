@@ -5,7 +5,7 @@ uses
   StrUtils, SysUtils, Math, Classes,
   KM_Controls, KM_ControlsBase, KM_ControlsProgressBar, KM_ControlsSwitch, KM_ControlsWaresRow,
   KM_CommonClasses, KM_CommonTypes, KM_Pics,
-  KM_InterfaceGame, KM_Houses, KM_HouseMarket, KM_HouseSiegeWorkshop;
+  KM_InterfaceGame, KM_Houses, KM_HouseMarket, KM_HouseSiegeWorkshop, KM_HouseWall;
 
 
 type
@@ -25,6 +25,7 @@ type
     procedure Create_HouseStore;
     procedure Create_HouseWoodcutter;
     procedure Create_HouseArmorWorkshop;
+    procedure Create_HouseWall;
 
     procedure House_Demolish(Sender: TObject; Shift: TShiftState);
     procedure House_RepairToggle(Sender: TObject);
@@ -56,12 +57,16 @@ type
     procedure House_WoodcutterChange(Sender: TObject);
     procedure House_ArmorWSDeliveryToggle(Sender: TObject);
 
+    procedure House_GateClick(Sender: TObject);
+    procedure House_WallDemolish(Sender: TObject);
+
     procedure ShowCommonDemand(aHouse: TKMHouse; Base: Integer; var Line: Integer; var RowRes: Integer);
     procedure ShowCommonOutput(aHouse: TKMHouse; Base: Integer; var Line: Integer; var RowRes: Integer);
     procedure ShowCommonOrders(aHouse: TKMHouse; Base: Integer; var Line: Integer; var RowRes: Integer);
     procedure ShowSiegeOrders(aHouse: TKMHouseSiegeWorkshop; Base, Line: Integer);
     procedure ShowTownHall(aHouse: TKMHouse);
     procedure ShowArmorWorkshop(aHouse: TKMHouse);
+    procedure ShowWall(aWall: TKMHouseWall);
 
     function GetEquipAmount(Shift: TShiftState): Integer;
   protected
@@ -131,6 +136,10 @@ type
       Label_ArmorWS_Demand: TKMLabel;
       WaresRow_ArmorWS_Common: array [1..2] of TKMWaresRow; //2 bars
       Image_ArmorWS_Accept: array [1..2] of TKMImage;
+    Panel_HouseWall: TKMPanel;
+      Button_Gate: array [0..2] of TKMButtonFlat;
+      Label_Gate: TKMLabel;
+      Button_WallDemolish: TKMButton;
   public
     AskDemolish: Boolean;
     OnHouseDemolish: TBooleanEvent;
@@ -159,7 +168,7 @@ uses
   KM_Game, KM_GameInputProcess, KM_Hand, KM_InterfaceTypes,
   KM_HouseBarracks, KM_HouseSchool, KM_HouseTownHall, KM_HouseWoodcutters, KM_HouseStore, KM_HouseArmorWorkshop,
   KM_HandsCollection, KM_HandTypes, KM_HandEntity, KM_RenderUI,
-  KM_Resource, KM_ResFonts, KM_ResHouses, KM_ResKeys, KM_ResTexts, KM_ResUnits, KM_ResWares, KM_ResTypes;
+  KM_Resource, KM_ResFonts, KM_ResHouses, KM_ResKeys, KM_ResTexts, KM_ResUnits, KM_ResWallTexts, KM_ResWares, KM_ResTypes;
 
 const
   LINE_HEIGHT = 25; // Each new Line is placed ## pixels after previous
@@ -170,6 +179,18 @@ const
 
   SCHOOL_CH_ORDER_TO_0_SHIFT = ssShift; // Shift state to change Unit order in queue to 0 in School
   SCHOOL_CH_ORDER_TO_1_SHIFT = ssCtrl;  // Shift state to change Unit order in queue to 1 in School
+
+  // The switch of a gate, from left to right. The pictures of the delivery modes would not do: a mod may show something else than doors there
+  GATE_MODES: array [0..2] of record
+    Mode: TKMDeliveryMode;
+    RX: TRXType;
+    TexID: Word;
+    Text: TKMWallText;
+  end = (
+    (Mode: dmDelivery; RX: rxGuiMain; TexID: 86;  Text: wtxGateAutomatic), // An eye
+    (Mode: dmClosed;   RX: rxGuiMain; TexID: 73;  Text: wtxGateShut),      // A padlock
+    (Mode: dmTakeOut;  RX: rxGui;     TexID: 339; Text: wtxGateOpen)       // An open gate
+  );
 
 
 constructor TKMGUIGameHouse.Create(aParent: TKMPanel; aSetViewportEvent: TPointFEvent);
@@ -262,6 +283,7 @@ begin
   Create_HouseTownhall;
   Create_HouseWoodcutter;
   Create_HouseArmorWorkshop;
+  Create_HouseWall;
 end;
 
 
@@ -562,6 +584,29 @@ begin
     end;
 end;
 
+
+{Wall and gate page}
+procedure TKMGUIGameHouse.Create_HouseWall;
+var
+  I: Integer;
+begin
+  Panel_HouseWall := TKMPanel.Create(Panel_House, 0, 76, TB_WIDTH, 266);
+    for I := 0 to High(GATE_MODES) do
+    begin
+      Button_Gate[I] := TKMButtonFlat.Create(Panel_HouseWall, I * 63, 8, 54, 40, GATE_MODES[I].TexID, GATE_MODES[I].RX);
+      Button_Gate[I].Tag := Ord(GATE_MODES[I].Mode);
+      Button_Gate[I].Hint := WallText(GATE_MODES[I].Text);
+      Button_Gate[I].OnClick := House_GateClick;
+    end;
+    Label_Gate := TKMLabel.Create(Panel_HouseWall, 0, 56, TB_WIDTH, 0, '', fntGrey, taCenter);
+    Label_Gate.WordWrap := True;
+
+    Button_WallDemolish := TKMButton.Create(Panel_HouseWall, 0, 120, TB_WIDTH, 30, gResTexts[TX_BUILD_DEMOLISH], bsGame);
+    Button_WallDemolish.Hint := gResTexts[TX_HOUSE_DEMOLISH_YES_HINT];
+    Button_WallDemolish.OnClick := House_WallDemolish;
+end;
+
+
 procedure TKMGUIGameHouse.Show(aHouse: TKMHouse);
 begin
   Show(aHouse, AskDemolish);
@@ -674,6 +719,7 @@ begin
   Button_HouseRepair.Show;
 
   Button_HouseRepair.TexID := IfThen(aHouse.BuildingRepair, 39, 40);
+  Button_HouseRepair.Hint := gResTexts[TX_HOUSE_TOGGLE_REPAIR_HINT];
 
   // We use aHouse.NewDeliveryMode, so that player could see the effect immediately
   // (instead of DeliveryMode which goes through GIP)
@@ -739,6 +785,7 @@ begin
                       end;
     htArmorWorkshop:  ShowArmorWorkshop(aHouse);
     htTownHall:       ShowTownHall(aHouse);
+    htWall:           ShowWall(TKMHouseWall(aHouse));
   else
     //First thing - hide everything
     for I := 0 to Panel_House_Common.ChildCount - 1 do
@@ -1034,6 +1081,29 @@ begin
 end;
 
 
+procedure TKMGUIGameHouse.ShowWall(aWall: TKMHouseWall);
+var
+  I: Integer;
+begin
+  if aWall.IsGate then
+    Label_House.Caption := WallText(wtxGate);
+
+  Button_HouseDeliveryMode.Hide; // Nobody delivers anything to a wall
+  Button_HouseRepair.Hint := WallText(wtxRepairHint);
+
+  Label_Gate.Visible := aWall.IsGate;
+  for I := 0 to High(GATE_MODES) do
+  begin
+    Button_Gate[I].Visible := aWall.IsGate;
+    Button_Gate[I].Down := aWall.NewDeliveryMode = GATE_MODES[I].Mode;
+    if Button_Gate[I].Down then
+      Label_Gate.Caption := WallText(GATE_MODES[I].Text); // There are no hints on a touch screen
+  end;
+
+  Panel_HouseWall.Show;
+end;
+
+
 function TKMGUIGameHouse.GetEquipAmount(Shift: TShiftState): Integer;
 begin
   Result := Min(GetMultiplicator(Shift), MAX_UNITS_TO_EQUIP);
@@ -1070,10 +1140,24 @@ end;
 
 
 procedure TKMGUIGameHouse.House_RepairToggle(Sender: TObject);
+var
+  I: Integer;
+  isOn: Boolean;
+  pieces: TKMHouseArray;
 begin
   if (gMySpectator.Selected = nil) or not (gMySpectator.Selected is TKMHouse) then Exit;
 
-  gGame.GameInputProcess.CmdHouse(gicHouseRepairToggle, TKMHouse(gMySpectator.Selected));
+  if gMySpectator.Selected is TKMHouseWall then
+  begin
+    // The whole wall follows this piece
+    isOn := TKMHouse(gMySpectator.Selected).BuildingRepair;
+    pieces := TKMHouseWall(gMySpectator.Selected).GetConnected(False);
+    for I := 0 to High(pieces) do
+      if pieces[I].BuildingRepair = isOn then
+        gGame.GameInputProcess.CmdHouse(gicHouseRepairToggle, pieces[I]);
+  end
+  else
+    gGame.GameInputProcess.CmdHouse(gicHouseRepairToggle, TKMHouse(gMySpectator.Selected));
   Button_HouseRepair.TexID := IfThen(TKMHouse(gMySpectator.Selected).BuildingRepair, 39, 40);
 end;
 
@@ -1543,6 +1627,33 @@ begin
 
     Image_ArmorWS_Accept[I].Visible := not armorWS.AcceptWareForDelivery(gRes.Houses[htArmorWorkshop].WareInput[I]);
   end;
+end;
+
+
+// Every piece of the gate goes to the mode of the button, whatever it was in before
+procedure TKMGUIGameHouse.House_GateClick(Sender: TObject);
+var
+  I, K: Integer;
+  pieces: TKMHouseArray;
+begin
+  if not (gMySpectator.Selected is TKMHouseWall) then Exit;
+
+  pieces := TKMHouseWall(gMySpectator.Selected).GetConnected(True);
+  for I := 0 to High(pieces) do
+    // The next mode is the one with the number before, see TKMHouse.SetNextDeliveryMode
+    for K := 1 to (Ord(pieces[I].NewDeliveryMode) - TKMControl(Sender).Tag + 3) mod 3 do
+      gGame.GameInputProcess.CmdHouse(gicHouseDeliveryModeNext, pieces[I]);
+end;
+
+
+// Only this piece, and like the eraser without a question
+procedure TKMGUIGameHouse.House_WallDemolish(Sender: TObject);
+begin
+  if not (gMySpectator.Selected is TKMHouseWall) then Exit;
+
+  gGame.GameInputProcess.CmdBuild(gicBuildRemoveHouse, TKMHouse(gMySpectator.Selected).Position);
+  gMySpectator.Selected := nil; // Same as in House_Demolish
+  Panel_House.Hide;
 end;
 
 

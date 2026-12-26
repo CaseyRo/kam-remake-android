@@ -131,6 +131,7 @@ uses
   KM_InterfaceMapEditor in 'src\gui\KM_InterfaceMapEditor.pas',
   KM_InterfaceTypes in 'src\gui\KM_InterfaceTypes.pas',
   KM_Viewport in 'src\gui\KM_Viewport.pas',
+  KM_WallTool in 'src\gui\KM_WallTool.pas',
 
   KM_GUICommonKeys in 'src\gui\pages_common\KM_GUICommonKeys.pas',
   KM_GUICommonGameOptions in 'src\gui\pages_common\KM_GUICommonGameOptions.pas',
@@ -348,6 +349,7 @@ uses
   KM_ResSprites in 'src\res\KM_ResSprites.pas',
   KM_ResTheme in 'src\res\KM_ResTheme.pas',
   KM_ResTexts in 'src\res\KM_ResTexts.pas',
+  KM_ResWallTexts in 'src\res\KM_ResWallTexts.pas',
   KM_ResTypes in 'src\res\KM_ResTypes.pas',
   KM_ResTileset in 'src\res\KM_ResTileset.pas',
   KM_ResTilesetTypes in 'src\res\KM_ResTilesetTypes.pas',

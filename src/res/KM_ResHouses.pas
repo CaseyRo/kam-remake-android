@@ -217,7 +217,7 @@ const
 implementation
 uses
   TypInfo, KromUtils,
-  KM_Outline, KM_Points, KM_PolySimplify, KM_ResTexts, KM_ResUnits;
+  KM_Outline, KM_Points, KM_PolySimplify, KM_ResTexts, KM_ResUnits, KM_ResWallTexts;
 
 
 type
@@ -640,7 +640,7 @@ end;
 function TKMHouseSpec.GetHouseName: UnicodeString;
 begin
   if fHouseType = htWall then
-    Result := 'Wall' // The game's text files have no word for it
+    Result := WallText(wtxWall)
   else
     Result := gResTexts[fNameTextID];
 end;
