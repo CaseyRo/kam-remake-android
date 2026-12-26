@@ -21,7 +21,7 @@ procedure SelfTestFrame;
 implementation
 uses
   Classes, SysUtils, StrUtils, Math, TypInfo, KromUtils,
-  KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonClasses, KM_CommonUtils,
+  KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonClasses, KM_CommonTypes, KM_CommonUtils,
   KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection, KM_ResTypes,
   KM_Hand, KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
   KM_UnitTaskAttackHouse, KM_GameInputProcess, KM_GameTypes, KM_Points, KM_Terrain, KM_Resource, KM_ResUnits,
@@ -33,9 +33,9 @@ const
   TICKS_PER_FRAME = 20;   // fast forward, but still render every frame
   MAX_ITEM_TIME_MS = 120000;
 
-  SIEGE_TESTS: array [0..12] of string = (
+  SIEGE_TESTS: array [0..13] of string = (
     'workshop', 'flag', 'catapult at a house', 'ballista at a house', 'catapult at soldiers', 'ballista at soldiers', 'melee', 'hunger',
-    'save and load', 'replay', 'availability', 'TPR 13', 'computer player');
+    'save and load', 'replay', 'availability', 'TPR 13', 'computer player', 'towns');
   SIEGE_SAVE = 'siegetest'; // Folder in Saves for what the siege tests write
 
 type
@@ -86,6 +86,7 @@ type
     procedure SiegeAvailability;
     procedure SiegeTPR13;
     procedure SiegeComputerPlayer;
+    procedure SiegeTowns;
     procedure RunSiegeTest(aIndex: Integer);
     procedure StartScene;
     procedure FinishItem(aOk: Boolean; const aReason: string);
@@ -441,6 +442,18 @@ begin
   Result := nil;
   for I := 0 to aHand.Units.Count - 1 do
     if (aHand.Units[I].UnitType = aType) and not aHand.Units[I].IsDeadOrDying then
+      Exit(TKMUnitWarrior(aHand.Units[I]));
+end;
+
+
+// A machine that has fired in this tick
+function FindShooter(aHand: TKMHand): TKMUnitWarrior;
+var
+  I: Integer;
+begin
+  Result := nil;
+  for I := 0 to aHand.Units.Count - 1 do
+    if (aHand.Units[I].UnitType in UNITS_SIEGE) and (TKMUnitWarrior(aHand.Units[I]).LastShootTime = gGame.Params.Tick) then
       Exit(TKMUnitWarrior(aHand.Units[I]));
 end;
 
@@ -929,22 +942,6 @@ var
   I, start: Integer;
   machine: TKMUnitWarrior;
   what: string;
-
-  // A machine that has fired in this tick
-  function Shooter: TKMUnitWarrior;
-  var
-    K: Integer;
-    U: TKMUnit;
-  begin
-    Result := nil;
-    for K := 0 to gHands[COMPUTER].Units.Count - 1 do
-    begin
-      U := gHands[COMPUTER].Units[K];
-      if (U.UnitType in UNITS_SIEGE) and (TKMUnitWarrior(U).LastShootTime = gGame.Params.Tick) then
-        Exit(TKMUnitWarrior(U));
-    end;
-  end;
-
 begin
   gGameApp.NewGameCampaignMap('TSK', MISSION - 1);
   Check(gGame <> nil, 'the mission does not start: %s', [fError]);
@@ -979,12 +976,139 @@ begin
   repeat
     Check(fTicksDone - start < MAX_TICKS_SHOT, 'no shot in %d ticks with an army of %d', [fTicksDone - start, gHands[COMPUTER].Stats.GetArmyCount]);
     Play(1);
-    machine := Shooter;
+    machine := FindShooter(gHands[COMPUTER]);
   until machine <> nil;
   what := 'a soldier or citizen';
   if machine.Task is TKMTaskAttackHouse then
     what := GetEnumName(TypeInfo(TKMHouseType), Ord(TKMTaskAttackHouse(machine.Task).House.HouseType));
   Measure('first shot after %d at %s', [fTicksDone, what]);
+end;
+
+
+// Six enemy towns start with a siege workshop. It is on the road network and at work, and the mission can be won while it stands.
+// Only a new game places it, not a save or a replay, and not where something is in the way. The machines arrive in time for an attack
+procedure TKMSelfTest.SiegeTowns;
+const
+  // Docs/siege-weapons.md
+  MISSIONS: array [0..3] of Byte = (12, 14, 15, 18);
+  TOWNS: array [0..3] of TKMByteSet = ([3], [1, 2], [1, 2], [1]);
+  MAX_TICKS_MACHINE = 15000; // It was 1529 to 7304 with 6 random seeds
+  MAX_TICKS_ATTACK = 40000; // The first attack of mission 18 is after an hour, 36000 ticks
+  EMPTY_MAP = '!SET_CURR_PLAYER 1 !SET_HOUSE 11 15 18 %s !SET_CURR_PLAYER 0'; // Player 1 of mission 15 with a store near the place
+
+  procedure CheckWorkshops(aMission: Byte; const aTowns: TKMByteSet; const aGame: string);
+  var
+    I: Integer;
+  begin
+    Check(gGame <> nil, 'the %s of TSK %d does not start: %s', [aGame, aMission, fError]);
+    for I := 0 to gHands.Count - 1 do
+      Check(gHands[I].Stats.GetHouseQty(htSiegeWorkshop) = Ord(I in aTowns), 'the %s of TSK %d has %d siege workshops for player %d',
+            [aGame, aMission, gHands[I].Stats.GetHouseQty(htSiegeWorkshop), I]);
+  end;
+
+  procedure SaveAndLoad;
+  begin
+    gGame.SaveAndWait(SIEGE_SAVE);
+    CUSTOM_SEED_VALUE := 0; // It would replace the seed in the save
+    try
+      gGameApp.NewGameSingleSave(SIEGE_SAVE);
+    finally
+      CUSTOM_SEED_VALUE := 1;
+    end;
+  end;
+
+  procedure DemolishEnemyHouses(const aTypes: TKMHouseTypeSet);
+  var
+    I, K: Integer;
+  begin
+    for I := 1 to gHands.Count - 1 do
+      if gHands[0].Alliances[I] = atEnemy then
+        for K := gHands[I].Houses.Count - 1 downto 0 do
+          if gHands[I].Houses[K].HouseType in aTypes then
+            gHands[I].Houses[K].Demolish(HAND_NONE, True);
+  end;
+
+var
+  M, I, K, shots: Integer;
+  road: Byte;
+  waiting: TKMByteSet;
+  savedAt, state: Cardinal;
+begin
+  for M := Low(MISSIONS) to High(MISSIONS) do
+  begin
+    gGameApp.NewGameCampaignMap('TSK', MISSIONS[M] - 1);
+    CheckWorkshops(MISSIONS[M], TOWNS[M], 'new game');
+    for I := 1 to gHands.Count - 1 do
+      if I in TOWNS[M] then
+      begin
+        road := gTerrain.GetRoadConnectID(gHands[I].FindHouse(htSiegeWorkshop).PointBelowEntrance);
+        Check((road <> 0) and (road = gTerrain.GetRoadConnectID(gHands[I].FindHouse(htStore).PointBelowEntrance)),
+              'TSK %d, player %d: no road from the workshop to the store', [MISSIONS[M], I]);
+      end;
+
+    waiting := TOWNS[M];
+    while waiting <> [] do
+    begin
+      Check(gGame.Params.Tick < MAX_TICKS_MACHINE, 'TSK %d: a town has no catapult after %d ticks', [MISSIONS[M], gGame.Params.Tick]);
+      Play(1);
+      for I := 1 to gHands.Count - 1 do
+        if (I in waiting) and (CountUnits(gHands[I], utCatapult) > 0) then
+        begin
+          Exclude(waiting, I);
+          Measure('TSK %d, player %d: first catapult after %d ticks', [MISSIONS[M], I, gGame.Params.Tick]);
+        end;
+    end;
+
+    savedAt := gGame.Params.Tick;
+    state := GameChecksum;
+    SaveAndLoad;
+    CheckWorkshops(MISSIONS[M], TOWNS[M], 'save');
+    Check(state = GameChecksum, 'TSK %d is different after loading a save', [MISSIONS[M]]);
+
+    gGameApp.NewGameReplay(UnicodeString(ExeDir + SAVES_FOLDER_NAME + PathDelim + SIEGE_SAVE + PathDelim + SIEGE_SAVE + EXT_SAVE_BASE_DOT));
+    CheckWorkshops(MISSIONS[M], TOWNS[M], 'replay');
+    Play(savedAt);
+    Check(state = GameChecksum, 'the replay of TSK %d is different after %d ticks', [MISSIONS[M], savedAt]);
+
+    // The goals ask for stores, schools, barracks and soldiers
+    gGameApp.NewGameCampaignMap('TSK', MISSIONS[M] - 1);
+    for I := 1 to gHands.Count - 1 do
+      if gHands[0].Alliances[I] = atEnemy then
+        for K := gHands[I].Units.Count - 1 downto 0 do
+          if gHands[I].Units[K] is TKMUnitWarrior then
+            gHands[I].Units[K].Kill(HAND_NONE, False, False);
+    DemolishEnemyHouses([htStore, htSchool, htBarracks]);
+    Play(TICKS_PER_ITEM);
+    CheckWorkshops(MISSIONS[M], TOWNS[M], 'game without soldiers');
+    Check(gHands[0].AI.HasWon, 'TSK %d can not be won while a siege workshop stands', [MISSIONS[M]]);
+
+    // What was destroyed does not come back
+    gGameApp.NewGameCampaignMap('TSK', MISSIONS[M] - 1);
+    DemolishEnemyHouses([htSiegeWorkshop]);
+    SaveAndLoad;
+    CheckWorkshops(MISSIONS[M], [], 'save without workshops');
+  end;
+  Measure('no second one after loading or in a replay, all four missions can be won while it stands', []);
+
+  // Riders attack the second store of the player and need less than a minute there. The machines have a head start and shoot at it, too
+  gGameApp.NewGameCampaignMap('TSK', 17);
+  shots := 0;
+  while gHands[0].Stats.GetHouseQty(htStore) = 2 do
+  begin
+    Check(gGame.Params.Tick < MAX_TICKS_ATTACK, 'TSK 18: no attack after %d ticks', [gGame.Params.Tick]);
+    Play(1);
+    Inc(shots, Ord(FindShooter(gHands[1]) <> nil));
+  end;
+  Measure('TSK 18: shots in %d ticks before the store fell after %d', [shots, gGame.Params.Tick]);
+  Check(shots > 0, 'the machines of TSK 18 come too late for the attack', []);
+
+  StartMission(15, Format(EMPTY_MAP, ['']), '');
+  CheckWorkshops(15, [1], 'empty map');
+  StartMission(15, Format(EMPTY_MAP, ['!SET_UNIT 0 23 18']), '');
+  CheckWorkshops(15, [], 'map with a serf in the way');
+  StartMission(15, Format(EMPTY_MAP, ['!SET_STREET 22 18']), '');
+  CheckWorkshops(15, [], 'map with a road in the way');
+  Measure('none where a serf or a road is in the way', []);
 end;
 
 
@@ -1004,6 +1128,7 @@ begin
     10: SiegeAvailability;
     11: SiegeTPR13;
     12: SiegeComputerPlayer;
+    13: SiegeTowns;
   end;
 end;
 
