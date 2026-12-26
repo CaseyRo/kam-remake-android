@@ -933,6 +933,7 @@ begin
     CostsRow_Costs[I].Caption := gRes.Wares[COST_WARES[I]].Title;
     CostsRow_Costs[I].TexID1 := gRes.Wares[COST_WARES[I]].GUIIcon;
     CostsRow_Costs[I].Count := SIEGE_MACHINE_COST;
+    CostsRow_Costs[I].MaxCount := SIEGE_MACHINE_COST - 1; // The icons overlap a little, or they would cover long names (Timmerhout)
     CostsRow_Costs[I].Show;
     CostsRow_Costs[I].Top := Base + Line * LINE_HEIGHT - 2*I - 6;
     Inc(Line);
