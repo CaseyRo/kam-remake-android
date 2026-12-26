@@ -217,7 +217,7 @@ const
 implementation
 uses
   TypInfo, KromUtils,
-  KM_Outline, KM_Points, KM_PolySimplify, KM_ResTexts, KM_ResUnits;
+  KM_Outline, KM_Points, KM_PolySimplify, KM_ResTexts, KM_ResUnits, KM_ResWallTexts;
 
 
 type
@@ -559,7 +559,7 @@ const
     ( //Wall
     PlanYX:           ((0,0,0,0), (0,0,0,0), (0,0,0,0), (0,0,1,0)); //Not a 2: an entrance gets a road, which would make every wall a gate
     NeedsPlayerOrder: False;
-    BuildIcon:        352;
+    BuildIcon:        338; //The wall that the original game was going to have
     TabletSpriteId:   0;
     Input:            (wtNone,       wtNone,       wtNone,       wtNone);
     Output:           (wtNone,       wtNone,       wtNone,       wtNone);
@@ -640,7 +640,7 @@ end;
 function TKMHouseSpec.GetHouseName: UnicodeString;
 begin
   if fHouseType = htWall then
-    Result := 'Wall' // The game's text files have no word for it
+    Result := WallText(wtxWall)
   else
     Result := gResTexts[fNameTextID];
 end;

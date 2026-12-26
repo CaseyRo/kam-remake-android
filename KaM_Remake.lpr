@@ -282,6 +282,7 @@ uses
   KM_ResSprites in 'src\res\KM_ResSprites.pas',
   KM_ResTheme in 'src\res\KM_ResTheme.pas',
   KM_ResTexts in 'src\res\KM_ResTexts.pas',
+  KM_ResWallTexts in 'src\res\KM_ResWallTexts.pas',
   KM_ResTileset in 'src\res\KM_ResTileset.pas',
   KM_ResUnits in 'src\res\KM_ResUnits.pas',
   KM_ResWares in 'src\res\KM_ResWares.pas',

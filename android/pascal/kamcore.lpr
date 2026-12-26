@@ -281,6 +281,7 @@ uses
   KM_ResSound,
   KM_ResSprites,
   KM_ResTexts,
+  KM_ResWallTexts,
   KM_ResTypes,
   KM_ResTileset,
   KM_ResTilesetTypes,
