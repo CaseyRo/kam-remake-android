@@ -1125,6 +1125,8 @@ function TKMUnitGroup.FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMP
       for K := 0 to gHands[I].UnitGroups.Count - 1 do
       begin
         G := gHands[I].UnitGroups[K];
+        if IsRanged and (G = Self) then Continue; //Machines all shoot at the same piece
+
         for L := 0 to G.Count - 1 do
           if (G.Members[L] <> aMember) and (G.Members[L].OrderTargetHouse = aWall) then
             Exit(True);
