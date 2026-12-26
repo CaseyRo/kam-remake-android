@@ -23,7 +23,7 @@ uses
   KM_GameApp, KM_Game, KM_Defaults, KM_Campaigns, KM_CommonClasses, KM_CommonUtils,
   KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection, KM_ResTypes,
   KM_Hand, KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
-  KM_UnitTaskAttackHouse, KM_GameInputProcess, KM_Points, KM_FileIO, KM_Resource, KM_ResUnits,
+  KM_UnitTaskAttackHouse, KM_GameInputProcess, KM_GameTypes, KM_Points, KM_Terrain, KM_Resource, KM_ResUnits,
   KMAndroidHost, KMAndroidLog;
 
 const
@@ -327,16 +327,60 @@ begin
 end;
 
 
-// An empty map where nobody does anything on his own. The first player may have a siege workshop
-procedure StartArena;
+const
+  NO_CAMPAIGN = 0;
+  SIEGE_MISSION = 11; // The first mission of The Shattered Kingdom with siege weapons
+
+
+// Starts a small mission on an empty map: a map of its own, or in the place of a mission of The Shattered Kingdom,
+// because the campaign decides if there are siege weapons
+procedure StartMission(aNumber: Integer; const aCommands, aScript: string);
+var
+  path: string;
+
+  procedure Write(const aExt, aText: string);
+  var
+    lines: TStringList;
+  begin
+    lines := TStringList.Create;
+    try
+      lines.Text := aText;
+      lines.SaveToFile(ExeDir + path + aExt);
+    finally
+      lines.Free;
+    end;
+  end;
+
+begin
+  path := SAVES_FOLDER_NAME + PathDelim + SIEGE_SAVE + PathDelim + 'mission';
+  if not FileExists(ExeDir + path + '.map') then
+  begin
+    gGameApp.NewGameMapEditor('', 64, 64);
+    gTerrain.SaveToFile(UnicodeString(ExeDir + path + '.map'));
+  end;
+  Write('.dat', '!SET_MAX_PLAYER 2'#10'!SET_HUMAN_PLAYER 0'#10 +
+                '!SET_CURR_PLAYER 0'#10'!ENABLE_PLAYER 0'#10'!SET_USER_PLAYER'#10'!CENTER_SCREEN 32 32'#10'!CLEAR_UP 255'#10 + aCommands + #10 +
+                '!SET_CURR_PLAYER 1'#10'!ENABLE_PLAYER 1'#10'!SET_AI_PLAYER'#10'!CENTER_SCREEN 32 32'#10'!CLEAR_UP 255');
+  Write('.script', 'procedure OnMissionStart;'#10'begin'#10 + aScript + #10'end;');
+
+  if aNumber = NO_CAMPAIGN then
+    gGameApp.NewGameSingleMap(UnicodeString(ExeDir + path + '.dat'), 'siege')
+  else
+    gGameApp.NewGameRestartLast('siege', UnicodeString(path + '.dat'), '', gmCampaign, gGameApp.Campaigns.CampaignById('TSK').Spec.CampaignId,
+                                aNumber - 1, 0, NO_OVERWRITE_COLOR);
+end;
+
+
+// A mission with siege weapons where nobody does anything on his own
+procedure StartArena(aNumber: Integer = SIEGE_MISSION);
 var
   I: Integer;
 begin
-  gGameApp.NewGameEmptyMap(64, 64);
+  StartMission(aNumber, '', '');
+  Check((gGame <> nil) and (gHands.Count = 2), 'the arena does not start', []);
   // The AI would answer every shot. And one without a town does not continue in the same way after loading a save
   for I := 0 to gHands.Count - 1 do
     gHands[I].HandType := hndHuman;
-  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlGranted;
 end;
 
 
@@ -433,20 +477,19 @@ var
   workshop: TKMHouse;
   machine: TKMUnitWarrior;
 begin
-  StartArena;
+  StartArena(NO_CAMPAIGN);
+  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlGranted; // Like The Cruel King 9
   workshop := AddWorkshop;
-  TKMHouseSiegeWorkshop(workshop).FlagPoint := FLAG;
-
-  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlDefault;
   gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, 1, 1);
   Play(1500);
   Check((workshop.CheckWareIn(wtTimber) = MAX_WARES_IN_HOUSE) and (workshop.CheckWareIn(wtIron) = MAX_WARES_IN_HOUSE),
         '%d timber and %d iron in the workshop, should be %d of each', [workshop.CheckWareIn(wtTimber), workshop.CheckWareIn(wtIron), MAX_WARES_IN_HOUSE]);
   Check((CountWare(gHands[0], wtTimber) = ARENA_STOCK) and (CountWare(gHands[0], wtIron) = ARENA_STOCK), 'the workshop works where it is not allowed', []);
-  gGame.GameInputProcess.CmdHouse(gicHouseOrderProduct, workshop, 1, -1);
 
-  gHands[0].Locks.HouseLock[htSiegeWorkshop] := hlGranted;
-  Play(1000);
+  StartArena;
+  workshop := AddWorkshop;
+  TKMHouseSiegeWorkshop(workshop).FlagPoint := FLAG;
+  Play(1500);
   Check((CountWare(gHands[0], wtTimber) = ARENA_STOCK) and (CountWare(gHands[0], wtIron) = ARENA_STOCK), 'the workshop works without an order', []);
 
   for I := Low(SIEGE_WORKSHOP_ORDER) to High(SIEGE_WORKSHOP_ORDER) do
@@ -759,50 +802,28 @@ begin
 end;
 
 
-// Where the original game or the mission itself has siege weapons: The Shattered Kingdom 11 to 20 for everybody, four missions of The Cruel King
-// for the player
-function SiegeWeaponsIn(const aItem: TKMTestItem; aHand: Integer): Boolean;
+// Where the original game had siege weapons, for everybody in the mission
+function SiegeWeaponsIn(const aItem: TKMTestItem): Boolean;
 begin
-  Result := ((aItem.CampaignId = 'TSK') and InRange(aItem.MissionIndex + 1, 11, 20))
-            or ((aItem.CampaignId = 'TCK') and (aItem.MissionIndex + 1 in [9, 13, 17, 20]) and (aHand = 0));
+  Result := (aItem.CampaignId = 'TSK') and InRange(aItem.MissionIndex + 1, 11, 20);
 end;
 
 
-// The iron smithy brings the workshop in The Shattered Kingdom 11 to 20 and not before. Elsewhere only its own name does, in the mission or in a script.
+// The iron smithy brings the workshop in The Shattered Kingdom 11 to 20 and not before. Such a mission can block it, but no other one can grant it.
 // The other campaigns and the maps: FinishItem checks SiegeWeaponsIn for every item of the usual test
 procedure TKMSelfTest.SiegeAvailability;
 
-  // The first player in a small mission with these commands and this script
-  function AllowedBy(const aCommands, aScript: string): Boolean;
+  // The first player after an iron smithy, in a mission with these commands and this script
+  procedure CheckMission(aNumber: Integer; const aCommands, aScript: string; aAllowed: Boolean);
   var
-    path: string;
-
-    procedure Write(const aExt, aText: string);
-    var
-      lines: TStringList;
-    begin
-      lines := TStringList.Create;
-      try
-        lines.Text := aText;
-        lines.SaveToFile(path + aExt);
-      finally
-        lines.Free;
-      end;
-    end;
-
+    what: string;
   begin
-    path := ExeDir + SAVES_FOLDER_NAME + PathDelim + SIEGE_SAVE + PathDelim;
-    ForceDirectories(path);
-    path := path + 'mission';
-    KMCopyFile(UnicodeString(ExeDir + 'Maps/CatchTheSnake/CatchTheSnake.map'), UnicodeString(path + '.map'), True);
-    // The parser takes text with few digits and spaces for an encoded file, hence the last two
-    Write('.dat', '!SET_MAX_PLAYER 1'#10'!SET_HUMAN_PLAYER 0'#10'!SET_CURR_PLAYER 0'#10'!ENABLE_PLAYER 0'#10'!SET_USER_PLAYER'#10 +
-                  '!CENTER_SCREEN 16 16'#10'!CLEAR_UP 16 16 16'#10 + aCommands);
-    Write('.script', 'procedure OnMissionStart;'#10'begin'#10 + aScript + #10'end;');
-    gGameApp.NewGameSingleMap(UnicodeString(path + '.dat'), 'siege');
-    Check(gGame <> nil, 'the mission with "%s%s" does not start: %s', [aCommands, aScript, fError]);
-    Result := gHands[0].Locks.HouseCanBuild(htSiegeWorkshop);
-    Check(gHands[0].Locks.SiegeAllowed = Result, 'with "%s%s" the house and the orders do not agree', [aCommands, aScript]);
+    what := Format('%s with "%s%s"', [IfThen(aNumber = NO_CAMPAIGN, 'a map', 'TSK ' + IntToStr(aNumber)), aCommands, aScript]);
+    StartMission(aNumber, aCommands, aScript);
+    Check(gGame <> nil, '%s does not start: %s', [what, fError]);
+    gHands[0].Locks.HouseCreated(htIronSmithy);
+    Check(gHands[0].Locks.HouseCanBuild(htSiegeWorkshop) = aAllowed, '%s: the workshop should %sbe allowed', [what, IfThen(aAllowed, '', 'not ')]);
+    Check(gHands[0].Locks.SiegeAllowed = aAllowed, '%s: the house and the orders do not agree', [what]);
   end;
 
 var
@@ -823,14 +844,16 @@ begin
     end;
   end;
 
-  Check(not AllowedBy('', ''), 'allowed without any reason', []);
-  Check(not AllowedBy('!RELEASE_ALL_HOUSES', ''), '!RELEASE_ALL_HOUSES should not count', []);
-  Check(AllowedBy('!RELEASE_ALL_HOUSES !RELEASE_HOUSE 23', ''), '!RELEASE_HOUSE 23 should count', []);
-  Check(not AllowedBy('!BLOCK_HOUSE 23 !RELEASE_ALL_HOUSES', ''), '!BLOCK_HOUSE 23 should hold', []);
-  Check(not AllowedBy('', 'Actions.PlayerHouseTypeLock(0, htAny, hlGranted);'), 'all houses granted by a script should not count', []);
-  Check(AllowedBy('', 'Actions.PlayerHouseTypeLock(0, htSiegeWorkshop, hlGranted);'), 'the workshop granted by a script should count', []);
-  Check(AllowedBy('', 'Actions.HouseUnlock(0, 23);'), 'HouseUnlock should count', []);
-  Measure('20 missions of TSK and 7 ways to grant it as designed', []);
+  CheckMission(NO_CAMPAIGN, '', '', False);
+  CheckMission(NO_CAMPAIGN, '!RELEASE_ALL_HOUSES', '', False);
+  CheckMission(NO_CAMPAIGN, '!RELEASE_HOUSE 23', '', False);
+  CheckMission(NO_CAMPAIGN, '', 'Actions.PlayerHouseTypeLock(0, htSiegeWorkshop, hlGranted);', False);
+  CheckMission(NO_CAMPAIGN, '', 'Actions.HouseUnlock(0, 23);', False);
+  CheckMission(SIEGE_MISSION - 1, '!RELEASE_HOUSE 23', '', False);
+  CheckMission(SIEGE_MISSION, '', '', True);
+  CheckMission(SIEGE_MISSION, '!BLOCK_HOUSE 23', '', False);
+  CheckMission(SIEGE_MISSION, '', 'Actions.HouseAllow(0, 23, False);', True); // The scripts of these missions do that, see TKMScriptActions.HouseAllow
+  Measure('20 missions of TSK and 9 other ones as designed', []);
 end;
 
 
@@ -951,7 +974,7 @@ begin
         checksum := GameChecksum;
       if fItems[fIndex].Kind <> tkSiege then
         for I := 0 to gHands.Count - 1 do
-          if gHands[I].Locks.SiegeAllowed <> SiegeWeaponsIn(fItems[fIndex], I) then
+          if gHands[I].Locks.SiegeAllowed <> SiegeWeaponsIn(fItems[fIndex]) then
           begin
             aOk := False;
             reason := Format('siege weapons %s for player %d. %s', [BoolToStr(gHands[I].Locks.SiegeAllowed, 'allowed', 'not allowed'), I, reason]);
