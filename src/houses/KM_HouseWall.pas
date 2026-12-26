@@ -76,7 +76,7 @@ type
       Next: Integer;     // The next tile on the way, 0 = here is a store
       Pieces: Integer;   // How many unfinished pieces are on the way, this tile included
       IsPiece: Boolean;  // Planned or being built, also a gate
-      IsClosed: Boolean; // Nobody gets through now: a piece that is being built, or a shut gate that will open again
+      IsClosed: Boolean; // Nobody gets through now: a piece that is being built, a shut gate that will open again, or near a tower of the enemy
       IsNeeded: Boolean; // On the way of somebody who builds or will build
       IsTaken: Boolean;  // Here stands a labourer who builds a piece
     end;
