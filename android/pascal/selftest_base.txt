@@ -199,7 +199,7 @@ campaign SUS mission 3|6000|seed 1008402401, state 9003A0FA
 campaign SUS mission 4|200|seed 1713758741, state 54BB9755
 campaign SUS mission 4|6000|seed 1451063454, state EDC60462
 campaign SUS mission 5|200|seed 508749519, state 1FD0E601
-campaign SUS mission 5|6000|seed 1738189231, state BC2653EB
+campaign SUS mission 5|6000|seed 1117757971, state 1B242B87
 campaign SUS mission 6|200|seed 905333258, state C849ACB0
 campaign SUS mission 6|6000|seed 922830763, state CDC511F3
 campaign SUS mission 7|200|seed 1273397102, state 42EF9DD9
