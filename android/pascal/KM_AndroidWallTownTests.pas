@@ -2,13 +2,8 @@ unit KM_AndroidWallTownTests;
 {$I KaM_Remake.inc}
 // The mode "walls" of the self-test (KM_AndroidSelfTest): the four enemy towns that start with a wall, against Docs/walls.md
 interface
-
-implementation
 uses
-  Classes, Math, StrUtils, SysUtils,
-  KM_AIAttacks, KM_AIDefensePos, KM_AITypes, KM_AndroidSelfTest, KM_AndroidWallTests, KM_CommonUtils, KM_Defaults, KM_Game, KM_GameApp, KM_GameTypes,
-  KM_Hand, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall, KM_MapTypes, KM_Points, KM_ResHouses, KM_ResTypes, KM_Terrain, KM_UnitGroup,
-  KM_UnitGroupTypes, KM_Units, KM_UnitWarrior;
+  KM_Defaults, KM_Points;
 
 type
   TKMWalledTown = record
@@ -37,6 +32,35 @@ const
      Walls: '86:22 87:22'; Gates: '88:22 89:22';
      Inside: '92:8 95:13 100:13'; Outside: '89:26'; Camp: (X: 88; Y: 38))
   );
+  WIDE_BREACH = 3; // Pieces that fall before the player sends everybody in
+
+function Tiles(const aText: string): TKMPointArray;
+procedure StartTown(const aTown: TKMWalledTown);
+// Which tiles are behind the line. The gates have to be open
+procedure FindInside(const aTown: TKMWalledTown);
+function IsInside(const aLoc: TKMPoint): Boolean;
+// Soldiers in all posts of the back line, who attack at once
+procedure SendArmy(const aTown: TKMWalledTown);
+// Soldiers of this army behind the line who have a house to attack
+function CountAttackersInside(const aTown: TKMWalledTown): Integer;
+// Living soldiers of the player of this type, within so many tiles
+function CountOwn(aType: TKMUnitType; const aNear: TKMPoint; aRadius: Integer): Integer;
+// The neighbours of the town have no soldiers any more
+procedure BeatNeighbours(const aTown: TKMWalledTown);
+// The army of the player in his camp: swords, crossbows and catapults, as many as it had at first when less than half of the men are left
+procedure AddArmy(const aTown: TKMWalledTown; aCatapults: Integer);
+// Now and then the player gives orders: every group with swords attacks another piece, or they only protect the catapults, crossbowmen shoot over the
+// wall, catapults open it. Through a wide breach, or an open gate, everybody goes in
+procedure LeadArmy(const aTown: TKMWalledTown; aSwordsBreakWall: Boolean);
+
+implementation
+uses
+  Classes, Math, StrUtils, SysUtils,
+  KM_AIAttacks, KM_AIDefensePos, KM_AITypes, KM_AndroidSelfTest, KM_AndroidWallTests, KM_CommonUtils, KM_Game, KM_GameApp, KM_GameInputProcess, KM_GameTypes,
+  KM_Hand, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall, KM_MapTypes, KM_ResHouses, KM_ResTypes, KM_Terrain, KM_UnitGroup,
+  KM_UnitGroupTypes, KM_Units, KM_UnitWarrior;
+
+const
   SAVE_NAME = 'walltowns'; // Folder in Saves
 
 var
@@ -339,35 +363,56 @@ begin
 end;
 
 
-// Soldiers in all posts of the back line, who attack at once: they get out through the gates about as fast as without a wall
+procedure SendArmy(const aTown: TKMWalledTown);
+const
+  SOLDIERS: array [GROUP_TYPE_MIN..GROUP_TYPE_MAX] of TKMUnitType = (utSwordFighter, utPikeman, utCrossbowman, utKnight);
+var
+  I: Integer;
+  positions: TAIDefencePositions;
+  attack: TKMAIAttack;
+begin
+  TestPlay(100); // The soldiers of the mission take their posts
+
+  positions := gHands[aTown.Army].AI.General.DefencePositions;
+  for I := 0 to positions.Count - 1 do
+    if (positions[I].DefenceType = dtBackLine) and (positions[I].CurrentGroup = nil) then
+      gHands[aTown.Army].AddUnitGroup(SOLDIERS[positions[I].GroupType], positions[I].Position.Loc, positions[I].Position.Dir,
+                                      positions.TroopFormations[positions[I].GroupType].UnitsPerRow, positions.TroopFormations[positions[I].GroupType].NumUnits);
+  for I := 0 to gHands[aTown.Army].AI.General.Attacks.Count - 1 do
+  begin
+    attack := gHands[aTown.Army].AI.General.Attacks[I];
+    attack.Delay := 0;
+    gHands[aTown.Army].AI.General.Attacks[I] := attack;
+  end;
+end;
+
+
+function CountAttackersInside(const aTown: TKMWalledTown): Integer;
+var
+  I, K: Integer;
+  G: TKMUnitGroup;
+begin
+  Result := 0;
+  for I := 0 to gHands[aTown.Army].UnitGroups.Count - 1 do
+  begin
+    G := gHands[aTown.Army].UnitGroups[I];
+    if not G.IsDead and (G.Order = goAttackHouse) then
+      for K := 0 to G.Count - 1 do
+        Inc(Result, Ord(IsInside(G.Members[K].Position)));
+  end;
+end;
+
+
+// An army that attacks gets out through the gates about as fast as without a wall
 procedure TownsAttack;
 const
   MAX_TICKS_START = 1000;
   MAX_TICKS_OUT = 3000;
   SLACK = 600;
-  SOLDIERS: array [GROUP_TYPE_MIN..GROUP_TYPE_MAX] of TKMUnitType = (utSwordFighter, utPikeman, utCrossbowman, utKnight);
-
-  // Soldiers behind the line who have a house to attack
-  function StillInside(const aTown: TKMWalledTown): Integer;
-  var
-    I, K: Integer;
-    G: TKMUnitGroup;
-  begin
-    Result := 0;
-    for I := 0 to gHands[aTown.Army].UnitGroups.Count - 1 do
-    begin
-      G := gHands[aTown.Army].UnitGroups[I];
-      if not G.IsDead and (G.Order = goAttackHouse) then
-        for K := 0 to G.Count - 1 do
-          Inc(Result, Ord(IsInside(G.Members[K].Position)));
-    end;
-  end;
 
 var
-  T, I, start, men: Integer;
+  T, start, men: Integer;
   walled: Boolean;
-  positions: TAIDefencePositions;
-  attack: TKMAIAttack;
   ticksOut: array [Boolean] of Integer;
 begin
   for T := Low(TOWNS) to High(TOWNS) do
@@ -379,31 +424,19 @@ begin
       FindInside(TOWNS[T]);
       if not walled then
         RemoveWall(TOWNS[T]);
-      TestPlay(100); // The soldiers of the mission take their posts
-
-      positions := gHands[TOWNS[T].Army].AI.General.DefencePositions;
-      for I := 0 to positions.Count - 1 do
-        if (positions[I].DefenceType = dtBackLine) and (positions[I].CurrentGroup = nil) then
-          gHands[TOWNS[T].Army].AddUnitGroup(SOLDIERS[positions[I].GroupType], positions[I].Position.Loc, positions[I].Position.Dir,
-                                             positions.TroopFormations[positions[I].GroupType].UnitsPerRow, positions.TroopFormations[positions[I].GroupType].NumUnits);
-      for I := 0 to gHands[TOWNS[T].Army].AI.General.Attacks.Count - 1 do
-      begin
-        attack := gHands[TOWNS[T].Army].AI.General.Attacks[I];
-        attack.Delay := 0;
-        gHands[TOWNS[T].Army].AI.General.Attacks[I] := attack;
-      end;
+      SendArmy(TOWNS[T]);
 
       start := Tick;
-      while StillInside(TOWNS[T]) = 0 do
+      while CountAttackersInside(TOWNS[T]) = 0 do
       begin
         Check(Tick - start < MAX_TICKS_START, 'TSK %d: nobody attacks', [TOWNS[T].Mission]);
         TestPlay(1);
       end;
       start := Tick;
-      while StillInside(TOWNS[T]) > 0 do
+      while CountAttackersInside(TOWNS[T]) > 0 do
       begin
-        men := Max(men, StillInside(TOWNS[T]));
-        Check(Tick - start < MAX_TICKS_OUT, 'TSK %d: %d men are still inside', [TOWNS[T].Mission, StillInside(TOWNS[T])]);
+        men := Max(men, CountAttackersInside(TOWNS[T]));
+        Check(Tick - start < MAX_TICKS_OUT, 'TSK %d: %d men are still inside', [TOWNS[T].Mission, CountAttackersInside(TOWNS[T])]);
         TestPlay(1);
       end;
       ticksOut[walled] := Tick - start;
@@ -414,7 +447,6 @@ begin
 end;
 
 
-// Living soldiers of the player of this type, within so many tiles
 function CountOwn(aType: TKMUnitType; const aNear: TKMPoint; aRadius: Integer): Integer;
 var
   I: Integer;
@@ -508,21 +540,162 @@ begin
 end;
 
 
-// The player gathers an army and takes the town: every group with swords attacks another piece, crossbowmen shoot over the wall, catapults help.
-// Through a wide breach, or an open gate, everybody goes in. When half of the army has fallen it is filled up, so he wins in the end.
-// What counts is the time and the losses
-procedure TakeTown(const aTown: TKMWalledTown; aCatapults: Integer);
+// The closest house that has to fall and to which there is a way
+function GetGoal(const aTown: TKMWalledTown; const aFrom: TKMPoint): TKMHouse;
+var
+  I: Integer;
+  H: TKMHouse;
+begin
+  Result := nil;
+  for I := 0 to gHands[aTown.Hand].Houses.Count - 1 do
+  begin
+    H := gHands[aTown.Hand].Houses[I];
+    if not H.IsDestroyed and (H.HouseType in [htStore, htSchool, htBarracks, htTownHall]) and CanWalk(aFrom, H.PointBelowEntrance)
+    and ((Result = nil) or (H.GetDistance(aFrom) < Result.GetDistance(aFrom))) then
+      Result := H;
+  end;
+end;
+
+
+// The closest piece of this entrance that no other group attacks yet
+function GetPiece(const aTown: TKMWalledTown; aGroup: TKMUnitGroup): TKMHouse;
+const
+  REACH = 40; // TSK 18 has two entrances, farther away from each other
+var
+  I, K: Integer;
+  H: TKMHouse;
+  taken: Boolean;
+begin
+  Result := nil;
+  for I := 0 to gHands[aTown.Hand].Houses.Count - 1 do
+  begin
+    H := gHands[aTown.Hand].Houses[I];
+    if H.IsDestroyed or (H.HouseType <> htWall) or (H.GetDistance(aGroup.Position) > REACH) then Continue;
+    taken := False;
+    for K := 0 to gHands[0].UnitGroups.Count - 1 do
+      taken := taken or ((gHands[0].UnitGroups[K] <> aGroup) and (gHands[0].UnitGroups[K].OrderTargetHouse = H));
+    if not taken and ((Result = nil) or (H.GetDistance(aGroup.Position) < Result.GetDistance(aGroup.Position))) then
+      Result := H;
+  end;
+end;
+
+
+const
+  SIGHT = 9; // The player sends his soldiers against everybody who comes so close
+
+
+// Somebody to fight: whoever is near, and in the end everybody who is left
+function GetEnemy(const aTown: TKMWalledTown; const aFrom: TKMPoint): TKMUnit;
+var
+  I: Integer;
+  U: TKMUnit;
+begin
+  Result := gTerrain.UnitsHitTestWithinRad(aFrom, 0, SIGHT, 0, atEnemy, dirNA, False, False);
+  if (Result is TKMUnitWarrior) and CanWalk(aFrom, Result.Position) then Exit;
+
+  Result := nil;
+  if gHands[aTown.Hand].Stats.GetHouseQty(GOAL_BUILDINGS_HOUSES) = 0 then
+    for I := 0 to gHands[aTown.Hand].Units.Count - 1 do
+    begin
+      U := gHands[aTown.Hand].Units[I];
+      if (U is TKMUnitWarrior) and U.Visible and not U.IsDeadOrDying and CanWalk(aFrom, U.Position)
+      and ((Result = nil) or (KMLength(aFrom, U.Position) < KMLength(aFrom, Result.Position))) then
+        Result := U;
+    end;
+end;
+
+
+procedure GiveOrder(const aTown: TKMWalledTown; aGroup: TKMUnitGroup; aSwordsBreakWall: Boolean);
+
+  function GetCatapults: TKMUnitGroup;
+  var
+    I: Integer;
+  begin
+    Result := nil;
+    for I := 0 to gHands[0].UnitGroups.Count - 1 do
+      if not gHands[0].UnitGroups[I].IsDead and (gHands[0].UnitGroups[I].UnitType = utCatapult) then
+        Exit(gHands[0].UnitGroups[I]);
+  end;
+
+var
+  fallen: Integer;
+  P, spot: TKMPoint;
+  goal, piece: TKMHouse;
+  enemy: TKMUnit;
+begin
+  fallen := Length(Tiles(aTown.Walls)) + Length(Tiles(aTown.Gates)) - gHands[aTown.Hand].Stats.GetHouseQty(htWall);
+  goal := GetGoal(aTown, aGroup.Position);
+  if InRange(fallen, 1, WIDE_BREACH - 1) and not IsInside(aGroup.Position) then
+    goal := nil; // Do not go in one by one
+  enemy := GetEnemy(aTown, aGroup.Position);
+  piece := GetPiece(aTown, aGroup);
+
+  if aGroup.UnitType = utCatapult then
+  begin
+    if aGroup.Order = goNone then
+      if (fallen < WIDE_BREACH) and (piece <> nil) then
+        gGame.GameInputProcess.CmdArmy(gicArmyAttackHouse, aGroup, piece)
+      else
+      if goal <> nil then
+        gGame.GameInputProcess.CmdArmy(gicArmyAttackHouse, aGroup, goal);
+  end
+  else
+  if enemy <> nil then
+  begin
+    if aGroup.Order <> goAttackUnit then
+      gGame.GameInputProcess.CmdArmy(gicArmyAttackUnit, aGroup, enemy);
+  end
+  else
+  if goal <> nil then
+  begin
+    if aGroup.OrderTargetHouse <> goal then
+      gGame.GameInputProcess.CmdArmy(gicArmyAttackHouse, aGroup, goal);
+  end
+  else
+  if aGroup.IsRanged then
+  begin
+    spot := Tiles(aTown.Outside)[0];
+    for P in Tiles(aTown.Outside) do
+      if KMLength(aGroup.Position, P) < KMLength(aGroup.Position, spot) then
+        spot := P;
+    if (aGroup.Order <> goWalkTo) and (KMLength(aGroup.Position, spot) > SIGHT) then
+      gGame.GameInputProcess.CmdArmy(gicArmyWalk, aGroup, spot, dirNA);
+  end
+  else
+  if aSwordsBreakWall then
+  begin
+    if (piece <> nil) and ((aGroup.OrderTargetHouse = nil) or (aGroup.OrderTargetHouse.HouseType <> htWall)) then
+      gGame.GameInputProcess.CmdArmy(gicArmyAttackHouse, aGroup, piece);
+  end
+  else
+  if (GetCatapults <> nil) and (aGroup.Order <> goWalkTo) and (KMLength(aGroup.Position, GetCatapults.Position) > SIGHT) then
+    gGame.GameInputProcess.CmdArmy(gicArmyWalk, aGroup, GetCatapults.Position, dirN);
+end;
+
+
+procedure LeadArmy(const aTown: TKMWalledTown; aSwordsBreakWall: Boolean);
+const
+  PACE = 25;
+var
+  I: Integer;
+  G: TKMUnitGroup;
+begin
+  if Tick mod PACE <> 0 then Exit;
+
+  for I := 0 to gHands[0].UnitGroups.Count - 1 do
+  begin
+    G := gHands[0].UnitGroups[I];
+    if not G.IsDead and not G.InFight and (G.UnitType in [utSwordFighter, utCrossbowman, utCatapult]) then
+      GiveOrder(aTown, G, aSwordsBreakWall);
+  end;
+end;
+
+
+procedure AddArmy(const aTown: TKMWalledTown; aCatapults: Integer);
 const
   SWORDS = 8; // Groups
   CROSSBOWS = 4;
   MEN = 12;
-  PACE = 25;
-  BREACH = 3;     // Pieces that fall before everybody goes in
-  SIGHT = 9;
-  REACH = 40;     // TSK 18 has two entrances, farther away from each other
-  MAX_TICKS = 20000;
-var
-  pieces: Integer;
 
   procedure AddGroups(aType: TKMUnitType; aGroups, aMen, aRow: Integer);
   var
@@ -535,124 +708,40 @@ var
       gHands[0].AddUnitGroup(aType, KMPoint(aTown.Camp.X - 6 + 5 * (I mod 4), aTown.Camp.Y + 3 * (aRow + I div 4)), dirN, 4, aMen);
   end;
 
-  // The closest house that has to fall and to which there is a way
-  function GetGoal(const aFrom: TKMPoint): TKMHouse;
-  var
-    I: Integer;
-    H: TKMHouse;
-  begin
-    Result := nil;
-    for I := 0 to gHands[aTown.Hand].Houses.Count - 1 do
-    begin
-      H := gHands[aTown.Hand].Houses[I];
-      if not H.IsDestroyed and (H.HouseType in [htStore, htSchool, htBarracks, htTownHall]) and CanWalk(aFrom, H.PointBelowEntrance)
-      and ((Result = nil) or (H.GetDistance(aFrom) < Result.GetDistance(aFrom))) then
-        Result := H;
-    end;
-  end;
-
-  // The closest piece of this entrance that no other group attacks yet
-  function GetPiece(aGroup: TKMUnitGroup): TKMHouse;
-  var
-    I, K: Integer;
-    H: TKMHouse;
-    taken: Boolean;
-  begin
-    Result := nil;
-    for I := 0 to gHands[aTown.Hand].Houses.Count - 1 do
-    begin
-      H := gHands[aTown.Hand].Houses[I];
-      if H.IsDestroyed or (H.HouseType <> htWall) or (H.GetDistance(aGroup.Position) > REACH) then Continue;
-      taken := False;
-      for K := 0 to gHands[0].UnitGroups.Count - 1 do
-        taken := taken or ((gHands[0].UnitGroups[K] <> aGroup) and (gHands[0].UnitGroups[K].OrderTargetHouse = H));
-      if not taken and ((Result = nil) or (H.GetDistance(aGroup.Position) < Result.GetDistance(aGroup.Position))) then
-        Result := H;
-    end;
-  end;
-
-  // Somebody to fight: whoever is near, and in the end everybody who is left
-  function GetEnemy(const aFrom: TKMPoint): TKMUnit;
-  var
-    I: Integer;
-    U: TKMUnit;
-  begin
-    Result := gTerrain.UnitsHitTestWithinRad(aFrom, 0, SIGHT, 0, atEnemy, dirNA, False, False);
-    if (Result is TKMUnitWarrior) and CanWalk(aFrom, Result.Position) then Exit;
-
-    Result := nil;
-    if gHands[aTown.Hand].Stats.GetHouseQty(GOAL_BUILDINGS_HOUSES) = 0 then
-      for I := 0 to gHands[aTown.Hand].Units.Count - 1 do
-      begin
-        U := gHands[aTown.Hand].Units[I];
-        if (U is TKMUnitWarrior) and U.Visible and not U.IsDeadOrDying and CanWalk(aFrom, U.Position)
-        and ((Result = nil) or (KMLength(aFrom, U.Position) < KMLength(aFrom, Result.Position))) then
-          Result := U;
-      end;
-  end;
-
-  procedure GiveOrder(aGroup: TKMUnitGroup);
-  var
-    fallen: Integer;
-    P, spot: TKMPoint;
-    goal, piece: TKMHouse;
-    enemy: TKMUnit;
-  begin
-    fallen := pieces - gHands[aTown.Hand].Stats.GetHouseQty(htWall);
-    goal := GetGoal(aGroup.Position);
-    if InRange(fallen, 1, BREACH - 1) and not IsInside(aGroup.Position) then
-      goal := nil; // Do not go in one by one
-    enemy := GetEnemy(aGroup.Position);
-    piece := GetPiece(aGroup);
-
-    if aGroup.UnitType = utCatapult then
-    begin
-      if aGroup.Order = goNone then
-        if (fallen < BREACH) and (piece <> nil) then
-          aGroup.OrderAttackHouse(piece, True)
-        else
-        if goal <> nil then
-          aGroup.OrderAttackHouse(goal, True);
-    end
-    else
-    if enemy <> nil then
-    begin
-      if aGroup.Order <> goAttackUnit then
-        aGroup.OrderAttackUnit(enemy, True);
-    end
-    else
-    if goal <> nil then
-    begin
-      if aGroup.OrderTargetHouse <> goal then
-        aGroup.OrderAttackHouse(goal, True);
-    end
-    else
-    if aGroup.IsRanged then
-    begin
-      spot := Tiles(aTown.Outside)[0];
-      for P in Tiles(aTown.Outside) do
-        if KMLength(aGroup.Position, P) < KMLength(aGroup.Position, spot) then
-          spot := P;
-      if (aGroup.Order <> goWalkTo) and (KMLength(aGroup.Position, spot) > SIGHT) then
-        aGroup.OrderWalk(spot, True, wtokPlayerOrder);
-    end
-    else
-    if (piece <> nil) and ((aGroup.OrderTargetHouse = nil) or (aGroup.OrderTargetHouse.HouseType <> htWall)) then
-      aGroup.OrderAttackHouse(piece, True);
-  end;
-
-var
-  I, K, firstBreach, machinesLost: Integer;
 begin
-  StartTown(aTown);
-  if gTerrain.WallCount > 0 then
-    FindInside(aTown);
-  // The neighbours were beaten before
+  if gHands[0].Stats.GetUnitQty(utSwordFighter) + gHands[0].Stats.GetUnitQty(utCrossbowman) >= (SWORDS + CROSSBOWS) * MEN div 2 then Exit;
+
+  AddGroups(utSwordFighter, SWORDS, MEN, 0);
+  AddGroups(utCrossbowman, CROSSBOWS, MEN, 2);
+  AddGroups(utCatapult, Ord(aCatapults > 0), aCatapults, 3);
+end;
+
+
+procedure BeatNeighbours(const aTown: TKMWalledTown);
+var
+  I, K: Integer;
+begin
   for I := 1 to gHands.Count - 1 do
     if not (I in [aTown.Hand, aTown.Army]) and (gHands[0].Alliances[I] = atEnemy) then
       for K := gHands[I].Units.Count - 1 downto 0 do
         if gHands[I].Units[K] is TKMUnitWarrior then
           gHands[I].Units[K].Kill(HAND_NONE, False, False);
+end;
+
+
+// The player gathers an army and takes the town, see LeadArmy. When half of the army has fallen it is filled up, so he wins in the end.
+// What counts is the time and the losses
+procedure TakeTown(const aTown: TKMWalledTown; aCatapults: Integer);
+const
+  PACE = 25;
+  MAX_TICKS = 20000;
+var
+  pieces, firstBreach, machinesLost: Integer;
+begin
+  StartTown(aTown);
+  if gTerrain.WallCount > 0 then
+    FindInside(aTown);
+  BeatNeighbours(aTown);
   pieces := gTerrain.WallCount;
   firstBreach := 0;
 
@@ -661,17 +750,8 @@ begin
     Check(Tick < MAX_TICKS, 'TSK %d: %d houses and %d soldiers left, %d of %d pieces', [aTown.Mission, gHands[aTown.Hand].Stats.GetHouseQty(GOAL_BUILDINGS_HOUSES),
           gHands[aTown.Hand].Stats.GetArmyCount, gTerrain.WallCount, pieces]);
     if Tick mod PACE = 0 then
-    begin
-      if gHands[0].Stats.GetUnitQty(utSwordFighter) + gHands[0].Stats.GetUnitQty(utCrossbowman) < (SWORDS + CROSSBOWS) * MEN div 2 then
-      begin
-        AddGroups(utSwordFighter, SWORDS, MEN, 0);
-        AddGroups(utCrossbowman, CROSSBOWS, MEN, 2);
-        AddGroups(utCatapult, Ord(aCatapults > 0), aCatapults, 3);
-      end;
-      for I := 0 to gHands[0].UnitGroups.Count - 1 do
-        if not gHands[0].UnitGroups[I].IsDead and not gHands[0].UnitGroups[I].InFight and (gHands[0].UnitGroups[I].UnitType in [utSwordFighter, utCrossbowman, utCatapult]) then
-          GiveOrder(gHands[0].UnitGroups[I]);
-    end;
+      AddArmy(aTown, aCatapults);
+    LeadArmy(aTown, True);
     TestPlay(1);
     if (firstBreach = 0) and (gTerrain.WallCount < pieces) then
       firstBreach := Tick;

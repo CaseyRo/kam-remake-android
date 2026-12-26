@@ -376,6 +376,7 @@ uses
   KM_AndroidWallCombatTests,
   KM_AndroidWallTests,
   KM_AndroidWallTownTests,
+  KM_AndroidWallTogetherTests,
   KM_AndroidWallPictures,
   KM_AndroidWallAITests,
   KM_AndroidExports; // C API for the Android host
