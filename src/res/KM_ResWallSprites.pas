@@ -26,6 +26,8 @@ const
   WALL_SPRITE_GATE_FACE = 51; // Southern faces of gates, in the order of WALL_SPRITE_GATE
   WALL_SPRITES_CNT      = 55;
 
+  TILE_PLANKS = 246; // Of a bridge. Shut gates are made of them, and on the road they are an open gate
+
 procedure GenerateWallSprites(aRXData: PRXData; aFirst: Integer);
 
 
@@ -45,7 +47,6 @@ const
   TILE_BATTLEMENT_S = 223; // White stones along the southern edge
   TILE_FACE = 206;         // Arches, and below them courses of stone
   TILE_ROCKS = 24;         // Loose round stones, on which the castles stand
-  TILE_PLANKS = 246;       // Of a bridge
 
   BATTLEMENT = 7; // White stones and the joint next to them
   PARAPET = 11;   // The same with the inner side of the parapet
@@ -154,7 +155,7 @@ const
     PLANK_WIDTH = 6;
     MISSING: array [0..WALL_TEX_SIZE div PLANK_WIDTH, 0..1] of Byte = ((1, 0), (8, 19), (5, 24), (10, 21), (1, 0), (14, 26));
   var
-    row, along, across, fromMiddle, top: Integer;
+    row, along, across, plank, fromMiddle, top: Integer;
   begin
     row := Y - WALL_TEX_SIZE;
     fromMiddle := Max(X - WALL_TEX_SIZE div 2, TEX_LAST div 2 - X);
@@ -166,7 +167,8 @@ const
     along := IfThen(aNorthSouth, X, Y);
     across := IfThen(aNorthSouth, Y, TEX_LAST - X);
     Result := Tile(TILE_PLANKS, along, across);
-    if aIsBroken and InRange(along mod WALL_TEX_SIZE - across mod 3, MISSING[across mod WALL_TEX_SIZE div PLANK_WIDTH, 0], MISSING[across mod WALL_TEX_SIZE div PLANK_WIDTH, 1]) then
+    plank := across mod WALL_TEX_SIZE div PLANK_WIDTH;
+    if aIsBroken and InRange(along mod WALL_TEX_SIZE - across mod 3, MISSING[plank, 0], MISSING[plank, 1]) then
       Exit(Lit(Result, LIGHT_GAP));
 
     if row < 0 then

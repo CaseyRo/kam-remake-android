@@ -880,8 +880,6 @@ end;
 
 // What walls put on the ground: the planks of an open gate, and the shadow of a wall or a shut gate on the tile to the east of it
 procedure TKMRenderTerrain.RenderWallGround(aX, aY: Integer);
-const
-  TILE_PLANKS = 246;
 
   function IsHigh(X, Y: Integer): Boolean;
   begin
