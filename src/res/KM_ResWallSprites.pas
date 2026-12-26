@@ -136,62 +136,60 @@ const
   end;
 
 
-  function Gate(aNorthSouth: Boolean; X, Y: Integer): Cardinal;
+  // Planks on top, and to the south a door with two wings and iron bands in an arch of stone
+  function Gate(aNorthSouth, aIsBroken: Boolean; X, Y: Integer): Cardinal;
   const
     LIGHT_PLANKS = 0.95;
     LIGHT_DOOR = 0.7;
-    LIGHT_GAP = 0.3;
-    IRON_LIT = $FF50585C;
+    LIGHT_SHADE = 0.45;
+    LIGHT_GAP = 0.25;
+    IRON_LIGHT = $FF50585C;
     IRON_DARK = $FF262A2D;
-    FRAME = 4;       // Stone on both sides of the door
-    ARCH = 8;        // Half of the door's width that is straight at the top
+    FRAME = 4; // Stone on both sides of the door
+    ARCH = 8;  // From the middle of the door to where the arch begins to bend
+
+    // Which part of a plank is missing
+    PLANK_WIDTH = 6;
+    MISSING: array [0..WALL_TEX_SIZE div PLANK_WIDTH, 0..1] of Byte = ((1, 0), (8, 19), (5, 24), (10, 21), (1, 0), (14, 26));
   var
-    row, fromEdge, fromMiddle: Integer;
-    top: Integer;
+    row, along, across, fromMiddle, top: Integer;
   begin
-    // The planks lie across the wall
-    if aNorthSouth then
-      Result := Tile(TILE_PLANKS, X, Y)
-    else
-      Result := Tile(TILE_PLANKS, Y, TEX_LAST - X);
-
     row := Y - WALL_TEX_SIZE;
-    if row < 0 then
-    begin
-      // Seen from above. Its edges are dark
-      fromEdge := Min(Y, TEX_LAST - Y);
-      if fromEdge = 0 then
-        Exit(Lit(Result, LIGHT_GAP));
-      if aNorthSouth then
-      begin
-        if X in [LEAN - 1, WALL_TEX_SIZE - LEAN] then
-          Exit(Lit(Result, LIGHT_GAP));
-        if X > WALL_TEX_SIZE - LEAN then
-          Exit(Lit(Result, LIGHT_DOOR / 2));
-      end;
-      Exit(Lit(Result, LIGHT_PLANKS));
-    end;
-
-    if aNorthSouth then
-      Exit(Lit(Result, LIGHT_GAP)); // Hardly seen, the wall goes on there
-
-    // A door with two wings and iron bands, in an arch of stone
     fromMiddle := Max(X - WALL_TEX_SIZE div 2, TEX_LAST div 2 - X);
     top := 1 + Sqr(Max(0, fromMiddle - ARCH)) div 8;
-    if (fromMiddle >= WALL_TEX_SIZE div 2 - FRAME) or (row < top) then
+    if not aNorthSouth and (row >= 0) and ((fromMiddle >= WALL_TEX_SIZE div 2 - FRAME) or (row < top)) then
       Exit(SouthFace(X, row));
-    if (row = top) or (fromMiddle = 0) or (fromMiddle = WALL_TEX_SIZE div 2 - FRAME - 1) then
+
+    // The planks lie across the wall
+    along := IfThen(aNorthSouth, X, Y);
+    across := IfThen(aNorthSouth, Y, TEX_LAST - X);
+    Result := Tile(TILE_PLANKS, along, across);
+    if aIsBroken and InRange(along mod WALL_TEX_SIZE - across mod 3, MISSING[across mod WALL_TEX_SIZE div PLANK_WIDTH, 0], MISSING[across mod WALL_TEX_SIZE div PLANK_WIDTH, 1]) then
       Exit(Lit(Result, LIGHT_GAP));
-    if row in [6, 14] then
-      Exit(IRON_LIT);
-    if row in [7, 15] then
-      Exit(IRON_DARK);
-    Result := Lit(Result, LIGHT_DOOR);
+
+    if row < 0 then
+      if (Y in [0, TEX_LAST]) or (aNorthSouth and (X in [LEAN - 1, WALL_TEX_SIZE - LEAN])) then
+        Result := Lit(Result, LIGHT_GAP)
+      else
+        Result := Lit(Result, IfThen(aNorthSouth and (X > WALL_TEX_SIZE - LEAN), LIGHT_SHADE, LIGHT_PLANKS))
+    else
+    if aNorthSouth then
+      Result := Lit(Result, LIGHT_GAP) // Hardly seen, the wall goes on there
+    else
+    if (row = top) or (fromMiddle in [0, WALL_TEX_SIZE div 2 - FRAME - 1]) then
+      Result := Lit(Result, LIGHT_GAP)
+    else
+    case row of
+      6, 14:  Result := IRON_LIGHT;
+      7, 15:  Result := IRON_DARK;
+    else
+      Result := Lit(Result, LIGHT_DOOR);
+    end;
   end;
 
 
-  // Broken in four places. In a wall one sees rubble there, in a gate it is dark
-  function Damage(aColor: Cardinal; aSides, X, Y: Integer; aIsGate: Boolean): Cardinal;
+  // A broken piece of wall has lost stones in four places. One sees rubble there
+  function BrokenPiece(aSides, X, Y: Integer): Cardinal;
   const
     HOLES: array [0..3] of record X, Y, RadiusX, RadiusY: Integer; end = (
       (X: 16; Y: 33; RadiusX: 11; RadiusY: 13), // The southern battlement and the face below it
@@ -209,12 +207,9 @@ const
       distance := Min(distance, Sqr((X + 0.5 - HOLES[I].X) / HOLES[I].RadiusX) + Sqr((Y + 0.5 - HOLES[I].Y) / HOLES[I].RadiusY));
 
     // The rocks make the edge of the hole irregular
+    Result := Piece(aSides, X, Y);
     rock := Tile(TILE_ROCKS, X, Y);
-    if (aColor = 0) or (distance > 0.86 + 0.35 * GetColorBrightness(rock)) then
-      Exit(aColor);
-
-    if aIsGate then
-      Exit(Lit(aColor, 0.2));
+    if (Result = 0) or (distance > 0.86 + 0.35 * GetColorBrightness(rock)) then Exit;
 
     if (distance < GONE)
     and (((aSides and WALL_N = 0) and (Y < LEAN))
@@ -248,23 +243,18 @@ const
 
   function Pixel(aSprite, X, Y: Integer): Cardinal;
   begin
-    if aSprite >= WALL_SPRITE_SHADOW then
-      Exit(Shadow(aSprite - WALL_SPRITE_SHADOW, X, Y));
-
-    if aSprite >= WALL_SPRITE_GATE then
-    begin
-      Result := Gate(aSprite >= WALL_SPRITE_GATE + 2, X, Y);
-      if Odd(aSprite - WALL_SPRITE_GATE) then
-        Result := Damage(Result, 0, X, Y, True);
-      Exit;
+    case aSprite of
+      WALL_SPRITE_PIECE .. WALL_SPRITE_PIECE + 15:
+        Result := Piece(aSprite - WALL_SPRITE_PIECE, X, Y);
+      WALL_SPRITE_PIECE + 16 .. WALL_SPRITE_CORNER - 1:
+        Result := BrokenPiece(aSprite - WALL_SPRITE_PIECE - 16, X, Y);
+      WALL_SPRITE_CORNER .. WALL_SPRITE_GATE - 1:
+        Result := Corner(aSprite - WALL_SPRITE_CORNER, X, Y);
+      WALL_SPRITE_GATE .. WALL_SPRITE_SHADOW - 1:
+        Result := Gate(aSprite >= WALL_SPRITE_GATE + 2, Odd(aSprite - WALL_SPRITE_GATE), X, Y);
+    else
+      Result := Shadow(aSprite - WALL_SPRITE_SHADOW, X, Y);
     end;
-
-    if aSprite >= WALL_SPRITE_CORNER then
-      Exit(Corner(aSprite - WALL_SPRITE_CORNER, X, Y));
-
-    Result := Piece(aSprite and 15, X, Y);
-    if aSprite >= WALL_SPRITE_PIECE + 16 then
-      Result := Damage(Result, aSprite and 15, X, Y, False);
   end;
 
 var
