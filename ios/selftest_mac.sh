@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the Mac self-test in parallel, each mode in its own process and data folder (FPC locks every file it opens).
-#   ios/selftest_mac.sh <out dir> [mode]...    no mode: every campaign and the single maps (194 items), the siege and the wall tests, about 2 minutes
+#   ios/selftest_mac.sh <out dir> [mode]...    no mode: every campaign and the single maps (194 items), the siege and the wall tests, about 6 minutes
 #   ios/selftest_mac.sh <out dir> long         the same 194 items with 6000 ticks each, about 5 minutes
 #   KAM_MOD="mods/friendly/Modding graphics"   also loads that mod;  KAM_JOBS=4  processes at a time
 # Items that are in android/pascal/selftest_base.txt must end as they did there: that is the game before the siege weapons.

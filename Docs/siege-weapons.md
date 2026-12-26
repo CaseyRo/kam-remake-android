@@ -166,8 +166,8 @@ the base save, so that saves and replays contain them and never get a second one
 rule for houses that computer players build themselves (`CanAddHousePlanAI`), and nobody may stand there (`CanPlaceHouseFromScript`). If it does not,
 this town gets no workshop and a line goes to the log. The way to the roads of the closest store is found like for any house of a computer player.
 
-All six are inside the town and behind the guard posts of the front line, no road, field or guard post is touched, and the walls that are planned for
-these missions are at least 19 tiles away.
+All six are inside the town and behind the guard posts of the front line, no road, field or guard post is touched, and the walls with which some towns
+start (`Docs/walls.md`) are at least 19 tiles away.
 
 Measured with 6 random seeds, 3 hours of game time each, against a player who gets back his 32 houses, 4 watchtowers and 48 soldiers about every
 5 minutes. His soldiers stand and wait. In brackets the same without the workshop:
