@@ -5029,15 +5029,15 @@ end;
 
 procedure TKMTerrain.AddHouseRemainder(const aLoc: TKMPoint; aHouseType: TKMHouseType; aBuildState: TKMHouseBuildState);
 const
-  WALL_RUBBLE = 68; //The first of two heaps of stones
+  WALL_RUBBLE = 69; //A heap of stones. The scattered ones (68) behave the same, but one does not see at once that there is a breach
 var
   I, K: Integer;
   HA: TKMHouseArea;
 begin
-  //One heap where the piece of wall stood, chosen without a random number. A gate leaves its road
+  //One heap where the piece of wall stood, without a random number. A gate leaves its road
   if aHouseType = htWall then
   begin
-    Land^[aLoc.Y, aLoc.X].Obj := WALL_RUBBLE + (aLoc.X + aLoc.Y) mod 2;
+    Land^[aLoc.Y, aLoc.X].Obj := WALL_RUBBLE;
     if not TileHasRoad(aLoc) then
       Land^[aLoc.Y, aLoc.X].TileOverlay := toDig3;
     UpdatePassability(KMRectGrow(KMRect(aLoc), 1));

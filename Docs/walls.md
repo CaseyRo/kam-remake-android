@@ -85,7 +85,7 @@ tiles also changes the walls.
 | Open gate | tile 246 on the road |
 | Flags | the flag of the quarry in the colour of the owner |
 | Building site | the dug ground of a road, and from the first stone on the house sprite 130: the frame of a wall that the original game was going to have |
-| What is left of a piece | the heaps of stones that also houses leave (map objects 68 and 69) |
+| What is left of a piece | one of the heaps of stones that also houses leave (map object 69) |
 | Plan | a line of stones (GUI 461), on a road a wooden one (GUI 462), because it becomes a gate |
 | Button, house panel | GUI 338, the original game's own picture for walls. Next to it, also unused: 339, a wooden gate |
 
