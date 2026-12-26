@@ -162,7 +162,7 @@ both. It runs for his groups that have the order to attack a house or soldiers, 
 - **Archers wait there, too**, because they can't harm a wall, and shoot at everybody they see from there.
 - **Siege machines** shoot at a piece beside the soldiers, whose rocks would hit them. They also help when they could already shoot at their own target.
 - **When a piece falls or the gate stays open, they go on with their order at once.** Archers and machines let the soldiers go in before them. They stop
-  as soon as they can shoot, often right behind the breach, and then nobody got through it any more.
+  as soon as they can shoot, often right behind the breach, and then nobody got through it any more. Meanwhile the machines widen the breach.
 - Enemies behind the wall don't distract those who wait (`CheckForEnemyPassingBy`). Who is attacked defends himself.
 
 **His own gate** (the sally)

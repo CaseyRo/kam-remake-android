@@ -355,7 +355,8 @@ begin
     Check(Tick - first < MAX_TICKS_IN, '%d of %d soldiers are still outside %d ticks after the breach', [CountOutside, men, Tick - first]);
     PlayOn;
   end;
-  TestMeasure('breach after %d ticks, all %d soldiers are in %d later', [first, men, Tick - first]);
+  TestMeasure('breach after %d ticks, all %d soldiers are in %d later, %d men lost', [first, men, Tick - first,
+              3 * 12 + 2 - CountSoldiers(COMPUTER, 1, 63)]);
 end;
 
 
@@ -683,7 +684,6 @@ const
 var
   I, first, pieces: Integer;
   store: TKMHouse;
-  army: array [0..GROUPS - 1] of TKMUnitGroup;
 begin
   StartMission(SIEGE_MISSION, '!SET_CURR_PLAYER 1 !SET_ADVANCED_AI_PLAYER !SET_CURR_PLAYER 0', '');
   Check((gGame <> nil) and gHands[COMPUTER].IsAdvancedAI, 'the arena does not start with the newer AI', []);
@@ -693,13 +693,12 @@ begin
   store := gHands[0].AddHouse(htStore, 50, MID_Y, False);
   gHands[COMPUTER].AddHouse(htStore, 8, MID_Y, False);
   for I := 0 to GROUPS - 1 do
-    army[I] := gHands[COMPUTER].AddUnitGroup(TKMUnitType(IfThen(I = 3, Ord(utBowman), Ord(utSwordFighter))), KMPoint(14, 14 + 10 * I), dirE, 3, 9);
+    gHands[COMPUTER].AddUnitGroup(TKMUnitType(IfThen(I = 3, Ord(utBowman), Ord(utSwordFighter))), KMPoint(14, 14 + 10 * I), dirE, 3, 9);
   gHands[COMPUTER].AI.Setup.AutoAttack := True;
   first := 0;
   while not store.IsDestroyed do
   begin
-    Check(Tick < MAX_TICKS, 'after %d ticks %d of %d pieces stand, the groups are at %s, %s, %s and %s', [Tick, gTerrain.WallCount, pieces,
-          army[0].Position.ToString, army[1].Position.ToString, army[2].Position.ToString, army[3].Position.ToString]);
+    Check(Tick < MAX_TICKS, 'after %d ticks %d of %d pieces stand', [Tick, gTerrain.WallCount, pieces]);
     PlayOn;
     if (first = 0) and (gTerrain.WallCount < pieces) then
       first := Tick;
@@ -733,7 +732,7 @@ const
     end;
     PlayOn(100);
 
-    wall := WallAt(BARRIER_X, aY);
+    wall := WallAt(BARRIER_X, aY).GetPointer; // It can fall
     attackers := gHands[0].AddUnitGroup(aType, KMPoint(aX, aY), dirW, 3, aCount);
     PlayOn;
     gGame.GameInputProcess.CmdArmy(gicArmyAttackHouse, attackers, wall);
