@@ -258,6 +258,71 @@ around for more than 1200 ticks, and the town has to lose houses. Without `Check
 
 To see it: `ios/play_mac.sh <dir> start "scene walls war"`.
 
+## Enemy towns that start with a wall
+
+Casey's choice, so that siege weapons have walls to break. Computer players never build one themselves.
+
+| Mission, hand | Pieces, gates among them | Where | Behind it |
+|---|---|---|---|
+| TSK 12, 2 | 12, 2 | From rock to rock over the watchtowers at 102:108 and 108:105, gate at 103:106 | The whole mining town |
+| TSK 15, 3 | 12, 3 | Across the pass, gate at 140:90, and two pieces on the river bank at 150:99 | The fort, and the whole town of hand 2 behind it |
+| TSK 18, 1 | 12, 6 | Both entrances of the stronghold, beside its watchtowers, gates at 60:23 and 119:23 | 24 of 69 houses, among them barracks and smithies |
+| TSK 20, 5 | 4, 2 | In the opening of the castle walls of the map, between two watchtowers, gate at 88:22 | The castle |
+
+- **`AddStartWalls`** (`game/KM_StartWalls.pas`, with the table of all pieces) runs when a new campaign game starts, directly after the siege workshops.
+  That is before the base save, so saves and replays contain the pieces and never get them twice, and before the mission script starts.
+- It looks at all tiles of a town first, with the rule for the player's walls, and nobody may stand there. If one is refused, for example because a
+  mission file was changed, the town gets no piece at all and a line goes to the log.
+- **Every line is closed** while the gates are shut, also with all trees felled, and it still was after 3 hours of game time. No guard post is on it, not even
+  with all its men, and it is at least 19 tiles away from the siege workshops.
+- In TSK 18 the mines and the farms are outside, so both supply roads go through the gates. The watchtowers at its eastern entrance and both of TSK 20
+  have their doors outside: they get no new stones while the gates are shut.
+- **Repair:** in TSK 12 and 15 the mission has labourers and orders to repair. They made 11 damaged pieces whole within 10 minutes, for nothing. In
+  TSK 18 and 20 there is no labourer. A piece that fell never comes back in any of them.
+- To see them: `ios/play_mac.sh <dir> start "scene town 12"` (15, 18, 20), with 3 catapults and 72 soldiers of the player before the wall.
+
+**While nobody is before the gates** they stay open, and the towns do what they did. Averages of 6 random seeds, 3 hours of game time each, against a player
+who gets back his 32 houses every 5 minutes. In brackets the same games without the wall:
+
+| | TSK 12, hand 2 | TSK 15, hand 2 | TSK 18, hand 1 | TSK 20, hand 5 |
+|---|---|---|---|---|
+| Wares delivered | 1978 (1979) | 13009 (12982) | 13427 (13365) | 1866 (1842) |
+| Weapons made | none | 1637 (1633) | 1743 (1739) | 229 (227) |
+| Soldiers trained | 116 (116) | 170 (170) | 116 (116) | 73 (72) |
+| Citizens lost | 0.3 (0.2) | 8 (7) | 6 (7) | 0.2 (0.3) |
+| First army leaves after | 86 to 91 min (89 to 91) | 108 to 132 (108 to 118) | 115 to 116 (115 to 116) | 283 and 358 min (329 and 341) |
+| Its last man is outside after | 50 s (54) | 104 s (160) | 63 s (68) | 74 s (67) |
+
+The castle of TSK 20 only attacks when 70 men are free, so its last two numbers are from two longer games and from an army that was put there.
+
+**Soldiers of the player before a gate** keep it shut. 12 riders before every gate for 100 minutes, replaced when they fell, 3 seeds:
+
+- The work inside goes on, and the wall protects it. The town of TSK 12 delivered 2325 wares by the end of the siege (2348 without the wall) and lost
+  7 citizens instead of 126. The stronghold of TSK 18 made 1215 weapons instead of 535. 3 seconds after the last rider was gone the gates were open, and
+  goods went through again.
+- **Armies that want to attack need gates that open for them.** Without that 12 armies of 10 to 57 men waited inside in TSK 15 (3 games), none of them
+  destroyed a house, and some still stood there 5 minutes after the gate was open again, because they had dropped their task but not their order. With it
+  (a trial merge with the part for computer opponents) the time in which groups stood waiting was 95 to 99% shorter, and in TSK 15 they destroyed 21
+  houses per game during the siege.
+
+**The player can take every town, with and without siege weapons.** Averages of 5 seeds of the test `walls towns taken`: 96 sword fighters and 48 crossbowmen,
+filled up when half of them have fallen, from the first order until the stores, schools, barracks and soldiers of the town are gone. Its neighbours have no
+soldiers, except for hand 2 behind the fort of TSK 15. Measured in a trial merge with the damage rules for walls and with gates that open for attacks:
+
+| Time and own soldiers lost | No wall | With swords | And 3 catapults | First piece falls |
+|---|---|---|---|---|
+| TSK 12 | 2:53, 53 | 5:20, 78 | 3:54, 67 | with catapults after 23 s |
+| TSK 15, the fort | 3:50, 114 | 3:26, 83 | 4:13, 109 | 64 s |
+| TSK 18, with 99 soldiers before the wall | 10:34, 147 | 16:23, 252 | 15:47, 219 | 4:00 |
+| TSK 20 | 3:06, 87 | 4:25, 86 | 3:36, 85 | 58 s |
+
+- With swords the player often gets in without breaking a piece: when soldiers of the town come out, and while one of them stands in the gate, it stays open. In
+  TSK 15 it was like that in all 5 games.
+- A breach of one piece is a trap, because everybody goes in one by one. With three pieces the army gets in.
+
+`only:walls towns` checks all this (`android/pascal/KM_AndroidWallTownTests.pas`): the pieces, closed and joined, saves, the replay, the map editor, somebody on
+the line, work and a large attack with and without the wall, riders before the gates, repair, and the player who takes all four towns.
+
 ## Checks
 
 `ios/selftest_mac.sh <out dir> walls` plays small games on an empty map in the place of TSK 11 (`android/pascal/KM_AndroidWallTests.pas`): twelve pieces
@@ -281,6 +346,7 @@ More tests go into units of their own: `AddTest` in the initialization, and the 
 
 To see them: `ios/play_mac.sh <dir> start "scene walls"`, and `"scene wall attack"` with an enemy fort and soldiers of every kind before it.
 
-## Not built yet
+## Left out on purpose
 
-- Enemy towns with a wall.
+Walking and shooting on top of a wall, stairs, diagonal pieces, palisades of wood. A tool in the map editor and functions for scripts. Breaking the
+castles of the maps. Computer players who build walls or put up fallen pieces again. Groups of a human player who break a wall in their way by themselves.

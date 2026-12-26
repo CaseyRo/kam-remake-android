@@ -220,6 +220,7 @@
         <DCCReference Include="src\game\KM_GameOptions.pas"/>
         <DCCReference Include="src\game\KM_GameParams.pas"/>
         <DCCReference Include="src\game\KM_GameSavePoints.pas"/>
+        <DCCReference Include="src\game\KM_StartWalls.pas"/>
         <DCCReference Include="src\game\KM_FogOfWar.pas"/>
         <DCCReference Include="src\game\gip\KM_GameInputProcess.pas"/>
         <DCCReference Include="src\game\gip\KM_GameInputProcess_Multi.pas"/>

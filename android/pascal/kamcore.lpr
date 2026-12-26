@@ -90,6 +90,7 @@ uses
   KM_GameOptions,
   KM_GameParams,
   KM_GameSavePoints,
+  KM_StartWalls,
   KM_FogOfWar,
   KM_GameInputProcess,
   KM_GameInputProcess_Multi,
@@ -374,6 +375,7 @@ uses
   KM_AndroidWallToolTests,
   KM_AndroidWallCombatTests,
   KM_AndroidWallTests,
+  KM_AndroidWallTownTests,
   KM_AndroidWallPictures,
   KM_AndroidWallAITests,
   KM_AndroidExports; // C API for the Android host

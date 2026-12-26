@@ -84,6 +84,7 @@ uses
   KM_GameTypes in 'src\game\KM_GameTypes.pas',  
   KM_GameInfo in 'src\game\KM_GameInfo.pas',
   KM_GameOptions in 'src\game\KM_GameOptions.pas',
+  KM_StartWalls in 'src\game\KM_StartWalls.pas',
 
   KM_GameInputProcess in 'src\game\gip\KM_GameInputProcess.pas',
   KM_GameInputProcess_Multi in 'src\game\gip\KM_GameInputProcess_Multi.pas',
