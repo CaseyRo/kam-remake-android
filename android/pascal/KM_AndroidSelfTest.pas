@@ -12,17 +12,23 @@ unit KM_AndroidSelfTest;
 //   siege          - the siege workshop, the catapult and the ballista against Docs/siege-weapons.md; one of them: only:siege melee
 //   walls          - walls and gates against Docs/walls.md (KM_AndroidWallTests); one of them: only:walls gate
 //   scene          - no test: puts you in front of an enemy tower with a siege workshop and both machines, to play and to take pictures
-//   scene walls    - no test: a town with walls and gates, finished and planned ones
+//   scene walls    - no test: a town with walls and gates, finished and planned ones (KM_AndroidWallTests)
 interface
 uses
   KM_Defaults, KM_Hand, KM_ResTypes;
+
+type
+  TKMTestProc = procedure;
 
 procedure SelfTestStart(const aMode: string);
 function SelfTestActive: Boolean;
 // Called every frame before the game frame
 procedure SelfTestFrame;
 
-// For the tests in other units
+// For the tests in other units. Such a unit adds them in its initialization, and kamcore.lpr has to name it.
+// 'walls gate' runs with the modes "walls" and "only:walls gate". A name that begins with 'scene' is no test, but a mode to play
+procedure AddTest(const aName: string; aRun: TKMTestProc);
+
 const
   NO_CAMPAIGN = 0;
   SIEGE_MISSION = 11; // The first mission of The Shattered Kingdom with siege weapons and walls
@@ -47,7 +53,6 @@ uses
   KM_HandsCollection, KM_UnitsCollection, KM_HouseCollection,
   KM_HandTypes, KM_ResHouses, KM_Houses, KM_HouseSiegeWorkshop, KM_Units, KM_UnitWarrior, KM_UnitGroup,
   KM_UnitTaskAttackHouse, KM_GameInputProcess, KM_GameTypes, KM_Points, KM_Terrain, KM_Resource, KM_ResUnits,
-  KM_AndroidWallTests,
   KMAndroidHost, KMAndroidLog;
 
 const
@@ -61,7 +66,7 @@ const
     'save and load', 'replay', 'availability', 'TPR 13', 'computer player');
 
 type
-  TKMTestKind = (tkCampaign, tkMap, tkSiege, tkWalls);
+  TKMTestKind = (tkCampaign, tkMap, tkSiege, tkOther);
 
   ESiegeTest = class(Exception); // Something is not as Docs/siege-weapons.md or Docs/walls.md has it
 
@@ -71,6 +76,7 @@ type
     CampaignId: string;
     MissionIndex: Integer;
     Path: string;
+    Run: TKMTestProc;
   end;
 
   TKMTestState = (tsIdle, tsScanCampaigns, tsNextItem, tsRunning, tsDone);
@@ -95,7 +101,7 @@ type
     procedure AddCampaignItems(aAllMissions: Boolean);
     procedure AddMapItems(const aFolder: string);
     procedure AddSiegeItems;
-    procedure AddWallItems;
+    procedure AddOtherItems(const aPrefix: string);
     procedure Measure(const aText: string; const aArgs: array of const);
     procedure Play(aTicks: Integer);
     procedure WaitAtFlag(aMachine: TKMUnitWarrior; const aFlag: TKMPoint);
@@ -121,7 +127,17 @@ type
 
 var
   gSelfTest: TKMSelfTest;
+  gOtherTests: array of TKMTestItem;
   fOldShowMessage: TKMHostMessageProc;
+
+
+procedure AddTest(const aName: string; aRun: TKMTestProc);
+begin
+  SetLength(gOtherTests, Length(gOtherTests) + 1);
+  gOtherTests[High(gOtherTests)].Kind := tkOther;
+  gOtherTests[High(gOtherTests)].Name := aName;
+  gOtherTests[High(gOtherTests)].Run := aRun;
+end;
 
 
 // Error dialogs of the game are failures during the test
@@ -319,24 +335,20 @@ begin
 end;
 
 
-procedure TKMSelfTest.AddWallItems;
+procedure TKMSelfTest.AddOtherItems(const aPrefix: string);
 var
   I: Integer;
 begin
-  for I := Low(WALL_TESTS) to High(WALL_TESTS) do
-  begin
-    SetLength(fItems, Length(fItems) + 1);
-    with fItems[High(fItems)] do
+  for I := 0 to High(gOtherTests) do
+    if StartsStr(aPrefix, gOtherTests[I].Name) and not StartsStr('scene', gOtherTests[I].Name) then
     begin
-      Kind := tkWalls;
-      MissionIndex := I;
-      Name := 'walls ' + WALL_TESTS[I];
+      SetLength(fItems, Length(fItems) + 1);
+      fItems[High(fItems)] := gOtherTests[I];
     end;
-  end;
 end;
 
 
-// Fails a siege or wall test
+// Fails a siege or other test
 procedure Check(aOk: Boolean; const aText: string; const aArgs: array of const);
 begin
   if not aOk then
@@ -1105,7 +1117,7 @@ begin
     begin
       if aOk then
         checksum := GameChecksum;
-      if not (fItems[fIndex].Kind in [tkSiege, tkWalls]) then
+      if not (fItems[fIndex].Kind in [tkSiege, tkOther]) then
         for I := 0 to gHands.Count - 1 do
           if (gHands[I].Locks.SiegeAllowed <> SiegeWeaponsIn(fItems[fIndex]))
           or (gHands[I].Locks.HouseCanBuild(htWall) <> SiegeWeaponsIn(fItems[fIndex])) then
@@ -1148,10 +1160,11 @@ begin
     tsScanCampaigns:
       if fScanDone and StartsStr('scene', fMode) then
       begin
-        if fMode = 'scene walls' then
-          StartWallScene
-        else
+        if fMode = 'scene' then
           StartScene;
+        for I := 0 to High(gOtherTests) do
+          if gOtherTests[I].Name = fMode then
+            gOtherTests[I].Run();
         gHostShowMessage := fOldShowMessage;
         fState := tsDone; // The game goes on for the player
       end else
@@ -1172,7 +1185,7 @@ begin
           AddMapItems('Tutorials');
           AddMapItems('Maps');
           AddSiegeItems;
-          AddWallItems;
+          AddOtherItems('');
           for I := High(fItems) downto 0 do
             if Pos(Copy(fMode, 6, MaxInt), LowerCase(fItems[I].Name)) = 0 then
               Delete(fItems, I, 1);
@@ -1180,7 +1193,7 @@ begin
         if fMode = 'siege' then
           AddSiegeItems;
         if fMode = 'walls' then
-          AddWallItems;
+          AddOtherItems('walls ');
         Report(Format('KAMTEST items=%d', [Length(fItems)]));
         fIndex := 0;
         fState := tsNextItem;
@@ -1209,12 +1222,12 @@ begin
         fTicksDone := 0;
         fItemStart := GetTickCount64;
         try
-          if item.Kind in [tkSiege, tkWalls] then
+          if item.Kind in [tkSiege, tkOther] then
           begin
             if item.Kind = tkSiege then
               RunSiegeTest(item.MissionIndex)
             else
-              RunWallTest(item.MissionIndex);
+              item.Run();
             FinishItem(True, '');
             Exit;
           end;

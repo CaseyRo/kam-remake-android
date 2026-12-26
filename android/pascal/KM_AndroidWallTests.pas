@@ -2,23 +2,8 @@ unit KM_AndroidWallTests;
 {$I KaM_Remake.inc}
 // The mode "walls" of the self-test (KM_AndroidSelfTest): walls and gates against Docs/walls.md
 interface
-
-const
-  WALL_TESTS: array [0..9] of string = (
-    'building', 'gate', 'enemy at the gate', 'switch of the gate', 'ring', 'somebody on the tile', 'limit', 'where',
-    'save and load', 'replay');
-
-procedure RunWallTest(aIndex: Integer);
-
-// A town with walls and gates, to play and to take pictures
-procedure StartWallScene;
-
-implementation
 uses
-  Math, StrUtils, SysUtils,
-  KM_AndroidSelfTest, KM_Defaults, KM_Game, KM_GameApp, KM_GameInputProcess, KM_GameTypes, KM_Hand, KM_HandsCollection, KM_HandTypes,
-  KM_Houses, KM_HouseWall, KM_Points, KM_ResHouses, KM_ResMapElements, KM_ResTypes, KM_Resource, KM_Terrain,
-  KM_UnitGroup, KM_UnitGroupTypes, KM_Units, KM_UnitTaskBuild;
+  KM_Houses, KM_HouseWall, KM_Points, KM_UnitGroup;
 
 const
   // The town of the tests: a road with a store at its western end
@@ -27,6 +12,29 @@ const
   ROAD_RIGHT = 40;
   STORE_X = 16;
 
+function Tick: Integer;
+// Plays on, and checks after every tick what always has to be true: nobody is inside a wall, and the terrain and the houses agree about the walls
+procedure PlayOn(aTicks: Integer = 1);
+// A store with stones, a road, labourers and serfs, for a game that was just started with StartArena
+function AddTown(aStones, aLabourers, aSerfs: Integer): TKMHouse;
+// As if the player drew this line
+procedure PlanWalls(aX1, aY1, aX2, aY2: Integer);
+// The same line, but finished
+procedure AddWalls(aHand, aX1, aY1, aX2, aY2: Integer);
+function WallAt(aX, aY: Integer): TKMHouseWall;
+// Until the first player has this many pieces
+procedure WaitForWalls(aCount: Integer);
+function AddSoldier(aHand, aX, aY: Integer): TKMUnitGroup;
+// Until he is there
+procedure WalkTo(aGroup: TKMUnitGroup; aX, aY: Integer);
+function CanWalk(const aFrom, aTo: TKMPoint): Boolean;
+
+implementation
+uses
+  Math, StrUtils, SysUtils,
+  KM_AndroidSelfTest, KM_Defaults, KM_Game, KM_GameApp, KM_GameInputProcess, KM_GameTypes, KM_Hand, KM_HandsCollection, KM_HandTypes,
+  KM_ResHouses, KM_ResMapElements, KM_ResTypes, KM_Resource, KM_Terrain, KM_UnitGroupTypes, KM_Units, KM_UnitTaskBuild;
+
 
 function Tick: Integer;
 begin
@@ -34,7 +42,6 @@ begin
 end;
 
 
-// Plays on, and checks after every tick what always has to be true: nobody is inside a wall, and the terrain and the houses agree about the walls
 procedure PlayOn(aTicks: Integer = 1);
 var
   T, I, K, cnt: Integer;
@@ -69,7 +76,6 @@ begin
 end;
 
 
-// A store with stones, a road, labourers and serfs
 function AddTown(aStones, aLabourers, aSerfs: Integer): TKMHouse;
 var
   I: Integer;
@@ -86,7 +92,6 @@ begin
 end;
 
 
-// As if the player drew this line
 procedure PlanWalls(aX1, aY1, aX2, aY2: Integer);
 var
   X, Y: Integer;
@@ -97,7 +102,6 @@ begin
 end;
 
 
-// The same line, but finished
 procedure AddWalls(aHand, aX1, aY1, aX2, aY2: Integer);
 var
   X, Y: Integer;
@@ -124,7 +128,6 @@ begin
 end;
 
 
-// Until the first player has this many pieces
 procedure WaitForWalls(aCount: Integer);
 const
   MAX_TICKS_PER_PIECE = 1500;
@@ -391,6 +394,35 @@ begin
 end;
 
 
+// A corner of wall around the town from one edge of the map to the next. Labourers build its ends, and nobody gets around them
+procedure WallsMapEdge;
+
+  procedure CloseCorner(aX, aY, aX1, aX2, aY1, aY2, aEndX, aEndY: Integer; const aOutside: TKMPoint);
+  var
+    store: TKMPoint;
+  begin
+    StartArena;
+    store := AddTown(2 * WALL_STONE_COST, 2, 2).PointBelowEntrance;
+    AddWalls(0, aX, aY1, aX, aY2);
+    AddWalls(0, aX1, aY, aX2, aY);
+    Check(CanWalk(store, aOutside), 'no way around the ends', []);
+    PlanWalls(aX, aEndY, aX, aEndY);
+    PlanWalls(aEndX, aY, aEndX, aY);
+    Check(PlanCount = 2, '%d plans at the edges', [PlanCount]);
+    WaitForWalls(gTerrain.WallCount + 2);
+    PlayOn(100);
+    Check(not CanWalk(store, aOutside), 'a way around an end', []);
+    TestMeasure('closed with %d pieces', [gTerrain.WallCount]);
+  end;
+
+const
+  LAST = 63; // The last tile that can be used on a map of 64x64
+begin
+  CloseCorner(44, 40, 2, 43, 2, 40, 1, 1, KMPoint(50, 50));                      // To the north and west
+  CloseCorner(8, 12, 9, LAST - 1, 12, LAST - 1, LAST, LAST, KMPoint(4, 4));      // To the south and east
+end;
+
+
 // The labourer sends somebody off the tile, and he does not finish the wall while somebody is still there
 procedure WallsOccupiedTile;
 const
@@ -624,13 +656,13 @@ begin
   savedAt := nil;
   while Tick < GAME_TICKS do
   begin
+    GiveOrders;
     if NewPhase or (Tick mod PACE = 0) then
     begin
       SetLength(savedAt, Length(savedAt) + 1);
       savedAt[High(savedAt)] := Tick;
       gGame.SaveAndWait(UnicodeString(SaveName(High(savedAt))));
     end;
-    GiveOrders;
     PlayOn;
     played[Tick] := GameChecksum;
   end;
@@ -644,9 +676,9 @@ begin
     Check(Tick = savedAt[I], 'saved at tick %d, loaded at tick %d', [savedAt[I], Tick]);
     while Tick < GAME_TICKS do
     begin
-      GiveOrders;
       PlayOn;
       Check(played[Tick] = GameChecksum, 'saved at tick %d, other game at tick %d', [savedAt[I], Tick]);
+      GiveOrders;
     end;
     Check(whole = WholeSaveChecksum, 'saved at tick %d, units and houses are the same at the end, something else in the save is not', [savedAt[I]]);
   end;
@@ -710,19 +742,129 @@ begin
 end;
 
 
-procedure RunWallTest(aIndex: Integer);
+
+// A player who draws, removes and switches at random, while labourers build walls, roads and houses, serfs carry axes through the gates and
+// soldiers run about before them. The soldiers take the player for an ally, so nobody should die. Saved in the middle, it goes on in the same way
+procedure WallsChaos;
+const
+  RUNS = 3;
+  TICKS = 12000;
+  SAVE_AT = 6000;
+  PACE = 20;
+  PEOPLE = 10; // Labourers, and as many serfs
+
+  function Any(aMin, aMax: Integer): Integer;
+  begin
+    Result := aMin + Random(aMax - aMin + 1);
+  end;
+
+  procedure PlanLine(aFieldType: TKMFieldType);
+  var
+    I, X, Y: Integer;
+    down: Boolean;
+  begin
+    X := Any(10, 50);
+    Y := Any(10, 50);
+    down := Random(2) = 0;
+    for I := 0 to Any(0, 9) do
+      gGame.GameInputProcess.CmdBuild(gicBuildToggleFieldPlan, KMPoint(X + I * Ord(not down), Y + I * Ord(down)), aFieldType);
+  end;
+
+  // Any piece of wall, or any gate. Nil when it does not find one
+  function AnyWall(aGate: Boolean): TKMHouse;
+  var
+    N: Integer;
+  begin
+    for N := 1 to 50 do
+    begin
+      Result := gHands[0].Houses[Random(gHands[0].Houses.Count)];
+      if (Result.HouseType = htWall) and not Result.IsDestroyed and (not aGate or TKMHouseWall(Result).IsGate) then Exit;
+    end;
+    Result := nil;
+  end;
+
+  // The orders only depend on the run, the tick and the game, so a loaded game gets the same ones
+  procedure GiveRandomOrder(aRun: Integer);
+  var
+    H: TKMHouse;
+  begin
+    RandSeed := aRun * TICKS + Tick;
+    case Random(40) of
+      0..9:   PlanLine(ftWall);
+      10, 11: PlanLine(ftRoad);
+      12:     gGame.GameInputProcess.CmdBuild(gicBuildHousePlan, KMPoint(Any(10, 50), Any(10, 50)), htQuarry);
+      13, 14: begin
+                H := AnyWall(False);
+                if H <> nil then
+                  gGame.GameInputProcess.CmdBuild(gicBuildRemoveHouse, H.Position);
+              end;
+      15..18: begin
+                H := AnyWall(True);
+                if H <> nil then
+                  gGame.GameInputProcess.CmdHouse(gicHouseDeliveryModeNext, H);
+              end;
+    else
+      gHands[1].UnitGroups[Random(gHands[1].UnitGroups.Count)].OrderWalk(KMPoint(Any(10, 50), Any(10, 50)), True, wtokPlayerOrder);
+    end;
+  end;
+
+var
+  I, run, pieces, shut, passed, sites: Integer;
+  H: TKMHouse;
+  played: array of Cardinal;
+  whole: Cardinal;
 begin
-  case aIndex of
-    0:  WallsBuilding;
-    1:  WallsGate;
-    2:  WallsEnemy;
-    3:  WallsSwitch;
-    4:  WallsRing;
-    5:  WallsOccupiedTile;
-    6:  WallsLimit;
-    7:  WallsWhere;
-    8:  WallsSaveLoad;
-    9:  WallsReplay;
+  SetLength(played, TICKS + 1);
+  for run := 1 to RUNS do
+  begin
+    StartArena;
+    gHands[1].Alliances[0] := atAlly;
+    H := AddTown(3000, PEOPLE, PEOPLE);
+    H.WareAddToIn(wtTimber, 1000);
+    H.WareAddToIn(wtAxe, 1000);
+    gHands[0].AddHouse(htBarracks, ROAD_RIGHT - 3, ROAD_Y - 1, False);
+    for I := 1 to 4 do
+      AddSoldier(1, 45, 15 + 5 * I);
+    pieces := 0;
+    shut := 0;
+    passed := 0;
+
+    while Tick < TICKS do
+    begin
+      if Tick mod PACE = 0 then
+        GiveRandomOrder(run);
+      // After the orders of this tick: what the player clicks on the switch between loading and the first tick counts at once, for every house
+      if Tick = SAVE_AT then
+        gGame.SaveAndWait(SIEGE_SAVE);
+      PlayOn;
+      played[Tick] := GameChecksum;
+      Check((CountUnits(gHands[0], utBuilder) = PEOPLE) and (CountUnits(gHands[0], utSerf) = PEOPLE), 'run %d: somebody died in tick %d', [run, Tick]);
+
+      pieces := Max(pieces, gHands[0].Stats.GetHouseQty(htWall));
+      sites := 0;
+      for I := 0 to gHands[0].Houses.Count - 1 do
+      begin
+        H := gHands[0].Houses[I];
+        Inc(sites, Ord(H.HouseType = htQuarry));
+        if (H.HouseType = htWall) and not H.IsDestroyed and TKMHouseWall(H).IsGate then
+        begin
+          Inc(shut, Ord(TKMHouseWall(H).IsShut));
+          Inc(passed, Ord(gTerrain.Land^[H.Position.Y, H.Position.X].IsUnit <> nil));
+        end;
+      end;
+    end;
+    whole := WholeSaveChecksum;
+    TestMeasure('run %d: up to %d pieces and %d other sites, gates shut for %d ticks and used for %d', [run, pieces, sites, shut, passed]);
+
+    LoadSave(SIEGE_SAVE);
+    while Tick < TICKS do
+    begin
+      if (Tick mod PACE = 0) and (Tick > SAVE_AT) then
+        GiveRandomOrder(run);
+      PlayOn;
+      Check(played[Tick] = GameChecksum, 'run %d, saved at tick %d: other game at tick %d', [run, SAVE_AT, Tick]);
+    end;
+    Check(whole = WholeSaveChecksum, 'run %d: units and houses are the same at the end, something else in the save is not', [run]);
   end;
 end;
 
@@ -758,6 +900,22 @@ begin
   gHands[ENEMY].AddUnitGroup(utSwordFighter, KMPoint(60, 104), dirW, 3, 6);
   gGame.ActiveInterface.Viewport.Position := KMPointF(43, 106);
 end;
+
+
+initialization
+  AddTest('walls building', WallsBuilding);
+  AddTest('walls gate', WallsGate);
+  AddTest('walls enemy at the gate', WallsEnemy);
+  AddTest('walls switch of the gate', WallsSwitch);
+  AddTest('walls ring', WallsRing);
+  AddTest('walls map edge', WallsMapEdge);
+  AddTest('walls somebody on the tile', WallsOccupiedTile);
+  AddTest('walls limit', WallsLimit);
+  AddTest('walls where', WallsWhere);
+  AddTest('walls save and load', WallsSaveLoad);
+  AddTest('walls replay', WallsReplay);
+  AddTest('walls chaos', WallsChaos);
+  AddTest('scene walls', StartWallScene);
 
 
 end.
