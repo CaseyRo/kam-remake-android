@@ -33,6 +33,7 @@ type
     function IsGate: Boolean;
     function IsShut: Boolean;
     function AllowDeliveryModeChange: Boolean; override;
+    function GetConnected(aOnlyGates: Boolean): TKMHouseArray;
 
     // Nobody repairs a wall for a while after it was hit
     property LastHitTick: Cardinal read fLastHitTick write fLastHitTick;
@@ -46,7 +47,7 @@ type
 
 implementation
 uses
-  KM_Points, KM_RenderPool, KM_ResTypes, KM_Terrain, KM_UnitWarrior;
+  KM_HandsCollection, KM_Points, KM_RenderPool, KM_ResTypes, KM_Terrain, KM_UnitWarrior;
 
 
 { TKMHouseWall }
@@ -88,6 +89,46 @@ end;
 function TKMHouseWall.AllowDeliveryModeChange: Boolean;
 begin
   Result := IsGate;
+end;
+
+
+// All pieces of the owner that hang together side by side, beginning with this one: the whole wall, or only the whole gate
+function TKMHouseWall.GetConnected(aOnlyGates: Boolean): TKMHouseArray;
+
+  procedure Add(X, Y: Integer);
+  var
+    I: Integer;
+    H: TKMHouse;
+  begin
+    if not gTerrain.TileHasWall(X, Y) or (aOnlyGates and not gTerrain.TileHasRoad(X, Y)) then Exit;
+
+    H := gHands[Owner].HousesHitTest(X, Y);
+    if H = nil then Exit;
+
+    for I := 0 to High(Result) do
+      if Result[I] = H then Exit;
+
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := H;
+  end;
+
+var
+  I: Integer;
+  P: TKMPoint;
+begin
+  SetLength(Result, 1);
+  Result[0] := Self;
+
+  I := 0;
+  while I < Length(Result) do
+  begin
+    P := Result[I].Position;
+    Add(P.X, P.Y - 1);
+    Add(P.X + 1, P.Y);
+    Add(P.X, P.Y + 1);
+    Add(P.X - 1, P.Y);
+    Inc(I);
+  end;
 end;
 
 
