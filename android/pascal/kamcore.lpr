@@ -90,6 +90,7 @@ uses
   KM_GameOptions,
   KM_GameParams,
   KM_GameSavePoints,
+  KM_StartWalls,
   KM_FogOfWar,
   KM_GameInputProcess,
   KM_GameInputProcess_Multi,

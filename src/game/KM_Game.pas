@@ -345,7 +345,7 @@ uses
   KM_HandTypes, KM_ResLocales,
   KM_ServerSettings,
   KM_CampaignTypes,
-  KM_MapUtils, KM_Utils, KM_WorkerThreadUtils;
+  KM_MapUtils, KM_StartWalls, KM_Utils, KM_WorkerThreadUtils;
 
 const
   LAST_SAVES_MAX_CNT = 5; // Max number of save names to collect for crashreport
@@ -771,6 +771,7 @@ begin
   gLog.AddTime('After game start');
   gHands.AfterMissionInit;
   AddSiegeWorkshops;
+  AddStartWalls;
 
   // Random after StartGame and ViewReplay should match
   if fParams.IsMultiPlayerOrSpec then
