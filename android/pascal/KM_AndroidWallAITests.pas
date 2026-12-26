@@ -944,7 +944,7 @@ const
     if gHands[aHand].UnitGroups.Count < 4 then
       AddSoldiers(aHand);
     G := gHands[aHand].UnitGroups[Random(gHands[aHand].UnitGroups.Count)];
-    if G.IsDead or G.InFight then Exit;
+    if G.IsDead or G.InFight or (gHands[1 - aHand].Units.Count = 0) then Exit;
 
     case Random(5) of
       0:  G.OrderWalk(KMPoint(2 + Random(60), 2 + Random(60)), True, TKMOrderWalkKind(IfThen(aHand = 0, Ord(wtokPlayerOrder), Ord(wtokAIAttackCustomPos))));
