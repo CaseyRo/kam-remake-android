@@ -188,24 +188,25 @@ The castle of TSK 20 only attacks when 70 men are free, so its last two numbers 
 - The work inside goes on, and the wall protects it. The town of TSK 12 delivered 2325 wares by the end of the siege (2348 without the wall) and lost
   7 citizens instead of 126. The stronghold of TSK 18 made 1215 weapons instead of 535. 3 seconds after the last rider was gone the gates were open, and
   goods went through again.
-- Armies that want to attack wait inside, unless their gates open for them (see "Not built yet"). In TSK 15 those were 12 armies of 10 to 57 men in
-  3 games. Such an army drops its task, but keeps its order: when the gate was open again, some groups stood there for up to 5 minutes more, until
-  somebody else had destroyed their target.
+- **Armies that want to attack need gates that open for them.** Without that 12 armies of 10 to 57 men waited inside in TSK 15 (3 games), none of them
+  destroyed a house, and some still stood there 5 minutes after the gate was open again, because they had dropped their task but not their order. With it
+  (a trial merge with the part for computer opponents) the time in which groups stood waiting was 95 to 99% shorter, and in TSK 15 they destroyed 21
+  houses per game during the siege.
 
 **The player can take every town, with and without siege weapons.** Averages of 5 seeds of the test `walls towns taken`: 96 sword fighters and 48 crossbowmen,
 filled up when half of them have fallen, from the first order until the stores, schools, barracks and soldiers of the town are gone. Its neighbours have no
-soldiers, except for hand 2 behind the fort of TSK 15:
+soldiers, except for hand 2 behind the fort of TSK 15. Measured in a trial merge with the damage rules for walls and with gates that open for attacks:
 
 | Time and own soldiers lost | No wall | With swords | And 3 catapults | First piece falls |
 |---|---|---|---|---|
-| TSK 12 | 2:53, 53 | 4:15, 56 | 4:47, 62 | after 50 s, with catapults 43 s |
-| TSK 15, the fort | 3:50, 114 | 7:04, 180 | 4:43, 105 | 64 s, 80 s |
-| TSK 18, with 99 soldiers before the wall | 10:34, 147 | 16:24, 266 | 16:22, 256 | with catapults 4:40 |
-| TSK 20 | 3:06, 87 | 5:19, 82 | 3:44, 74 | 3:30, 81 s |
+| TSK 12 | 2:53, 53 | 5:20, 78 | 3:54, 67 | with catapults after 23 s |
+| TSK 15, the fort | 3:50, 114 | 3:26, 83 | 4:13, 109 | 64 s |
+| TSK 18, with 99 soldiers before the wall | 10:34, 147 | 16:23, 252 | 15:47, 219 | 4:00 |
+| TSK 20 | 3:06, 87 | 4:25, 86 | 3:36, 85 | 58 s |
 
-- These times are from before walls had damage rules of their own, when a catapult needed 101 seconds for a piece. The test prints the new ones.
+- With swords the player often gets in without breaking a piece: when soldiers of the town come out, and while one of them stands in the gate, it stays open. In
+  TSK 15 it was like that in all 5 games.
 - A breach of one piece is a trap, because everybody goes in one by one. With three pieces the army gets in.
-- Many also got in through a gate that could not shut, because a soldier of the town stood in it.
 
 `only:walls towns` checks all this (`android/pascal/KM_AndroidWallTownTests.pas`): the pieces, closed and joined, saves, the replay, the map editor, somebody on
 the line, work and a large attack with and without the wall, riders before the gates, repair, and the player who takes all four towns.
