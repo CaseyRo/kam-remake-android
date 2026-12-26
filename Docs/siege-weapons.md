@@ -3,6 +3,8 @@
 Brings back what The Peasants Rebellion had and the Remake left out. Casey's choices, 25 Dec 2026: only in the original
 missions; computer opponents use them fully; ships in one TestFlight build together with the upstream merge (COS-916).
 
+This describes what is built (26 Dec 2026). What is decided but not built yet is under "Next step".
+
 ## Rules
 
 | | Catapult | Ballista |
@@ -27,9 +29,54 @@ missions; computer opponents use them fully; ships in one TestFlight build toget
 - Soldiers standing next to a house do not shield it from rocks and bolts, as they do from arrows. Shots can hit own men and houses, like arrows.
 - The workshop takes orders like a weapon workshop (`WareOrder` 1 = catapult, 2 = ballista) and has a rally flag like the Town Hall.
   One machine is 84 seconds of work for the carpenter (`houses.dat`: 80 seconds here, 31 to 40 in the weapon workshops and smithies).
-  Nothing is started while the wares are being taken out of the house.
+  Nothing is started while the wares are being taken out of the house. With the wares in the house a machine comes out 85 seconds after the order.
 - While it has orders, the workshop competes for scarce timber and iron like an empty house, however much it already has
   (`IsCollectingForMachine` in `KM_HandLogistics.pas`). Otherwise busy smithies get all the iron and no machine is ever finished.
+
+## What they do
+
+Measured on 26 Dec 2026 in the merged game, on an empty map. Houses: 126 times one shooter, 9 or 10 tiles away. Soldiers: 40 fights of 6 shooters
+against 20 standing men, 10 minutes at most.
+
+| | Catapult | Ballista | For comparison |
+|---|---|---|---|
+| Storehouse (550 health) | 52 shots, 5 min 14 s | 92 shots, 9 min 21 s | bowman 616 shots, 28 min 13 s; militia at the wall 5 min 29 s |
+| Watchtower (250) | 25 shots, 2 min 31 s | 42 shots, 4 min 13 s | bowman 297 shots, 13 min 36 s; militia 2 min 29 s |
+| Barracks (600) | 55 shots, 5 min 33 s | 100 shots, 10 min 10 s | bowman 653 shots, 29 min 53 s; militia 5 min 59 s |
+| Hits that kill (militia / sword fighter / pikeman / knight) | 28 / 9 / 14 / 6% of the rocks | 100% | crossbowman 29 / 5 / 7 / 1% |
+| 6 shooters need for 20 of them | 56 / 148 / 99 / 225 s | 29 / 29 / 29 / 28 s | crossbowmen 65 / 377 / 270 / over 600 s |
+
+- One catapult is about as fast as one militia man with an axe, but does it from 10 tiles away, and a watchtower shoots less than 7 tiles far. Machines
+  add up: 3 catapults need a third of the time. Doubling the damage would only take the two numbers in `PROJECTILE_HOUSE_DAMAGE`.
+- Alone they are lost: 3 machines against 9 militia men coming from 14 tiles away lost 20 of 20 fights (catapults killed 0.6 men, ballistas 3.8).
+  One militia man next to a machine destroys it in 16 seconds on average.
+- Behind own soldiers in a melee 22 of 1,617 rocks and 1 of 294 bolts hit an own man.
+
+## Constants
+
+| Constant | Value | File |
+|---|---|---|
+| `SIEGE_MACHINE_COST` | 5 timber and 5 iron | `houses/KM_HouseSiegeWorkshop.pas` |
+| Work plan of the carpenter in `htSiegeWorkshop` | 840 ticks | `units/KM_UnitWorkPlan.pas` |
+| `PROJECTILE_COUNT`, `PROJECTILE_HOUSE_DAMAGE` | 3 rocks of 4, 1 bolt of 6 | `KM_Projectiles.pas` |
+| `PROJECTILE_JITTER`, `PROJECTILE_JITTER_HOUSE` | rocks 0.6 tile, bolt 0 | `KM_Projectiles.pas` |
+| `SIEGE_RELOAD_TIME`, `SIEGE_AIMING_DELAY_ADD` | 59 ticks, plus 0 to 5 | `units/KM_UnitWarrior.pas` |
+| `CATAPULT_FIRING_DELAY`, `BALLISTA_FIRING_DELAY` | frame 19, frame 9 | `units/KM_UnitWarrior.pas` |
+| `RANGE_CATAPULT_MIN`, `_MAX`, `RANGE_BALLISTA_MIN`, `_MAX` | 4, 10.99 tiles | `units/KM_UnitWarrior.pas` |
+| `FIRST_WEAPONS` | 50 weapons before an AI builds a workshop | `ai/KM_AI.pas` |
+| `AI_SIEGE_MACHINES_MAX` | 2 of each type per AI | `ai/KM_AI.pas` |
+| `HEAD_START_MAX` | 1200 ticks | `ai/KM_AIGeneral.pas` |
+| `TOWER_RADIUS`, `REACH` | 20 tiles | `ai/KM_AIGeneral.pas`, `ai/newAI/KM_Supervisor.pas` |
+| `TSK_SIEGE_MISSION_FIRST`, `_LAST` | 11, 20 | `hands/KM_HandLocks.pas` |
+
+## Different from the original game and the reference mod
+
+- Rocks spread 0.6 tile, 1 in the mod. With 1 a catapult was no better than a crossbowman against people and needed 38 shots for a watchtower.
+- The shot leaves on frame 19 and 9, later in the mod, which plays the original frames in another order.
+- 84 seconds of work per machine, 80 in the original, because the work consists of whole rounds of the animation.
+- Added here: machines step back from a house that is too close, soldiers at a house do not shield it, a workshop with orders gets its share of scarce
+  iron, a machine that stood idle does not wait before its first shot (this one as in the mod).
+- The game data has no voices for machines and no small pictures. Sound 76, nameless in the Remake, is the ratchet of the ballista.
 
 ## Where it is available
 
@@ -65,8 +112,9 @@ Everywhere else the game must play tick for tick as before: same random numbers,
 
 - The button in the build menu is only there where the workshop is available; elsewhere the menu looks as before. The statistics also show the
   workshop to a player who owns one without being allowed to build it, because some missions have one on the map.
-- The page of such a workshop stays as it was: wares, no orders.
-- The map editor always offers the workshop and both machines. It can block or grant the house and block each machine.
+- The page of such a workshop stays as it was: wares, no orders, and a right click sets no flag.
+- The map editor always offers the workshop and both machines. It can block or grant the house and block each machine; a grant only counts in TSK 11
+  to 20. Machines that a map places work in every map.
 - The workshop and both machines share one small picture, the wheel (gui 324). The game data has no others.
 
 ## Computer opponents
@@ -84,20 +132,24 @@ Classic AI (`KM_AIMayor`, `KM_AIGeneral`, used by the campaigns) and the newer A
   they leave together and the army does not wait for them.
 - **Targets**: a watchtower within 20 tiles of the attacked house, then the closest house. When no soldiers attack any more, they go home.
 
-Next step, after the parts are merged: in the building missions of TSK 11 to 20, 24 of 25 computer players never build (`!SET_AI_NO_BUILD`), so
-enemy towns that produce both timber and iron themselves will start with a finished workshop: TSK 12 hand 3, TSK 14 hands 1 and 2, TSK 15 hands 1
-and 2, TSK 18 hand 1.
-
 In the seven building missions of TSK 11 to 20 (11, 12, 14, 15, 16, 18, 20) 24 of the 25 computer players have `!SET_AI_NO_BUILD`: they own
-finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15. So in the original
-missions only this town builds machines. It keeps them for its defence: in a test of 3 hours without a human player it did not attack anyone.
+finished towns, 15 of them with an iron smithy and a barracks, but never place a house. The exception is hand 4 in mission 15. So for now only this
+town builds machines: the workshop stands after 30 minutes, one machine of each type after 43. It keeps them for its defence: in a test of 3 hours
+without a human player it did not attack anyone.
+
+## Next step
+
+Not built yet: the enemy towns that produce both timber and iron themselves will start with a finished workshop. TSK 12 hand 3, TSK 14 hands 1 and 2,
+TSK 15 hands 1 and 2, TSK 18 hand 1.
 
 ## Checks
 
-`ios/selftest_mac.sh <out dir> siege` plays every rule above in small games and prints what it measured: production and cost, the way to the
-flag, damage over time, a soldier next to a machine, hunger, a save in the middle of everything, where siege weapons are available, TPR 13,
-and the computer player of TSK 15. The usual test (194 items) also fails when a player has siege weapons in the wrong mission, and when a
-mission without them no longer ends like before this change, after 200 ticks or, with `long`, after 6000.
+`ios/selftest_mac.sh <out dir> siege` plays the rules above in small games, most of them on an empty map in the place of TSK 11, and prints what it
+measured: production and cost, the way to the flag, damage over time, a soldier next to a machine, hunger, a save in the middle of everything, a
+replay, where siege weapons are available, TPR 13, and the computer player of TSK 15. The usual test (194 items) also fails when a player has siege
+weapons in the wrong mission, and when a mission without them no longer ends like before this change, after 200 ticks or, with `long`, after 6000.
+
+To see them: `ios/play_mac.sh <dir> start scene` begins with a workshop at work and three machines of each type in front of an enemy tower.
 
 ## Reference
 
