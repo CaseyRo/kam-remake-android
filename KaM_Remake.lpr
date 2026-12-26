@@ -361,6 +361,7 @@ uses
   KM_MethodParserParams in 'src\utils\method_parser\KM_MethodParserParams.pas',
 
   KM_Viewport in 'src\KM_Viewport.pas',
+  KM_WallTool in 'src\gui\KM_WallTool.pas',
   KM_WareDistribution in 'src\KM_WareDistribution.pas',
 
   KM_Video in 'src\media\KM_Video.pas',

@@ -1452,11 +1452,14 @@ end;
 procedure TKMRenderTerrain.RenderMarkup(pX, pY: Word; aFieldType: TKMFieldType);
 const
   MarkupTex: array [TKMFieldType] of Word = (0, 105, 107, 108, 0, 461);
+  MARKUP_GATE = 462;
 var
   ID: Integer;
   UVa,UVb: TKMPointF;
 begin
   ID := MarkupTex[aFieldType];
+  if (aFieldType = ftWall) and gTerrain.TileHasRoad(pX, pY) then
+    ID := MARKUP_GATE;
 
   TKMRender.BindTexture(gGFXData[rxGui, ID].Tex.TexID);
 

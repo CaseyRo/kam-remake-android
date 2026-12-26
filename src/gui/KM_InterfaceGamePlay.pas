@@ -17,7 +17,8 @@ uses
   KM_GUIGameResultsSP,
   KM_GUIGameResultsMP,
   KM_GUIGameAllies, KM_GUIGameBuild, KM_GUIGameChat, KM_GUIGameHouse, KM_GUIGameUnit, KM_GUIGameRatios, KM_GUIGameStats,
-  KM_GUIGameSpectator;
+  KM_GUIGameSpectator,
+  KM_WallTool;
 
 const
   MAX_VISIBLE_MSGS = 32;
@@ -54,6 +55,7 @@ type
     fOpenedMenu: TKMTabButtons;
     fShowTeamNames: Boolean; // True while the SC_SHOW_TEAM key is pressed
     fLastDragPoint: TKMPoint; // Last mouse point that we drag placed/removed a road/field
+    fWallTool: TKMWallTool;
     fLastBeaconTime: Cardinal; //Last time a beacon was sent to enforce cooldown
     fShownMessage: Integer;
     fPlayMoreMsg: TKMGameResultMsg; // Remember which message we are showing
@@ -865,6 +867,7 @@ begin
 
   fMessageStack := TKMMessageStack.Create;
   fSaves := TKMSavesCollection.Create;
+  fWallTool := TKMWallTool.Create;
 
   fUnitsTeamNames := TList<TKMUnit>.Create;
   fGroupsTeamNames := TList<TKMUnitGroup>.Create;
@@ -1003,6 +1006,7 @@ begin
 
   fMessageStack.Free;
   fSaves.Free;
+  fWallTool.Free;
   FreeAndNil(fHousesTeamNames);
   FreeAndNil(fGroupsTeamNames);
   FreeAndNil(fUnitsTeamNames);
@@ -3828,6 +3832,12 @@ begin
         cmRoad:   HandleFieldLMBDown(P, ftRoad);
         cmField:  HandleFieldLMBDown(P, ftCorn);
         cmWine:   HandleFieldLMBDown(P, ftWine);
+        cmWall,
+        cmErase:  begin
+                    fLastDragPoint := KMPOINT_ZERO; // It is still set when the last drag ended over a control
+                    if fWallTool.Press(P) then
+                      fLastDragPoint := P; // For MouseUp there is nothing left to erase here
+                  end;
       end;
   end;
 
@@ -3904,6 +3914,7 @@ var
   entity: TKMHandEntity;
   P: TKMPoint;
   group: TKMUnitGroup;
+  wallErased: Boolean;
 begin
   inherited MouseMove(Shift, X, Y, aHandled);
   if aHandled then Exit;
@@ -3967,6 +3978,8 @@ begin
   begin
     P := gCursor.Cell; // Get cursor position tile-wise
     if gMySpectator.Hand.FogOfWar.CheckTileRevelation(P.X, P.Y) > 0 then
+    begin
+      wallErased := fWallTool.DragTo(P); // First, what is here now may be a wall or a plan of it
       case gCursor.Mode of
         cmRoad:   HandleFieldLMBDrag(P, ftRoad);
         cmField:  HandleFieldLMBDrag(P, ftCorn);
@@ -3986,6 +3999,9 @@ begin
                       end;
                   end;
       end;
+      if wallErased then
+        fLastDragPoint := P;
+    end;
   end;
 
   if gCursor.Mode <> cmNone then
@@ -4061,6 +4077,9 @@ begin
   else
     fGuiGameChat.Focus; // Set focus to MP chat
 
+  if Button = mbLeft then
+    fWallTool.Release;
+
   if fPlacingBeacon and (Button = mbRight) then
   begin
     Beacon_Cancel;
@@ -4122,7 +4141,7 @@ begin
         // Only allow placing of roads etc. with the left mouse button
         if gMySpectator.FogOfWar.CheckTileRevelation(P.X, P.Y) = 0 then
         begin
-          if (gCursor.Mode in [cmErase, cmRoad, cmField, cmWine, cmHouses]) and not gGameParams.IsReplayOrSpectate then
+          if (gCursor.Mode in [cmErase, cmRoad, cmField, cmWine, cmWall, cmHouses]) and not gGameParams.IsReplayOrSpectate then
             // Can't place noise when clicking on unexplored areas
             gSoundPlayer.Play(sfxCantPlace, P, False, 4);
         end
@@ -4791,6 +4810,9 @@ begin
     end;
   end;
   Label_TeamName.Visible := False; // Only visible while we're using it, otherwise it shows up in other places
+
+  if fMyControls.CtrlOver = nil then
+    fWallTool.Paint(fViewport);
 
   inherited;
 end;

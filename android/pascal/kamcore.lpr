@@ -106,6 +106,7 @@ uses
   KM_InterfaceMapEditor,
   KM_InterfaceTypes,
   KM_Viewport,
+  KM_WallTool,
   KM_GUICommonKeys,
   KM_GUICommonGameOptions,
   KM_GUICommonOptions,

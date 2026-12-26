@@ -131,6 +131,7 @@ uses
   KM_InterfaceMapEditor in 'src\gui\KM_InterfaceMapEditor.pas',
   KM_InterfaceTypes in 'src\gui\KM_InterfaceTypes.pas',
   KM_Viewport in 'src\gui\KM_Viewport.pas',
+  KM_WallTool in 'src\gui\KM_WallTool.pas',
 
   KM_GUICommonKeys in 'src\gui\pages_common\KM_GUICommonKeys.pas',
   KM_GUICommonGameOptions in 'src\gui\pages_common\KM_GUICommonGameOptions.pas',

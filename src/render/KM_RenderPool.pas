@@ -162,7 +162,7 @@ uses
   KM_AIFields, KM_TerrainPainter, KM_Cursor,
   KM_Hand, KM_UnitGroup, KM_CommonUtils,
   KM_GameParams, KM_Utils, KM_ResTilesetTypes, KM_DevPerfLog, KM_DevPerfLogTypes,
-  KM_HandTypes,
+  KM_HandTypes, KM_ResWallTexts, KM_WallTool,
   KM_Projectiles,
   KM_Terrain, KM_TerrainTypes,
   KM_Resource, KM_ResHouses, KM_ResInterpolation, KM_ResMapElements, KM_ResSprites, KM_ResUnits,
@@ -1706,8 +1706,12 @@ begin
                     RenderWireTile(P, icCyan) // Cyan quad
                   else
                     RenderSpriteOnTile(P, TC_BLOCK);       // Red X
-    cmWall:       if gMySpectator.Hand.CanAddFakeFieldPlan(P, ftWall) and (gCursor.Tag1 <> Ord(cfmErase)) then
-                    RenderWireTile(P, icCyan) // Cyan quad
+    cmWall:       if (WhyNoWall(P) = wtxNone) and (gCursor.Tag1 <> Ord(cfmErase)) then
+                  begin
+                    RenderWireTile(P, icCyan); // Cyan quad
+                    if gTerrain.TileHasRoad(P) then
+                      RenderSpriteOnTile(P, TC_ENTRANCE); // It becomes a gate
+                  end
                   else
                     RenderSpriteOnTile(P, TC_BLOCK);       // Red X
     cmHouses:     RenderWireHousePlan(KMPointAdd(P, gCursor.DragOffset), TKMHouseType(gCursor.Tag1)); // Cyan quads and red Xs

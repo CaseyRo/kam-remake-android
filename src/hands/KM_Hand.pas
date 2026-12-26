@@ -1241,7 +1241,8 @@ begin
     if CanAddFieldPlan(aLoc, aFieldType) then
     begin
       if aMakeSound and not gGameParams.IsReplayOrSpectate
-        and (ID = gMySpectator.HandID) then
+        and (ID = gMySpectator.HandID)
+        and (aFieldType <> ftWall) then // TKMWallTool makes one sound for all the pieces that it plans at once
         gSoundPlayer.Play(sfxPlaceMarker);
       fConstructions.FieldworksList.AddField(aLoc, aFieldType);
       case aFieldType of
@@ -1401,7 +1402,8 @@ begin
   end;
 
   if aMakeSound and not gGameParams.IsReplayOrSpectate
-  and (ID = gMySpectator.HandID) then
+  and (ID = gMySpectator.HandID)
+  and (fieldType <> ftWall) then
     gSoundPlayer.Play(sfxClick);
 end;
 

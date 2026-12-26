@@ -301,12 +301,15 @@ static BOOL space_is_down(void) {
     [self sendMouse:TOUCH_MOVE button:0 at:p];
     return;
   }
-  // Space held: the pointer drags the map like a finger does (the engine pans on a one-finger drag)
+  // Space held: the pointer drags the map like two fingers do. With one finger the build tools draw, and the eraser tears down walls
   float x = p.x * _bufW / self.bounds.size.width, y = p.y * _bufH / self.bounds.size.height;
-  int action = _spacePanning ? TOUCH_MOVE : TOUCH_DOWN;
-  if (getenv("KAM_LOG_INPUT") && !_spacePanning) NSLog(@"KaMHost: pan starts at %.0f,%.0f", x, y);
+  BOOL starts = !_spacePanning;
+  if (getenv("KAM_LOG_INPUT") && starts) NSLog(@"KaMHost: pan starts at %.0f,%.0f", x, y);
   _spacePanning = _spaceUsedForPan = YES;
-  [self post:^{ kam_touch(action, 1, x, y, x, y); }];
+  [self post:^{
+    if (starts) kam_touch(TOUCH_DOWN, 1, x, y, x, y);
+    kam_touch(starts ? TOUCH_POINTER_DOWN : TOUCH_MOVE, 2, x, y, x + 100, y);
+  }];
 }
 
 - (void)scroll:(UIPanGestureRecognizer *)g {
