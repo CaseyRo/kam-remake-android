@@ -12,7 +12,7 @@ type
   private
     fOrderHouse: TKMHouse; // What we were sent against
     fHouse: TKMHouse; // What we attack: the same, or another piece of that wall
-    function IsAlongWall: Boolean;
+    function SpreadsAlongWall: Boolean;
     function FindPieceOfWall: Boolean;
   public
     constructor Create(aWarrior: TKMUnitWarrior; aHouse: TKMHouse);
@@ -81,7 +81,7 @@ end;
 
 // Along a straight wall there is only one tile from which a man can hit a piece. So the soldiers of a group spread over the pieces beside the one
 // they were sent against. Machines all shoot at the same piece
-function TKMTaskAttackHouse.IsAlongWall: Boolean;
+function TKMTaskAttackHouse.SpreadsAlongWall: Boolean;
 begin
   Result := (fOrderHouse.HouseType = htWall) and not TKMUnitWarrior(fUnit).IsRanged;
 end;
@@ -147,10 +147,10 @@ end;
 function TKMTaskAttackHouse.WalkShouldAbandon: Boolean;
 begin
   Result := fHouse.IsDestroyed;
-  if Result or not IsAlongWall then Exit;
+  if Result or not SpreadsAlongWall then Exit;
 
   if fOrderHouse.IsDestroyed then
-    // The job is done. Only who has broken more than half of another piece finishes it
+    // The job is done, but nobody leaves a piece that he has already broken by half
     Result := (fPhase <= 1) or (2 * fHouse.GetHealth >= fHouse.MaxHealth)
   else
     // On the way: somebody else is in front of the piece now
@@ -172,7 +172,7 @@ begin
   if WalkShouldAbandon then
   begin
     //If the house is destroyed drop the task
-    if not IsAlongWall or fOrderHouse.IsDestroyed then
+    if not SpreadsAlongWall or fOrderHouse.IsDestroyed then
     begin
       Result := trTaskDone;
       Exit;
@@ -180,7 +180,7 @@ begin
     fPhase := 0; //The wall goes on beside our piece
   end;
 
-  if (fPhase = 0) and IsAlongWall and not FindPieceOfWall then
+  if (fPhase = 0) and SpreadsAlongWall and not FindPieceOfWall then
   begin
     //Wait near the wall until a man or a piece falls there
     if fOrderHouse.GetDistance(fUnit.Position) > WALL_ATTACK_RADIUS + PUSHED_AWAY then

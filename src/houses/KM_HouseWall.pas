@@ -16,7 +16,7 @@ const
   WALL_DAMAGE_MELEE = 1;
   WALL_DAMAGE_SIEGE = 2;
 
-  WALL_ATTACK_RADIUS = 10; // Soldiers sent against one piece spread over those that are not farther away from it
+  WALL_ATTACK_RADIUS = 10; // Soldiers who are sent against one piece spread over all that are not farther away from it than this
 
   WALL_REPAIR_DELAY = 100; // Ticks after a hit in which nobody repairs. Otherwise one labourer mends faster than one catapult breaks
 
@@ -115,7 +115,8 @@ begin
 end;
 
 
-// All pieces of the owner that hang together side by side, beginning with this one: the whole wall, or only the whole gate, or what is near
+// All pieces of the owner that hang together side by side, beginning with this one: the whole wall, or only the whole gate.
+// With a distance only as far as that
 function TKMHouseWall.GetConnected(aOnlyGates: Boolean; aMaxDistance: Integer = 2 * MAX_MAP_SIZE): TKMHouseArray;
 
   procedure Add(const aLoc: TKMPoint);
