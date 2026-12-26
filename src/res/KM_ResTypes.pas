@@ -53,7 +53,8 @@ type
     htIronMine,        htIronSmithy,      htMarket,        htMetallurgists, htMill,
     htQuarry,          htSawmill,         htSchool,        htSiegeWorkshop, htStables,
     htStore,           htSwine,           htTannery,       htTownHall,      htWatchTower,
-    htWeaponSmithy,    htWeaponWorkshop,  htVineyard,      htWoodcutters
+    htWeaponSmithy,    htWeaponWorkshop,  htVineyard,      htWoodcutters,
+    htWall // One piece of a wall, or a gate. It is behind HOUSE_MAX: nothing that goes through all houses sees it
   );
 
   //* House type set

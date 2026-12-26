@@ -140,7 +140,7 @@ end;
 
 procedure TKMRenderGameAux.TileTerrainTileLock(const aRect: TKMRect);
 const
-  TILE_LOCK_STR: array[TKMTileLock] of string = ('', 'Fenced', 'Digged', 'House', 'FieldW', 'RoadW');
+  TILE_LOCK_STR: array[TKMTileLock] of string = ('', 'Fenced', 'Digged', 'House', 'FieldW', 'RoadW', 'Wall', 'Gate');
 var
   I, J: Integer;
 begin

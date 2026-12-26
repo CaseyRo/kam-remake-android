@@ -196,6 +196,7 @@ uses
   KM_HouseStore,
   KM_HouseSwineStable,
   KM_HouseTownHall,
+  KM_HouseWall,
   KM_HouseWoodcutters,
   KM_GameApp,
   KM_Log,

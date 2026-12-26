@@ -378,7 +378,7 @@ begin
       'htMetallurgists, htMill, htQuarry, htSawmill, htSchool, ' +
       'htSiegeWorkshop, htStables, htStore, htSwine, htTannery, ' +
       'htTownHall, htWatchTower, htWeaponSmithy, htWeaponWorkshop, htVineyard, ' +
-      'htWoodcutters)');
+      'htWoodcutters, htWall)');
     Sender.AddTypeS('TKMMissionDifficulty', '(mdNone, mdEasy3, mdEasy2, mdEasy1, mdNormal, ' +
       'mdHard1, mdHard2, mdHard3)');
     Sender.AddTypeS('TKMPoint', 'record ' +

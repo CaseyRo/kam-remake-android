@@ -13,6 +13,11 @@ const
 
   HOUSES_CNT = Integer(HOUSE_MAX) - Integer(HOUSE_MIN) + 1;
 
+  // Walls (htWall) are not in houses.dat. Their numbers are first values, see Docs/walls.md
+  WALL_STONE_COST = 2; // A road tile costs 1
+  WALL_HEALTH = 150;   // Houses have 50 per piece of material
+  WALL_SIGHT = 7;      // A gate only notices enemies on tiles that its owner sees
+
 type
   THouseAnim = array [TKMHouseActionType] of TKMAnimLoop;
 
@@ -120,7 +125,7 @@ type
   TKMResHouses = class
   private
     fCRC: Cardinal;
-    fItems: array [HOUSE_MIN..HOUSE_MAX] of TKMHouseSpec;
+    fItems: array [HOUSE_MIN..htWall] of TKMHouseSpec;
     //Swine&Horses, 5 beasts in each house, 3 ages for each beast
     fBeastAnim: array [1..2,1..5,1..3] of TKMAnimLoop;
     fMarketBeastAnim: array [1..3] of TKMAnimLoop;
@@ -206,7 +211,7 @@ const
     5,  2,  30, 16, 23,
     15, 1,  14, 24, 13,
     12, 17, 26, 19, 18,
-    3,  20, 29, 10);
+    3,  20, 29, 10, 31);
 
 
 implementation
@@ -231,7 +236,7 @@ type
 
 const
   // Remake stores additional house properties here. This looks like House.Dat, but hardcoded.
-  HOUSE_DAT_X: array [HOUSE_MIN..HOUSE_MAX] of THouseInfo = (
+  HOUSE_DAT_X: array [HOUSE_MIN..htWall] of THouseInfo = (
     ( //Armor smithy
     PlanYX:           ((0,0,0,0), (0,1,1,0), (1,1,1,1), (1,2,1,1));
     NeedsPlayerOrder: True;
@@ -550,6 +555,17 @@ const
     UnlockedByHouse:  htSchool;
     SnowSpriteId:     2057;
     GroundArea:       ((0,0,0,0), (0,0,0,0), (3,0,1,0), (4,2,1,0));
+    ),
+    ( //Wall
+    PlanYX:           ((0,0,0,0), (0,0,0,0), (0,0,0,0), (0,0,1,0)); //Not a 2: an entrance gets a road, which would make every wall a gate
+    NeedsPlayerOrder: False;
+    BuildIcon:        352;
+    TabletSpriteId:   0;
+    Input:            (wtNone,       wtNone,       wtNone,       wtNone);
+    Output:           (wtNone,       wtNone,       wtNone,       wtNone);
+    UnlockedByHouse:  htNone;
+    SnowSpriteId:     -1;
+    GroundArea:       ((0,0,0,0), (0,0,0,0), (0,0,0,0), (0,0,1,0));
     )
     );
 
@@ -577,7 +593,8 @@ const
     -1,         //htStore
     16,17,
     -1,         //htTownHall
-    18,19,20,21,22);
+    18,19,20,21,22,
+    -1);        //htWall
 
 
 { TKMHouseDatClass }
@@ -622,14 +639,20 @@ end;
 
 function TKMHouseSpec.GetHouseName: UnicodeString;
 begin
-  Result := gResTexts[fNameTextID];
+  if fHouseType = htWall then
+    Result := 'Wall' // The game's text files have no word for it
+  else
+    Result := gResTexts[fNameTextID];
 end;
 
 
-//MaxHealth is always a cost of construction * 50
+//MaxHealth is always a cost of construction * 50, except for walls
 function TKMHouseSpec.MaxHealth: Word;
 begin
-  Result := (fHouseDat.WoodCost + fHouseDat.StoneCost) * 50;
+  if fHouseType = htWall then
+    Result := WALL_HEALTH
+  else
+    Result := (fHouseDat.WoodCost + fHouseDat.StoneCost) * 50;
 end;
 
 
@@ -794,7 +817,7 @@ var
 begin
   inherited;
 
-  for H := HOUSE_MIN to HOUSE_MAX do
+  for H := HOUSE_MIN to htWall do
     fItems[H] := TKMHouseSpec.Create(H);
 
   fCRC := LoadHouseDat(ExeDir + 'data' + PathDelim + 'defines' + PathDelim + 'houses.dat');
@@ -858,6 +881,10 @@ begin
   fMarketBeastAnim[2].MoveX := MARKET_WARES_OFF_X;
   fMarketBeastAnim[2].MoveY := MARKET_WARES_OFF_Y;
 
+  fItems[htWall].fHouseDat.WorkerType := -1; //Nobody works in a wall
+  fItems[htWall].fHouseDat.StoneCost := WALL_STONE_COST;
+  fItems[htWall].fHouseDat.Sight := WALL_SIGHT;
+
   //ExportCSV(ExeDir+'Houses.csv');
 end;
 
@@ -866,7 +893,7 @@ destructor TKMResHouses.Destroy;
 var
   H: TKMHouseType;
 begin
-  for H := HOUSE_MIN to HOUSE_MAX do
+  for H := HOUSE_MIN to htWall do
     FreeAndNil(fItems[H]);
 
   inherited;

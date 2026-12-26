@@ -32,6 +32,8 @@ type
     fTopHill: Integer;
     fOnTopHillChanged: TSingleEvent;
 
+    fWallCount: Integer; //Pieces of wall and gates of all players. Not saved, counted again after loading
+
     fUnitPointersTemp: array [1..MAX_MAP_SIZE, 1..MAX_MAP_SIZE] of Pointer;
 
     function TileHasParameter(X, Y: Word; aCheckTileFunc: TBooleanWordFunc; aAllow2CornerTiles: Boolean = False;
@@ -53,6 +55,7 @@ type
     function TrySetTileObject(X, Y: Integer; aObject: Word; out aDiagonalChanged: Boolean; aUpdatePassability: Boolean = True): Boolean; overload;
 
     function HousesNearTile(X,Y: Word): Boolean;
+    function CanPlaceWall(X, Y: Word): Boolean;
 
     procedure SetTopHill(aValue: Integer);
     procedure UpdateTopHill; overload;
@@ -83,6 +86,7 @@ type
     procedure SetMainLand;
 
     procedure SetTileLock(const aLoc: TKMPoint; aTileLock: TKMTileLock);
+    procedure SetWallLock(const aLoc: TKMPoint; aTileLock: TKMTileLock);
     procedure UnlockTile(const aLoc: TKMPoint);
     procedure SetRoads(aList: TKMPointList; aOwner: TKMHandID; aUpdateWalkConnects: Boolean = True);
     procedure SetRoad(const aLoc: TKMPoint; aOwner: TKMHandID);
@@ -224,6 +228,7 @@ type
     function TileIsWineField(const X, Y: Word): Boolean; overload; inline;
     function TileIsWalkableRoad(const aLoc: TKMPoint): Boolean;
     function TileIsLocked(const aLoc: TKMPoint): Boolean;
+    function TileIsClear(const aLoc: TKMPoint): Boolean;
     function TileIsGoodToCutTree(const aLoc: TKMPoint): Boolean;
     function CanCutTreeAtVertex(const aWoodcutterPos, aTreeVertex: TKMPoint): Boolean;
 
@@ -257,6 +262,9 @@ type
 
     function TileHasRoad(const aLoc: TKMPoint): Boolean; overload; inline;
     function TileHasRoad(X,Y: Integer): Boolean; overload; inline;
+
+    property WallCount: Integer read fWallCount; //Everything that only matters when there are walls should ask for this first
+    function TileHasWall(X, Y: Integer): Boolean;
 
     function UnitsHitTest(X, Y: Integer): Pointer;
     function UnitsHitTestF(const aLoc: TKMPointF): Pointer;
@@ -1648,6 +1656,13 @@ begin
 end;
 
 
+//Is there a piece of wall or a gate on the tile, anybody's? The gates are those on a road
+function TKMTerrain.TileHasWall(X, Y: Integer): Boolean;
+begin
+  Result := (fWallCount > 0) and TileInMapCoords(X, Y) and (Land^[Y, X].TileLock in [tlWall, tlGate]);
+end;
+
+
 //Check if the tile is a corn field
 function TKMTerrain.TileIsCornField(const aLoc: TKMPoint): Boolean;
 begin
@@ -1783,6 +1798,13 @@ begin
     Result := False
   else
     Result := (U <> nil) and (U.Action.Locked);
+end;
+
+
+//Nobody is on the tile, on his way to it, or still leaving it. Only then it can be closed
+function TKMTerrain.TileIsClear(const aLoc: TKMPoint): Boolean;
+begin
+  Result := (Land^[aLoc.Y, aLoc.X].IsUnit = nil) and (UnitsHitTest(aLoc.X, aLoc.Y) = nil);
 end;
 
 
@@ -2185,6 +2207,20 @@ begin
 
   //Allowed TileLocks affect passability on this single tile
   UpdateWalkConnect([wcWalk, wcRoad, wcWork], R, False);
+end;
+
+
+//Close the tile with a wall or a shut gate (tlWall), open the gate (tlGate) or clear the tile (tlNone)
+procedure TKMTerrain.SetWallLock(const aLoc: TKMPoint; aTileLock: TKMTileLock);
+begin
+  Assert(aTileLock in [tlNone, tlWall, tlGate]);
+
+  Inc(fWallCount, Ord(aTileLock <> tlNone) - Ord(TileHasWall(aLoc.X, aLoc.Y)));
+  Land^[aLoc.Y, aLoc.X].TileLock := aTileLock;
+
+  //The lock of the building site, which was here before, also counted for the tiles around
+  UpdatePassability(KMRectGrow(KMRect(aLoc), 1));
+  UpdateWalkConnect([wcWalk, wcRoad, wcWork], KMRect(aLoc), False);
 end;
 
 
@@ -3084,6 +3120,13 @@ begin
             else        allowBuild := (tpBuild in Land^[P2.Y,P2.X].Passability);
           end;
 
+          //A wall in front of the entrance
+          if (HA[I,K] = 2) and TileHasWall(P2.X, P2.Y + 1) then
+          begin
+            MarkPoint(KMPointBelow(P2), TC_BLOCK);
+            allowBuild := False;
+          end;
+
           //Check surrounding tiles in +/- 1 range for other houses pressence
           if not allowBuild then
             for S := -1 to 1 do
@@ -3771,7 +3814,7 @@ begin
     AddPassability(tpOwn);
 
   //For all passability types other than CanAll, houses and fenced houses are excluded
-  if Land^[aLoc.Y,aLoc.X].TileLock in [tlNone, tlFenced, tlFieldWork, tlRoadWork] then
+  if Land^[aLoc.Y,aLoc.X].TileLock in [tlNone, tlFenced, tlFieldWork, tlRoadWork, tlGate] then
   begin
     if TileIsWalkable(aLoc)
       and not gMapElements[Land^[aLoc.Y,aLoc.X].Obj].AllBlocked
@@ -3841,7 +3884,7 @@ begin
   if TileIsWalkable(aLoc)
     and not gMapElements[Land^[aLoc.Y,aLoc.X].Obj].AllBlocked
     and CheckHeightPass(aLoc, hpWalking)
-    and (Land^[aLoc.Y,aLoc.X].TileLock <> tlHouse) then
+    and not (Land^[aLoc.Y,aLoc.X].TileLock in [tlHouse, tlWall]) then
     AddPassability(tpWorker);
 
   //Check all 4 corners ter kinds around vertice 
@@ -4629,6 +4672,30 @@ begin
   else
     toFlatten := nil;
 
+  //A wall is one tile, and without flattening: that could make the steep ground at its end walkable. On a road it is a gate, and the road stays
+  if aHouseType = htWall then
+  begin
+    if aHouseStage = hsNone then
+    begin
+      if not TileHasRoad(aLoc) then
+        SetHouseAreaOwner(aLoc, aHouseType, -1);
+      SetWallLock(aLoc, tlNone);
+    end
+    else
+    begin
+      SetHouseAreaOwner(aLoc, aHouseType, aOwner);
+      RemoveObject(aLoc);
+      if TileHasRoad(aLoc) then
+        SetWallLock(aLoc, tlGate)
+      else
+      begin
+        ResetDigState(aLoc);
+        SetWallLock(aLoc, tlWall);
+      end;
+    end;
+    Exit;
+  end;
+
   if aHouseStage = hsNone then
     SetHouseAreaOwner(aLoc, aHouseType, -1)
   else
@@ -4785,6 +4852,10 @@ begin
         htGoldMine: Result := Result and CanPlaceGoldMine(X, Y);
         else         Result := Result and (tpBuild in Land^[Y,X].Passability);
       end;
+
+      //Houses may stand right beside a wall, but not with their entrance in front of it
+      if HA[I,K] = 2 then
+        Result := Result and not TileHasWall(X, Y + 1);
     end;
 end;
 
@@ -4848,12 +4919,40 @@ begin
     if TileInMapCoords(TX+M, TY+L) and (Land^[TY+L, TX+M].TileLock in [tlFenced,tlDigged,tlHouse]) then
       Result := False;
 
+    //Neither on a wall nor with the entrance in front of it
+    Result := Result and not TileHasWall(TX, TY) and not ((HA[I,K] = 2) and TileHasWall(TX, TY + 1));
+
     //Check if there are units below placed BEFORE the house is added
     //Units added AFTER the house will be autoplaced around it
     Result := Result and (Land^[TY, TX].IsUnit = nil);
 
     if not Result then Exit;
   end;
+end;
+
+
+//Walls have to close every gap, so they may stand wherever somebody can walk. That is more than where roads and houses can be:
+//along rocks and shores roads are refused on more than half of the walkable tiles
+function TKMTerrain.CanPlaceWall(X, Y: Word): Boolean;
+
+  function InFrontOfEntrance: Boolean;
+  var
+    H: TKMHouse;
+  begin
+    //Most tiles have no house above, so do not search all houses for it
+    if (Y = 1) or not (Land^[Y-1, X].TileLock in [tlFenced, tlDigged, tlHouse]) then Exit(False);
+
+    H := gHands.HousesHitTest(X, Y - 1);
+    Result := (H <> nil) and (H.PointBelowEntrance = KMPoint(X, Y));
+  end;
+
+begin
+  Result := (tpWalk in Land^[Y, X].Passability)
+            and (Land^[Y, X].TileLock = tlNone)
+            and not TileIsCornField(X, Y)
+            and not TileIsWineField(X, Y)
+            and ((Land^[Y, X].Obj = OBJ_NONE) or gMapElements[Land^[Y, X].Obj].CanBeRemoved)
+            and not InFrontOfEntrance;
 end;
 
 
@@ -4866,6 +4965,7 @@ begin
     ftRoad:  Result := Result and (tpMakeRoads in Land^[aY, aX].Passability);
     ftCorn,
     ftWine:  Result := Result and TileGoodForField(aX, aY);
+    ftWall:  Result := Result and CanPlaceWall(aX, aY);
     else      Result := False;
   end;
 end;
@@ -4928,10 +5028,23 @@ end;
 
 
 procedure TKMTerrain.AddHouseRemainder(const aLoc: TKMPoint; aHouseType: TKMHouseType; aBuildState: TKMHouseBuildState);
+const
+  WALL_RUBBLE = 68; //The first of two heaps of stones
 var
   I, K: Integer;
   HA: TKMHouseArea;
 begin
+  //One heap where the piece of wall stood, chosen without a random number. A gate leaves its road
+  if aHouseType = htWall then
+  begin
+    Land^[aLoc.Y, aLoc.X].Obj := WALL_RUBBLE + (aLoc.X + aLoc.Y) mod 2;
+    if not TileHasRoad(aLoc) then
+      Land^[aLoc.Y, aLoc.X].TileOverlay := toDig3;
+    UpdatePassability(KMRectGrow(KMRect(aLoc), 1));
+    UpdateWalkConnect([wcWalk, wcRoad, wcWork], KMRectGrowTopLeft(KMRect(aLoc)), True); //Rubble objects block diagonals
+    Exit;
+  end;
+
   HA := gRes.Houses[aHouseType].BuildArea;
 
   if aBuildState in [hbsStone, hbsDone] then //only leave rubble if the construction was well underway (stone and above)
@@ -5316,6 +5429,8 @@ begin
       UpdateFences(KMPoint(J,I), False);
       LandExt[I,J].RenderLight := LandExt^[I,J].Light;
       LandExt[I,J].RenderHeight := Land[I,J].GetRenderHeight;
+      if Land^[I,J].TileLock in [tlWall, tlGate] then
+        Inc(fWallCount);
     end;
 
   fFinder := TKMTerrainFinder.Create;

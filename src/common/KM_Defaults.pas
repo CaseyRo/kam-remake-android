@@ -787,7 +787,8 @@ type
     ftRoad,
     ftCorn,
     ftWine,
-    ftInitWine //Reset rotation and set grapes ground, but without Grapes yet
+    ftInitWine, //Reset rotation and set grapes ground, but without Grapes yet
+    ftWall //Planned like a road, stands as a house (htWall)
   );
 
   TKMHouseStage = (
@@ -811,7 +812,10 @@ type
         tlHouse,    // -        -         -       -          X     X      -
         //Used by workers making roads/fields to prevent you from building over them
         tlFieldWork,// -        X         X       X          -     X      -
-        tlRoadWork  // -        X         X       X          -     X      -
+        tlRoadWork, // -        X         X       X          -     X      -
+        //One tile of its own, houses may stand right beside it
+        tlWall,     // -        -         -       X          -     -      -    also a shut gate
+        tlGate      // -        X         X       X          -     -      -    open gate
         );
 
   // Panel indexes on KM_FormMain.StatusBar

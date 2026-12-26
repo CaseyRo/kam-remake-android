@@ -245,7 +245,7 @@ type
     procedure SetNextDeliveryMode;
     procedure SetPrevDeliveryMode;
     procedure SetDeliveryModeInstantly(aValue: TKMDeliveryMode);
-    function AllowDeliveryModeChange: Boolean;
+    function AllowDeliveryModeChange: Boolean; virtual;
 
     procedure IssueResourceDepletedMsg;
     function GetResourceDepletedMessageId: Word;
@@ -324,7 +324,7 @@ type
     function ObjToString(const aSeparator: string = '|'): string; override;
 
     procedure IncAnimStep;
-    procedure UpdateState(aTick: Cardinal);
+    procedure UpdateState(aTick: Cardinal); virtual;
     procedure Paint; virtual;
   end;
 

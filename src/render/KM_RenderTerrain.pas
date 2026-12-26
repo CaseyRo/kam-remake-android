@@ -1451,7 +1451,7 @@ end;
 
 procedure TKMRenderTerrain.RenderMarkup(pX, pY: Word; aFieldType: TKMFieldType);
 const
-  MarkupTex: array [TKMFieldType] of Word = (0, 105, 107, 108, 0);
+  MarkupTex: array [TKMFieldType] of Word = (0, 105, 107, 108, 0, 461);
 var
   ID: Integer;
   UVa,UVb: TKMPointF;

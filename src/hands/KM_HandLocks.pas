@@ -92,6 +92,9 @@ begin
   Result := False;
   if (aType = htSiegeWorkshop) and not SiegeAllowed then Exit;
 
+  // Walls are there from the start wherever siege weapons are, and nowhere else. No mission or script can change that
+  if aType = htWall then Exit(IsSiegeMission);
+
   case fHandHouseLock[aType] of
     hlDefault: Result := fHouseUnlocked[aType];
     hlBlocked: Result := False;

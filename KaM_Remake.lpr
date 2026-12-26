@@ -193,6 +193,7 @@ uses
   KM_HouseSchool in 'src\houses\KM_HouseSchool.pas',
   KM_HouseSiegeWorkshop in 'src\houses\KM_HouseSiegeWorkshop.pas',
   KM_HouseTownHall in 'src\houses\KM_HouseTownHall.pas',
+  KM_HouseWall in 'src\houses\KM_HouseWall.pas',
   KM_HouseWoodcutters in 'src\houses\KM_HouseWoodcutters.pas',
 
   KM_Log in 'src\KM_Log.pas',

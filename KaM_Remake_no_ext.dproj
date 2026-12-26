@@ -326,6 +326,7 @@
         <DCCReference Include="src\houses\KM_HouseStore.pas"/>
         <DCCReference Include="src\houses\KM_HouseSwineStable.pas"/>
         <DCCReference Include="src\houses\KM_HouseTownHall.pas"/>
+        <DCCReference Include="src\houses\KM_HouseWall.pas"/>
         <DCCReference Include="src\houses\KM_HouseWoodcutters.pas"/>
         <DCCReference Include="src\KM_GameApp.pas"/>
         <DCCReference Include="src\KM_Log.pas"/>
