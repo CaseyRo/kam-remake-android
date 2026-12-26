@@ -40,6 +40,7 @@ First values, to be tuned after playing.
 | `WALL_DAMAGE_ARROW`, `_MELEE`, `_SIEGE` | 0, 1 and 2 times the damage to a house | `houses/KM_HouseWall.pas` |
 | `WALL_ATTACK_RADIUS` | 10 tiles, over which a group spreads | `houses/KM_HouseWall.pas` |
 | `WALL_REPAIR_DELAY` | 100 ticks after a hit without repair | `houses/KM_HouseWall.pas` |
+| `WALL_SIEGE_TIME` | 1200 ticks after a hit, or an enemy at a gate, in which no labourer goes through a gate for a repair | `houses/KM_HouseWall.pas` |
 
 ## Where it is available
 
@@ -177,11 +178,13 @@ one beside it loses 18 health until it falls. Bolts always hit. Own shots do the
 - **Repair** is that of every house, 5 health per blow and without stones: a piece with 1 health left is whole again after 34 seconds. But only one
   labourer works on a piece, and **nobody within 10 seconds after a hit** (`WALL_REPAIR_DELAY`, `LastHitTick`). A labourer mends faster than one
   catapult breaks, so he could hold a wall for ever. With labourers behind it a piece now falls as fast as without, also against a single man.
-- **He stands on the side of the wall that is nearer to a store** (`TKMHouseWall.FindRepairSpot`), because the gates may shut while he is at work. In a
-  corner, or beside a house, he stands at an angle to the piece. Only where he can't stand on that side he goes to the other one, and somebody who is
-  outside of a closed wall repairs it from there. He never stands in a gate, which could not shut then.
+- **Nobody gets locked out by a repair** (`TKMHouseWall.FindRepairSpot`). The labourer works from the side of the wall on which he is, that is every tile
+  to which he gets while all gates are shut. In a corner, or beside a house, he stands at an angle to the piece. Some pieces can only be reached from
+  the other side, for example behind a house or in the outer layer of a double wall. For those he goes out through a gate, but only when for 2 minutes
+  no piece of the player was hit and no enemy came near any of his gates (`WALL_SIEGE_TIME`). He comes back afterwards, or at once when an enemy comes.
+  He never works in a gate, because it could not shut then.
 - For a wall the usual rules did not work: labourers only took a repair when they could walk to the tile below the house, which is often the next piece
-  (`TKMRepairList.FindBestJob`, `TKMHandConstructions.GetBestWorker`), and stopped after 5 blows when there was no other tile to go to.
+  (`TKMRepairList.FindBestJob`, `TKMHandConstructions.GetBestWorkerForWall`), and stopped after 5 blows when there was no other tile to go to.
 
 ## Checks
 
@@ -198,8 +201,9 @@ length of the words, a replay, and lines at random.
 
 Attacks and repair (`android/pascal/KM_AndroidWallCombatTests.pas`): every kind of soldier, towers, own shots and scripts against one piece, the times
 above, groups at a long and a short wall, at a gate, inside and outside of a corner, beside other groups and together with archers, a gate that is hit
-while its switch goes on and off, a town that is repaired from inside, labourers against attackers, 19 saves of one siege, a replay, and two players
-who attack, repair and build at random. 160 men at a wall of 300 pieces take 0.2 ms more per tick, the slowest tick 8 ms (Mac with M4).
+while its switch goes on and off, a town that is repaired from inside, pieces that can only be repaired from outside, labourers against attackers,
+19 saves of one siege, a replay, two players who attack, repair and build at random, and the missions 11 to 20 with walls around every group. 160 men at
+a wall of 300 pieces take 0.2 ms more per tick, the slowest tick 8 ms (Mac with M4).
 
 More tests go into units of their own: `AddTest` in the initialization, and the name of the unit in `android/pascal/kamcore.lpr`.
 
