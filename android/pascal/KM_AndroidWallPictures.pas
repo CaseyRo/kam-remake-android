@@ -5,8 +5,9 @@ interface
 
 implementation
 uses
+  Math, SysUtils,
   KM_AndroidSelfTest, KM_AndroidWallTests, KM_Defaults, KM_Game, KM_GameApp, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall, KM_Points,
-  KM_ResTypes, KM_Terrain, KM_Units;
+  KM_RenderPool, KM_Resource, KM_ResSprites, KM_ResTilesetTypes, KM_ResTypes, KM_ResWallSprites, KM_Terrain, KM_Units;
 
 
 // Lays out walls from a drawing, one character for a tile:
@@ -222,7 +223,157 @@ begin
 end;
 
 
+// The ground is drawn in one go only when all tiles are on one texture. The pictures of walls are there too, behind the generated tiles, whose
+// numbers are in saved games
+procedure WallsTexture;
+var
+  I, transitions: Integer;
+  texture: Cardinal;
+  TK: TKMTerrainKind;
+  MK: TKMTileMaskKind;
+  MT: TKMTileMaskType;
+  MST: TKMTileMaskSubType;
+
+  procedure CheckSprite(aId: Integer);
+  begin
+    Check(gGFXData[rxTiles, aId].Tex.TexID = texture, 'sprite %d is on another texture', [aId]);
+  end;
+
+begin
+  Check(TKMResSprites.AllTilesOnOneAtlas, 'the tiles are not on one texture', []);
+  texture := gGFXData[rxTiles, 1].Tex.TexID;
+  Check(texture <> 0, 'no tiles', []);
+  for I := 1 to TILES_CNT do
+    CheckSprite(I);
+
+  transitions := 0;
+  for TK := Succ(tkCustom) to High(TKMTerrainKind) do
+    for MK := Succ(mkNone) to High(TKMTileMaskKind) do
+      for MT := Succ(tmtNone) to High(TKMTileMaskType) do
+        for MST := Low(TKMTileMaskSubType) to High(TKMTileMaskSubType) do
+          if gRes.Sprites.GenTerrainTransitions[TK, MK, MT, MST] <> 0 then
+          begin
+            transitions := Max(transitions, gRes.Sprites.GenTerrainTransitions[TK, MK, MT, MST] + 1);
+            CheckSprite(gRes.Sprites.GenTerrainTransitions[TK, MK, MT, MST] + 1);
+          end;
+  Check((transitions > TILES_CNT) and (transitions < gRes.Sprites.WallSprites), 'the walls start at %d, the last generated tile is %d',
+        [gRes.Sprites.WallSprites, transitions]);
+
+  for I := gRes.Sprites.WallSprites to gRes.Sprites.WallSprites + WALL_SPRITES_CNT - 1 do
+  begin
+    CheckSprite(I);
+    // Or the packer would put it before the tiles, which would then all be drawn a little differently
+    Check((gGFXData[rxTiles, I].PxWidth <= gGFXData[rxTiles, 1].PxWidth) and (gGFXData[rxTiles, I].PxHeight <= gGFXData[rxTiles, 1].PxHeight),
+          'sprite %d is larger than a tile', [I]);
+  end;
+  TestMeasure('%d tiles, generated ones up to %d and walls from %d on one texture of %dx%d pixels', [TILES_CNT, transitions, gRes.Sprites.WallSprites,
+              Round(gGFXData[rxTiles, 1].PxWidth / (gGFXData[rxTiles, 1].Tex.u2 - gGFXData[rxTiles, 1].Tex.u1)),
+              Round(gGFXData[rxTiles, 1].PxHeight / (gGFXData[rxTiles, 1].Tex.v2 - gGFXData[rxTiles, 1].Tex.v1))]);
+end;
+
+
+// Lines and staircases of every length up to 60, in all 25 positions of the pattern: there is always a flag, never far away, and never two side by side
+procedure WallsFlags;
+const
+  LENGTH_MAX = 60;
+  FARTHEST: array [0..3] of Integer = (5, 5, 7, 7);
+  KINDS: array [0..3] of string = ('eastwards', 'southwards', 'staircase to the south-east', 'staircase to the north-east');
+var
+  kind, pos, I, K, last, farthestFlag, flags: Integer;
+  P: array [1..LENGTH_MAX] of TKMPoint;
+begin
+  StartArena;
+  for kind := Low(KINDS) to High(KINDS) do
+  begin
+    farthestFlag := 0;
+    flags := 0;
+    for pos := 0 to 24 do
+    begin
+      for I := 1 to LENGTH_MAX do
+      begin
+        if I = 1 then
+          P[I] := KMPoint(1 + pos mod 5, IfThen(kind = 3, 40, 1) + pos div 5)
+        else
+        case kind of
+          0:  P[I] := KMPointRight(P[I-1]);
+          1:  P[I] := KMPointBelow(P[I-1]);
+        else
+          if Odd(I) then
+            P[I] := KMPointRight(P[I-1])
+          else
+          if kind = 2 then
+            P[I] := KMPointBelow(P[I-1])
+          else
+            P[I] := KMPointAbove(P[I-1]);
+        end;
+        if not gTerrain.TileInMapCoords(P[I]) then Break;
+        gTerrain.SetWallLock(P[I], tlWall);
+
+        // How far is it from each flag to the next one, and from the ends to a flag
+        last := 0;
+        for K := 1 to I do
+          if TKMRenderPool.HasWallFlag(P[K].X, P[K].Y) then
+          begin
+            Check((last = 0) or (K - last > 1), '%s from %s, %d pieces: two flags side by side at %s', [KINDS[kind], P[1].ToString, I, P[K].ToString]);
+            farthestFlag := Max(farthestFlag, K - Max(last, 1));
+            last := K;
+            Inc(flags);
+          end;
+        Check(last > 0, '%s from %s, %d pieces: no flag', [KINDS[kind], P[1].ToString, I]);
+        farthestFlag := Max(farthestFlag, I - last);
+      end;
+      for I := 1 to LENGTH_MAX do
+        if gTerrain.TileHasWall(P[I].X, P[I].Y) then
+          gTerrain.SetWallLock(P[I], tlNone);
+    end;
+    TestMeasure('%s: the next flag is at most %d pieces away', [KINDS[kind], farthestFlag]);
+    Check(farthestFlag <= FARTHEST[kind], 'should be %d', [FARTHEST[kind]]);
+  end;
+end;
+
+
+// Milliseconds for a picture of the map, without walls and with as many pieces as a player can have
+procedure WallsFrameTime;
+const
+  FRAMES = 500;
+  LEFT = 17;
+  TOP = 20;
+  PER_ROW = 30;
+  ROWS = 10; // ROWS * PER_ROW = WALLS_MAX
+
+  function TimePerFrame: Single;
+  var
+    I: Integer;
+    start: QWord;
+  begin
+    start := GetTickCount64;
+    for I := 1 to FRAMES do
+      gGameApp.Render;
+    Result := (GetTickCount64 - start) / FRAMES;
+  end;
+
+var
+  row, sprites: Integer;
+  before: Single;
+begin
+  StartArena;
+  gHands[0].FogOfWar.RevealEverything;
+  gGame.ActiveInterface.Viewport.Zoom := 0.8;
+  gGame.ActiveInterface.Viewport.Position := KMPointF(LEFT + PER_ROW / 2, TOP + ROWS);
+  PlayOn;
+  before := TimePerFrame;
+  sprites := gRenderPool.RenderList.DbgSpritesDrawn;
+  for row := 0 to ROWS - 1 do
+    AddWalls(0, LEFT, TOP + 2 * row, LEFT + PER_ROW - 1, TOP + 2 * row);
+  TestMeasure('%.2f ms for a picture without walls, %.2f ms with %d pieces and their flags', [before, TimePerFrame, WALLS_MAX]);
+  TestMeasure('%d sprites more', [gRenderPool.RenderList.DbgSpritesDrawn - sprites]);
+end;
+
+
 initialization
+  AddTest('walls pictures on one texture', WallsTexture);
+  AddTest('walls flags', WallsFlags);
+  AddTest('walls time for a picture', WallsFrameTime);
   AddTest('scene wall pieces', ScenePieces);
   AddTest('scene wall town', SceneTown);
   AddTest('scene wall castle', SceneCastle);
