@@ -310,6 +310,55 @@ begin
 end;
 
 
+// The target is so close behind the wall that archers and machines stop right behind the breach. The soldiers go in before them
+procedure ComputerBreach;
+const
+  WALL_X = 40;
+  MAX_TICKS = 3000;
+  MAX_TICKS_IN = 600;
+  ARMY: array [0..3] of TKMUnitType = (utSwordFighter, utPikeman, utCrossbowman, utCatapult);
+var
+  I, pieces, first, men: Integer;
+  store: TKMHouse;
+  groups: array [0..3] of TKMUnitGroup;
+
+  // Swords and pikes that are still before the wall
+  function CountOutside: Integer;
+  var
+    G, K: Integer;
+  begin
+    Result := 0;
+    for G := 0 to 1 do
+      for K := 0 to groups[G].Count - 1 do
+        Inc(Result, Ord(groups[G].Members[K].Position.X <= WALL_X));
+  end;
+
+begin
+  StartWar;
+  AddBarrier(0, WALL_X, [MID_Y]);
+  pieces := gTerrain.WallCount;
+  store := gHands[0].AddHouse(htStore, WALL_X + 13, MID_Y - 1, False);
+  for I := 0 to High(ARMY) do
+    groups[I] := gHands[COMPUTER].AddUnitGroup(ARMY[I], KMPoint(18, MID_Y - 3 + 3 * I), dirE, 6, IfThen(ARMY[I] = utCatapult, 2, 12)).GetPointer;
+  PlayOn;
+  for I := 0 to High(ARMY) do
+    groups[I].OrderAttackHouse(store, True);
+  men := CountOutside;
+  while gTerrain.WallCount = pieces do
+  begin
+    Check(Tick < MAX_TICKS, 'the wall still stands', []);
+    PlayOn;
+  end;
+  first := Tick;
+  while CountOutside > 0 do
+  begin
+    Check(Tick - first < MAX_TICKS_IN, '%d of %d soldiers are still outside %d ticks after the breach', [CountOutside, men, Tick - first]);
+    PlayOn;
+  end;
+  TestMeasure('breach after %d ticks, all %d soldiers are in %d later', [first, men, Tick - first]);
+end;
+
+
 // A computer player's town behind a wall, with one gate in the middle. A rider of the first player close to it keeps it shut.
 // He stands between rocks, so that the soldiers who come out don't stop to fight him. The way to him is open after FreeRider
 const
@@ -1014,6 +1063,7 @@ initialization
   AddTest('walls computer detour', ComputerDetour);
   AddTest('walls computer at gates', ComputerAtGates);
   AddTest('walls computer army', ComputerArmy);
+  AddTest('walls computer breach', ComputerBreach);
   AddTest('walls computer sally', ComputerSally);
   AddTest('walls computer gate of an ally', ComputerAllyGate);
   AddTest('walls computer speed', ComputerSpeed);

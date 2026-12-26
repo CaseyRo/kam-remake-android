@@ -90,6 +90,7 @@ type
     procedure SetObstacle(aObstacle: TKMHouse; const aSpot: TKMPoint);
     function FindWallToAttack(aMember: TKMUnitWarrior; const aLoc: TKMPoint): TKMHouse;
     function GetSoldiersObstacle: TKMHouse;
+    function LetsSoldiersPass: Boolean;
     function FindObstacle(aMember: TKMUnitWarrior): Boolean;
     function IsObstacleGone: Boolean;
     procedure DealWithObstacle(aIsNew: Boolean);
@@ -1182,6 +1183,27 @@ begin
 end;
 
 
+//Archers and machines stop where they can shoot, often right behind the breach. Then nobody gets through it any more, so the soldiers go in before them
+function TKMUnitGroup.LetsSoldiersPass: Boolean;
+var
+  I, K: Integer;
+  G: TKMUnitGroup;
+begin
+  Result := False;
+  if not IsAtObstacle or not IsRanged or IsAllyTo(fObstacle) then Exit;
+
+  for I := 0 to gHands[Owner].UnitGroups.Count - 1 do
+  begin
+    G := gHands[Owner].UnitGroups[I];
+    if G.IsDead or G.IsRanged or not G.IsOnAttack then Continue;
+
+    for K := 0 to G.Count - 1 do
+      if KMLength(G.Members[K].Position, fObstacleSpot) <= OBSTACLE_WAIT_RADIUS then
+        Exit(True);
+  end;
+end;
+
+
 //Looks for the first wall on the way of aMember to the target. Returns False if there is none, and if it's not our turn to look
 function TKMUnitGroup.FindObstacle(aMember: TKMUnitWarrior): Boolean;
 var
@@ -1370,6 +1392,8 @@ begin
     end;
 
   wall := GetSoldiersObstacle;
+  if (cutOff = nil) and (wall = nil) and LetsSoldiersPass then Exit(True);
+
   isNew := not IsAtObstacle or IsObstacleGone;
 
   if isNew then
