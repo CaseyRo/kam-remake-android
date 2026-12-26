@@ -11,6 +11,11 @@ const
   GATE_GUARD_RADIUS = 5;  // An enemy soldier this close shuts the gate
   GATE_OPEN_DELAY = 30;   // Ticks from when the last one was seen until the gate opens again, so that it does not flicker
 
+  // Damage to a wall, in times of what the same blow or shot does to any other house
+  WALL_DAMAGE_ARROW = 0;  // Also bolts and sling stones. Nine archers would break a wall faster than a catapult
+  WALL_DAMAGE_MELEE = 1;
+  WALL_DAMAGE_SIEGE = 2;
+
 type
   // One piece of a wall. For what can happen to it on the map it is a house: of one tile, without entrance, worker and wares.
   // On a road it is a gate: a road like any other while it is open, a wall while it is shut
@@ -35,6 +40,9 @@ type
     function AllowDeliveryModeChange: Boolean; override;
     function GetConnected(aOnlyGates: Boolean): TKMHouseArray;
 
+    class function DamageFactor(aAttacker: TKMUnitType): Integer; static;
+    procedure AddDamage(aAmount: Word; aAttacker: TObject; aIsEditor: Boolean = False); override;
+
     // Nobody repairs a wall for a while after it was hit
     property LastHitTick: Cardinal read fLastHitTick write fLastHitTick;
     // Until then the gate of a computer player stays open for his own soldiers, as if no enemy were near
@@ -47,7 +55,7 @@ type
 
 implementation
 uses
-  KM_HandsCollection, KM_Points, KM_RenderPool, KM_Terrain, KM_UnitWarrior;
+  KM_GameParams, KM_HandsCollection, KM_Points, KM_RenderPool, KM_Resource, KM_ResUnits, KM_Terrain, KM_Units, KM_UnitWarrior;
 
 
 { TKMHouseWall }
@@ -129,6 +137,33 @@ begin
     Add(P.X - 1, P.Y);
     Inc(I);
   end;
+end;
+
+
+// How strong somebody is against a wall, compared with other houses. 0 means that he can't do anything
+class function TKMHouseWall.DamageFactor(aAttacker: TKMUnitType): Integer;
+begin
+  if aAttacker in UNITS_SIEGE then
+    Result := WALL_DAMAGE_SIEGE
+  else
+  if gRes.Units[aAttacker].FightType = ftRanged then
+    Result := WALL_DAMAGE_ARROW
+  else
+    Result := WALL_DAMAGE_MELEE;
+end;
+
+
+procedure TKMHouseWall.AddDamage(aAmount: Word; aAttacker: TObject; aIsEditor: Boolean = False);
+begin
+  // Scripts have no attacker, they do as much damage as they say
+  if aAttacker <> nil then
+    aAmount := aAmount * DamageFactor(TKMUnit(aAttacker).UnitType);
+
+  if aAmount = 0 then Exit; // No alarm either
+
+  fLastHitTick := gGameParams.Tick;
+
+  inherited AddDamage(aAmount, aAttacker, aIsEditor);
 end;
 
 

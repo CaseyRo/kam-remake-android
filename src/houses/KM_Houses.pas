@@ -281,7 +281,7 @@ type
     procedure IncBuildingProgress;
 
     function MaxHealth: Word;
-    procedure AddDamage(aAmount: Word; aAttacker: TObject; aIsEditor: Boolean = False);
+    procedure AddDamage(aAmount: Word; aAttacker: TObject; aIsEditor: Boolean = False); virtual;
     procedure AddRepair(aAmount: Word = 5);
     procedure UpdateDamage;
 
