@@ -411,9 +411,9 @@ begin
       'utRecruit, utMilitia, utAxeFighter, utSwordFighter, utBowman, ' +
       'utCrossbowman, utLanceCarrier, utPikeman, utScout, utKnight, ' +
       'utBarbarian, utRebel, utRogue, utWarrior, utVagabond, ' +
-      'utCatapult, utBallista, ' +
       'utWolf, utFish, utWatersnake, utSeastar, utCrab, ' +
-      'utWaterflower, utWaterleaf, utDuck)');
+      'utWaterflower, utWaterleaf, utDuck, ' +
+      'utCatapult, utBallista)'); // Not the order of the game, see UnitTypeFromScript
     Sender.AddTypeS('TKMWareType', '(wtNone, wtTrunk, wtStone, wtTimber, wtIronOre, ' +
       'wtGoldOre, wtCoal, wtIron, wtGold, wtWine, ' +
       'wtCorn, wtBread, wtFlour, wtLeather, wtSausage, ' +

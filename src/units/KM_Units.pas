@@ -1908,7 +1908,10 @@ end;
 
 
 procedure TKMUnit.SetActionWalkFromHouse(aHouse: TKMHouse; aDistance: Single; aActionType: TKMUnitActionType = uaWalk);
+const
+  TEST_DEPTH = 255; // 7 tiles around
 var
+  I: Integer;
   dir: TKMDirection;
   loc, best: TKMPoint;
 begin
@@ -1925,6 +1928,19 @@ begin
       if CanStepTo(loc.X, loc.Y, tpWalk) and (aHouse.GetDistance(loc) > aHouse.GetDistance(best)) then
         best := loc;
     end;
+
+    // In a gap next to another house no step leads away from this one. Go to the closest free tile that is far enough then
+    if best = fPositionRound then
+      for I := 1 to TEST_DEPTH do
+      begin
+        loc := GetPositionFromIndex(fPositionRound, I);
+        if ((best = fPositionRound) or (KMLengthSqr(loc, fPositionRound) < KMLengthSqr(best, fPositionRound)))
+        and gTerrain.TileInMapCoords(loc)
+        and (aHouse.GetDistance(loc) >= aDistance)
+        and not gTerrain.HasUnit(loc)
+        and CanWalkTo(loc, 0) then
+          best := loc;
+      end;
 
     if best <> fPositionRound then
     begin

@@ -1549,10 +1549,11 @@ var
   H: TKMHouse;
 begin
   if fDragingObject then
-  begin
     DragHouseModeEnd;
+
+  // Also when nothing was dragged. The next MouseMove would do it, but not get to the controls. After a tap with a finger it is the only one
+  if fDragObjectReady then
     ResetDragObject;
-  end;
 
   if fMyControls.CtrlOver <> nil then
   begin

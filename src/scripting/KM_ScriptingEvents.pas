@@ -948,6 +948,7 @@ begin
     if MethodAssigned(evtGroupBeforeOrderSplit) then
     begin
       fIDCache.CacheGroup(aGroup, aGroup.UID); //Improves cache efficiency since aGroup will probably be accessed soon
+      aNewType := UnitTypeToScript(aNewType);
       for I := Low(fEventHandlers[evtGroupBeforeOrderSplit]) to High(fEventHandlers[evtGroupBeforeOrderSplit]) do
       begin
         handler := fEventHandlers[evtGroupBeforeOrderSplit][I].Handler;
@@ -958,6 +959,7 @@ begin
             HandleScriptProcCallError('script event handler ''' + fEventHandlers[evtGroupBeforeOrderSplit][I].ProcName + '''');
           end;
       end;
+      aNewType := UnitTypeFromScript(aNewType);
     end;
   finally
     {$IFDEF DBG_PERFLOG}
@@ -1059,7 +1061,7 @@ end;
 procedure TKMScriptEvents.ProcUnitAfterDiedEx(aUnitType: TKMUnitType; aOwner: TKMHandID; aX, aY: Integer);
 begin
   if MethodAssigned(evtUnitAfterDiedEx) then
-    CallEventHandlers(evtUnitAfterDiedEx, [Ord(aUnitType), aOwner, aX, aY]);
+    CallEventHandlers(evtUnitAfterDiedEx, [Ord(UnitTypeToScript(aUnitType)), aOwner, aX, aY]);
 end;
 
 

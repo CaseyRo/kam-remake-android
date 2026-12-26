@@ -274,7 +274,7 @@ begin
         Label_DepletedMsg.Hide;
       end;
 
-      PercentBar_SiegeWork := TKMPercentBar.Create(Panel_House_Common, 0, 0, TB_WIDTH, 20);
+      PercentBar_SiegeWork := TKMPercentBar.Create(Panel_House_Common, 0, 0, TB_WIDTH, 20, fntGrey);
 
   Create_HouseMarket;
   Create_HouseStore;
