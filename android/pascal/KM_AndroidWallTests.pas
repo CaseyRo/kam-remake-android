@@ -537,6 +537,55 @@ begin
 end;
 
 
+// Idle people stand on every tile around the labourer when he is done. They never go away by themselves, he has to push somebody aside
+procedure WallsCrowd;
+
+  // Returns after how many ticks the piece stands
+  function BuildInCrowd(const aLoc: TKMPoint; aCrowd: TKMUnitType): Integer;
+  const
+    MAX_TICKS = 100;
+  var
+    start, people: Integer;
+    dir: TKMDirection;
+    P: TKMPoint;
+  begin
+    StartArena;
+    AddTown(WALL_STONE_COST, 1, 1);
+    PlanWalls(aLoc.X, aLoc.Y, aLoc.X, aLoc.Y);
+    while StoneCount > 0 do
+    begin
+      Check(Tick < 2000, 'the labourer at %s gets no stones', [aLoc.ToString]);
+      PlayOn;
+    end;
+    for dir := dirN to dirNW do
+    begin
+      P := KMGetPointInDir(aLoc, dir);
+      if aCrowd in [WARRIOR_MIN .. WARRIOR_MAX] then
+        gHands[0].AddUnitGroup(aCrowd, P, dirS, 1, 1)
+      else
+        gHands[0].AddUnit(aCrowd, P);
+      Check(gTerrain.HasUnit(P), 'nobody at %s', [P.ToString]);
+    end;
+    people := gHands[0].Units.Count;
+
+    start := Tick;
+    while gHands[0].Stats.GetHouseQty(htWall) = 0 do
+    begin
+      Check(Tick - start < MAX_TICKS, 'the labourer at %s can not get out between people of the type %d', [aLoc.ToString, Ord(aCrowd)]);
+      PlayOn;
+    end;
+    Result := Tick - start;
+    PlayOn(100);
+    Check(gHands[0].Units.Count = people, 'somebody died at %s', [aLoc.ToString]);
+  end;
+
+begin
+  TestMeasure('the wall stands %d ticks after the last stone among labourers and %d among soldiers, the gate after %d and %d',
+              [BuildInCrowd(KMPoint(24, 25), utBuilder), BuildInCrowd(KMPoint(24, 25), utMilitia),
+               BuildInCrowd(KMPoint(24, ROAD_Y), utBuilder), BuildInCrowd(KMPoint(24, ROAD_Y), utMilitia)]);
+end;
+
+
 // Plans, building sites and walls count together, and one more is refused
 procedure WallsLimit;
 const
@@ -1032,6 +1081,7 @@ initialization
   AddTest('walls ring', WallsRing);
   AddTest('walls map edge', WallsMapEdge);
   AddTest('walls somebody on the tile', WallsOccupiedTile);
+  AddTest('walls crowd', WallsCrowd);
   AddTest('walls limit', WallsLimit);
   AddTest('walls where', WallsWhere);
   AddTest('walls save and load', WallsSaveLoad);

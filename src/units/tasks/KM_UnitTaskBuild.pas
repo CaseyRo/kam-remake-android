@@ -692,18 +692,31 @@ const
     Result := (distance > WATCHTOWER_RANGE_MAX) or (distance >= gHands.DistanceToEnemyTowers(fLoc, fUnit.Owner));
   end;
 
+  // Who has nothing to do stands there for ever, but makes room when somebody walks to his tile
+  function IsTakenByIdler(const aLoc: TKMPoint): Boolean;
+  var
+    U: TKMUnit;
+  begin
+    if not gTerrain.CheckPassability(aLoc, tpWalk) or not gTerrain.CanWalkDiagonally(fLoc, aLoc.X, aLoc.Y) then Exit(False);
+
+    U := gTerrain.UnitsHitTest(aLoc.X, aLoc.Y);
+    Result := (U <> nil) and U.IsIdle;
+  end;
+
 var
   dir: TKMDirection;
   loc: TKMPoint;
   cost, bestCost: Integer;
+  isTaken: Boolean;
 begin
   bestCost := MaxInt;
   for dir := dirN to dirNW do
   begin
     loc := KMGetPointInDir(fLoc, dir);
-    if not fUnit.CanStepTo(loc.X, loc.Y, tpWalk) then Continue;
+    isTaken := IsTakenByIdler(loc);
+    if not isTaken and not fUnit.CanStepTo(loc.X, loc.Y, tpWalk) then Continue;
 
-    cost := DistanceToStore(loc) + 4 * NO_WAY * Ord(not IsAwayFromTowers(loc));
+    cost := DistanceToStore(loc) + 4 * NO_WAY * Ord(not IsAwayFromTowers(loc)) + NO_WAY div 4 * Ord(isTaken);
     // Better not in a gate and not where the next piece is being built
     if gTerrain.Land^[loc.Y, loc.X].TileLock <> tlNone then
       Inc(cost, NO_WAY div 2);
@@ -782,7 +795,7 @@ begin
             fUnit.SetActionWalkToSpot(spot)
           else
           begin
-            fUnit.SetActionLockedStay(10, uaWalk); // All tiles around are taken at the moment
+            fUnit.SetActionLockedStay(10, uaWalk); // Everybody around is busy at the moment
             Exit;
           end;
         end;
