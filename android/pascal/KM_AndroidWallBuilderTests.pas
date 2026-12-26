@@ -10,7 +10,7 @@ uses
   Math, StrUtils, SysUtils, TypInfo,
   KM_AndroidSelfTest, KM_AndroidWallTests, KM_CommonUtils, KM_Defaults, KM_Game, KM_GameApp, KM_GameInputProcess, KM_GameTypes, KM_Hand,
   KM_HandConstructions, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall, KM_Points, KM_ResHouses, KM_ResMapElements, KM_ResTypes,
-  KM_Resource, KM_Terrain, KM_Units, KM_UnitTaskBuild, KM_UnitWarrior,
+  KM_Resource, KM_Terrain, KM_UnitGroup, KM_Units, KM_UnitTaskBuild, KM_UnitWarrior,
   KMAndroidLog;
 
 
@@ -750,9 +750,11 @@ begin
   PlayOn(100);
   Check(U.Thought <> thHome, 'he can get home and thinks of it', []);
 
-  // Not with an enemy before the gap. The soldier can't get to anybody
+  // Not with an enemy before the gap. He comes when the labourer has begun, and does nothing
   SetUp(1, U);
   U.SetActionLockedStay(100000, uaWalk);
+  while gTerrain.Land^[GAP.Y, GAP.X].TileLock <> tlFieldWork do
+    PlayOn;
   soldier := gHands[1].AddUnitGroup(utMilitia, KMPoint(GAP.X + 4, GAP.Y), dirE, 1, 1).FlagBearer;
   soldier.SetActionLockedStay(100000, uaWalk);
   enemy := WaitForGap;
@@ -768,6 +770,53 @@ begin
 end;
 
 
+// Nobody begins a piece with an enemy near. Who is killed there takes the plan with him, or all labourers would die there one after the other.
+// But when he starves somebody else goes on
+procedure WallBuildersEnemy;
+const
+  LOC: TKMPoint = (X: 26; Y: 26);
+var
+  I: Integer;
+  labourer: TKMUnit;
+  enemy: TKMUnitGroup;
+
+  procedure WaitForLabourer;
+  begin
+    while not ((labourer.Task is TKMTaskBuildWall) and (labourer.Task.Phase >= 4)) do
+    begin
+      Check(Tick < 5000, 'he does not begin', []);
+      PlayOn;
+    end;
+  end;
+
+begin
+  StartArena;
+  AddTown(20, 0, 2);
+  labourer := gHands[0].AddUnit(utBuilder, KMPoint(18, 23));
+  enemy := AddSoldier(1, LOC.X + 3, LOC.Y + 3);
+  enemy.FlagBearer.SetActionLockedStay(100000, uaWalk);
+  PlanWalls(LOC.X, LOC.Y, LOC.X, LOC.Y);
+  for I := 1 to 600 do
+  begin
+    PlayOn;
+    Check(labourer.IsIdle, 'he goes there with an enemy near', []);
+  end;
+  enemy.KillGroup;
+  WaitForLabourer;
+
+  labourer.Condition := 1;
+  PlayOn(30);
+  Check(labourer.IsDeadOrDying and (gHands[0].GetWallCount = 1), 'the plan is gone with somebody who starved', []);
+  labourer := gHands[0].AddUnit(utBuilder, KMPoint(18, 23));
+  WaitForLabourer;
+
+  labourer.Kill(1, True, False);
+  PlayOn(30);
+  Check(labourer.IsDeadOrDying and (gHands[0].GetWallCount = 0), 'the plan is still there after an enemy killed the labourer', []);
+  TestMeasure('waits while an enemy is near, goes on after somebody starved, and not after he was killed', []);
+end;
+
+
 initialization
   AddTest('walls builders ring', WallBuildersRing);
   AddTest('walls builders towns', WallBuildersTowns);
@@ -779,6 +828,7 @@ initialization
   AddTest('walls builders entrance', WallBuildersEntrance);
   AddTest('walls builders tower', WallBuildersTower);
   AddTest('walls builders shut out', WallBuildersShutOut);
+  AddTest('walls builders enemy', WallBuildersEnemy);
 
 
 end.

@@ -628,11 +628,11 @@ begin
 
   // Not finished. While the game exits some of the hands are gone, and CanAddField looks for the houses of all of them
   if (fUnit <> nil) and (fBuildID <> -1) and (gGame <> nil) and not gGame.IsExiting then
-    if gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWall) then
+    if gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWall) and (fUnit.KilledBy = HAND_NONE) then
       // Allow other workers to take this task
       gHands[fUnit.Owner].Constructions.FieldworksList.ReOpenField(fBuildID)
     else
-      // This plan is not valid anymore
+      // This plan is not valid anymore, or it would cost the life of one labourer after the other
       CancelThePlan;
 
   inherited;
@@ -1024,7 +1024,8 @@ begin
           OutOfWay := gTerrain.GetOutOfTheWay(fUnit, KMPOINT_ZERO, tpWalk);
           //GetOutOfTheWay can return the input position (GetPosition in this case) if no others are possible
           if KMSamePoint(OutOfWay, KMPOINT_ZERO) or KMSamePoint(OutOfWay, Position)
-          or (gTerrain.WallCount > 0) then //When the house closes a gap in a wall only one side is the right one
+          //When the house closes a gap in a wall the side of its entrance is the right one
+          or ((gTerrain.WallCount > 0) and not IsOnSide(GetSideOfWalls(fHouse.PointBelowEntrance), OutOfWay)) then
             OutOfWay := fHouse.PointBelowEntrance; //Don't get stuck in corners
           SetActionWalkToSpot(OutOfWay);
           fHouseNeedsWorker := False; //House construction no longer needs the worker to continue

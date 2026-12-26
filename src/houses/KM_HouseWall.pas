@@ -65,10 +65,8 @@ type
 
 
   // The ways from everywhere to the stores of a player, as they will be when every piece of wall stands at which somebody is at work now.
-  // They lead over a piece that is only planned when there is no other way. So they tell
-  // - where a labourer has to stand to be on the right side of the wall when it is finished
-  // - which pieces have to wait, because the only way to other work, or to a labourer, leads over them
-  // - who would be shut out
+  // They lead over a piece that is only planned when there is no other way. So they tell who would be shut out, where a labourer has to stand
+  // to be on the right side of the wall when it is finished, and which pieces have to wait because the way to other work leads over them
   TKMWaysHome = class
   private
     fTiles: array of record
@@ -77,16 +75,17 @@ type
       Pieces: Integer;   // How many unfinished pieces are on the way, this tile included
       IsPiece: Boolean;  // Planned or being built, also a gate
       IsClosed: Boolean; // Being built. A gate stays open
-      IsNeeded: Boolean; // On the way of somebody who builds, or will build
+      IsNeeded: Boolean; // On the way of somebody who builds or will build
       IsTaken: Boolean;  // Here stands a labourer who builds a piece
     end;
-    procedure Need(aTile: Integer);
+    procedure MarkNeeded(aTile: Integer);
     function IsOpen(aTile: Integer): Boolean;
   public
     constructor Create(aHand: TKMHandID);
     function HasWay(const aLoc: TKMPoint): Boolean;
+    procedure AddPlanned(const aPiece: TKMPoint);
+    procedure AddBegun(const aPiece, aSpot: TKMPoint);
     function CanBegin(const aPiece: TKMPoint; out aSpot: TKMPoint): Boolean;
-    procedure SetBegun(const aPiece, aSpot: TKMPoint);
   end;
 
 
@@ -97,8 +96,7 @@ function IsEnemyNear(const aLoc: TKMPoint; aHand: TKMHandID): Boolean;
 
 implementation
 uses
-  KM_GameParams, KM_HandConstructions, KM_HandsCollection, KM_RenderPool, KM_Resource, KM_ResTypes, KM_ResUnits, KM_Terrain, KM_UnitTaskBuild,
-  KM_UnitWarrior;
+  KM_GameParams, KM_HandConstructions, KM_HandsCollection, KM_RenderPool, KM_Resource, KM_ResTypes, KM_ResUnits, KM_Terrain, KM_UnitWarrior;
 
 const
   SIDES: array [0..3] of TKMDirection = (dirN, dirE, dirS, dirW);
@@ -557,17 +555,10 @@ begin
       Add(crossings[I]);
     crossingCount := 0;
   until first = tileCount;
-
-  for I := 0 to fieldworks.Count - 1 do
-    if fieldworks.Fields[I].FieldType = ftWall then
-      if fieldworks.Fields[I].JobStatus = jsTaken then
-        SetBegun(fieldworks.Fields[I].Loc, TKMTaskBuildWall(fieldworks.Fields[I].Worker.Task).Spot)
-      else
-        Need(fTiles[TileIndex(fieldworks.Fields[I].Loc)].Next);
 end;
 
 
-procedure TKMWaysHome.Need(aTile: Integer);
+procedure TKMWaysHome.MarkNeeded(aTile: Integer);
 begin
   while (aTile > 0) and not fTiles[aTile].IsNeeded do
   begin
@@ -589,6 +580,22 @@ end;
 function TKMWaysHome.HasWay(const aLoc: TKMPoint): Boolean;
 begin
   Result := fTiles[TileIndex(aLoc)].Order > 0;
+end;
+
+
+// Somebody has to get to this piece later
+procedure TKMWaysHome.AddPlanned(const aPiece: TKMPoint);
+begin
+  MarkNeeded(fTiles[TileIndex(aPiece)].Next);
+end;
+
+
+// Somebody stands there and builds this piece, and has to get home when it is finished
+procedure TKMWaysHome.AddBegun(const aPiece, aSpot: TKMPoint);
+begin
+  fTiles[TileIndex(aPiece)].IsClosed := not gTerrain.TileHasRoad(aPiece);
+  fTiles[TileIndex(aSpot)].IsTaken := True;
+  MarkNeeded(TileIndex(aSpot));
 end;
 
 
@@ -623,14 +630,6 @@ begin
       end;
     end;
   Result := bestBid < MaxInt;
-end;
-
-
-procedure TKMWaysHome.SetBegun(const aPiece, aSpot: TKMPoint);
-begin
-  fTiles[TileIndex(aPiece)].IsClosed := not gTerrain.TileHasRoad(aPiece);
-  fTiles[TileIndex(aSpot)].IsTaken := True;
-  Need(TileIndex(aSpot));
 end;
 
 

@@ -128,9 +128,9 @@ type
     property Fields: TKMFieldPlanArray read fFields;
 
     //Game events
-    function IsOpen(aIndex: Integer): Boolean; //Can somebody take the job? Not for walls, see TKMHandConstructions.AssignWalls
+    function IsOpen(aIndex: Integer; aIsWall: Boolean = False): Boolean; //Can somebody take the job? Walls come last, see TKMHandConstructions.AssignWalls
     function BestBid(aWorker: TKMUnitWorker): Integer; //Calculate best bid for a given worker
-    function GetAvailableJobsCount:Integer;
+    function GetAvailableJobsCount(aWalls: Boolean = False): Integer;
     procedure GiveTask(aIndex: Integer; aWorker: TKMUnitWorker); //Assign worker to a field
     procedure ReOpenField(aIndex: Integer); //Worker has died while walking to the Field, allow other worker to take the task
     procedure CloseField(aIndex: Integer); //Worker has finished the task
@@ -391,9 +391,9 @@ end;
 
 
 { TKMFieldworksList }
-function TKMFieldworksList.IsOpen(aIndex: Integer): Boolean;
+function TKMFieldworksList.IsOpen(aIndex: Integer; aIsWall: Boolean = False): Boolean;
 begin
-  Result := (fFields[aIndex].JobStatus = jsOpen) and (fFields[aIndex].FieldType <> ftWall);
+  Result := (fFields[aIndex].JobStatus = jsOpen) and ((fFields[aIndex].FieldType = ftWall) = aIsWall);
 end;
 
 
@@ -418,13 +418,13 @@ begin
 end;
 
 
-function TKMFieldworksList.GetAvailableJobsCount:Integer;
+function TKMFieldworksList.GetAvailableJobsCount(aWalls: Boolean = False): Integer;
 var
   I: Integer;
 begin
   Result := 0;
   for I := 0 to fFieldsCount - 1 do
-    if IsOpen(I) then
+    if IsOpen(I, aWalls) then
       inc(Result);
 end;
 
@@ -1462,6 +1462,8 @@ end;
 //and a long wall takes neither the stones nor the labourers from a house
 procedure TKMHandConstructions.AssignWalls;
 var
+  pieces: array of Integer; //Which ones of the fieldworks somebody could begin
+  pieceCount: Integer;
   ways: TKMWaysHome;
 
   //The labourer and the piece that are closest to each other
@@ -1469,51 +1471,70 @@ var
   var
     I, K: Integer;
     newBid, bestBid: Single;
-    spot: TKMPoint;
+    loc, spot: TKMPoint;
   begin
     aWorker := nil;
     bestBid := MaxSingle;
-    for I := 0 to fFieldworksList.fFieldsCount - 1 do
-      if (fFieldworksList.fFields[I].FieldType = ftWall) and (fFieldworksList.fFields[I].JobStatus = jsOpen) then
-        for K := 0 to fWorkersCount - 1 do
-          if fWorkers[K].Worker.IsIdle then
+    for I := 0 to pieceCount - 1 do
+    begin
+      if not fFieldworksList.IsOpen(pieces[I], True) then Continue;
+
+      loc := fFieldworksList.fFields[pieces[I]].Loc;
+      for K := 0 to fWorkersCount - 1 do
+        if fWorkers[K].Worker.IsIdle then
+        begin
+          newBid := fWorkers[K].Worker.Position.GetLengthDiag(loc);
+          if (newBid < bestBid) and ways.CanBegin(loc, spot) and fWorkers[K].Worker.CanWalkTo(spot, 0) then
           begin
-            newBid := fWorkers[K].Worker.Position.GetLengthDiag(fFieldworksList.fFields[I].Loc);
-            if (newBid < bestBid) and ways.CanBegin(fFieldworksList.fFields[I].Loc, spot) and fWorkers[K].Worker.CanWalkTo(spot, 0) then
-            begin
-              bestBid := newBid;
-              aJobID := I;
-              aWorker := fWorkers[K].Worker;
-              aSpot := spot;
-            end;
+            bestBid := newBid;
+            aJobID := pieces[I];
+            aWorker := fWorkers[K].Worker;
+            aSpot := spot;
           end;
+        end;
+    end;
     Result := aWorker <> nil;
   end;
 
 var
-  I, jobID, planCount, stones: Integer;
+  I, jobID, stones: Integer;
+  hand: TKMHandID;
   worker: TKMUnitWorker;
-  spot: TKMPoint;
+  loc, spot: TKMPoint;
 begin
-  planCount := 0;
-  for I := 0 to fFieldworksList.fFieldsCount - 1 do
-    if (fFieldworksList.fFields[I].FieldType = ftWall) and (fFieldworksList.fFields[I].JobStatus = jsOpen) then
-      if gTerrain.CanAddField(fFieldworksList.fFields[I].Loc.X, fFieldworksList.fFields[I].Loc.Y, ftWall) then
-        Inc(planCount)
-      else
-        fFieldworksList.CloseField(I); //This plan is not valid anymore
-  if (planCount = 0) or (GetIdleWorkerCount = 0) then Exit;
+  if (fFieldworksList.GetAvailableJobsCount(True) = 0) or (GetIdleWorkerCount = 0) then Exit;
 
-  stones := GetFreeStones(fWorkers[0].Worker.Owner);
+  hand := fWorkers[0].Worker.Owner;
+  stones := GetFreeStones(hand);
   if stones < WALL_STONE_COST then Exit;
 
-  ways := TKMWaysHome.Create(fWorkers[0].Worker.Owner);
+  SetLength(pieces, fFieldworksList.fFieldsCount);
+  pieceCount := 0;
+  ways := TKMWaysHome.Create(hand);
   try
+    for I := 0 to fFieldworksList.fFieldsCount - 1 do
+      if fFieldworksList.fFields[I].FieldType = ftWall then
+      begin
+        loc := fFieldworksList.fFields[I].Loc;
+        if fFieldworksList.fFields[I].JobStatus = jsTaken then
+          ways.AddBegun(loc, TKMTaskBuildWall(fFieldworksList.fFields[I].Worker.Task).Spot)
+        else
+        if not gTerrain.CanAddField(loc.X, loc.Y, ftWall) then
+          fFieldworksList.CloseField(I) //This plan is not valid anymore
+        else
+        if not IsEnemyNear(loc, hand) then
+        begin
+          ways.AddPlanned(loc);
+          pieces[pieceCount] := I;
+          Inc(pieceCount);
+        end;
+      end;
+
     while (stones >= WALL_STONE_COST) and FindBestJob(jobID, worker, spot) do
     begin
       fFieldworksList.GiveTask(jobID, worker);
       TKMTaskBuildWall(worker.Task).Spot := spot;
-      ways.SetBegun(fFieldworksList.fFields[jobID].Loc, spot);
+      ways.AddBegun(fFieldworksList.fFields[jobID].Loc, spot);
       Dec(stones, WALL_STONE_COST);
     end;
   finally
