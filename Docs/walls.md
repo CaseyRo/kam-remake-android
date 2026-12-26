@@ -161,8 +161,8 @@ both. It runs for his groups that have the order to attack a house or soldiers, 
 - **One man per piece**, on the pieces up to 5 tiles away from the first one on their way. Who finds none waits 6 tiles before the wall.
 - **Archers wait there, too**, because they can't harm a wall, and shoot at everybody they see from there.
 - **Siege machines** shoot at a piece beside the soldiers, whose rocks would hit them. They also help when they could already shoot at their own target.
-- **When a piece falls or the gate stays open, they go on with their order at once.** Archers and machines let the soldiers go in before them. They stop
-  as soon as they can shoot, often right behind the breach, and then nobody got through it any more. Meanwhile the machines widen the breach.
+- **As soon as there is a way they go on with their order**, also when a piece fell somewhere else. Archers and machines let the soldiers go in before
+  them. They stop as soon as they can shoot, often right behind the breach, and then nobody got through it any more. Meanwhile the machines widen it.
 - Enemies behind the wall don't distract those who wait (`CheckForEnemyPassingBy`). Who is attacked defends himself.
 
 **His own gate** (the sally)
@@ -197,18 +197,20 @@ What must stay true:
 - **One search per tick**, for all groups together (`TKMPathFindingBreach.LastTick`). It can go over the whole map, 3 to 6 ms with 256x256 tiles. Who has
   to wait for his turn comes in the next tick.
 - `TKMHouseWall.IsBarrier` and `IsSallyGate` say for whom a tile is a wall that he can break, or a gate that opens. The path finder and the groups ask both.
-- Saved with the group: the piece, the place to wait, the number of pieces around it, and the tick of the next search. The breach finder has no cache,
+- **Only stop a man who is idle.** One who walks is between two tiles, and the game ends with an error when he gets a new action there. He gets an order.
+- Saved with the group: the piece, the place to wait, the number of pieces on the map, and the tick of the next search. The breach finder has no cache,
   that of `TKMPathFinding` is in the saved game.
 
 Measured on 26 Dec 2026 (Mac with M4, busy with other work): ten groups with 120 men before a wall of 255 pieces on the largest map take 0.14 ms per tick,
 0.10 without the wall; the slowest tick 6 to 16 ms, that is a search. In the tick of the order all men look for their own way, as before: 33 to 47 ms,
-only 12 to 23 when the wall is closed. Nine sword fighters who come from 17 tiles away are through the wall after 1073 ticks. When the target is close
-behind the breach, 24 soldiers have gone in after 294 more. An army of 36 is out of its own gate after 701 ticks although a rider waits before it, and in
-TSK 15 87 men go through the gate of their ally in 1464.
+only 10 to 23 when the wall is closed. Nine sword fighters who come from 17 tiles away are through the wall after 1073 ticks. When the target is close
+behind the breach, 24 soldiers have gone in 313 ticks after the first piece fell. An army of 36 is out of its own gate after 701 ticks although a rider
+waits before it, and in TSK 15 87 men go through the gate of their ally in 1464.
 
 The tests are in `android/pascal/KM_AndroidWallAITests.pas`, their names begin with "walls computer": all of the above on small maps, saves every 100 ticks
-of an attack that begins at the own gate and ends behind the wall of the enemy, and six real missions with a closed wall around the town of the player
-and all attacks at once. No group may stand around for more than 1200 ticks, and the town has to fall. Without `CheckObstacle` 11 of the 14 fail.
+of an attack that begins at the own gate and ends behind the wall of the enemy, and 20 games in which walls fall and come back, gates are switched and
+groups get orders at random. In six real missions there is a closed wall around the town of the player, and all attacks come at once: no group may stand
+around for more than 1200 ticks, and the town has to lose houses. Without `CheckObstacle` 13 of the 16 fail.
 
 To see it: `ios/play_mac.sh <dir> start "scene walls war"`.
 
