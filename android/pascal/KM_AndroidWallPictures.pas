@@ -12,7 +12,7 @@ uses
 
 // Lays out walls from a drawing, one character for a tile:
 // # wall    d broken    * what is left of a piece
-// = road    O gate held open    G kept shut    g kept shut and broken    A automatic
+// = road    O gate held open    G kept shut    g kept shut and broken
 // p planned wall    q planned gate    . as it is    a space: without trees
 procedure DrawWalls(aHand, aLeft, aTop: Integer; const aRows: array of string);
 var
@@ -27,11 +27,11 @@ begin
       if aRows[row][col] = '.' then Continue;
       gTerrain.RemoveObject(P);
 
-      if aRows[row][col] in ['=', 'O', 'G', 'g', 'A', 'q'] then
+      if aRows[row][col] in ['=', 'O', 'G', 'g', 'q'] then
         gHands[aHand].AddRoad(P);
       if aRows[row][col] in ['p', 'q'] then
         gHands[aHand].ToggleFieldPlan(P, ftWall, False);
-      if not (aRows[row][col] in ['#', 'd', '*', 'O', 'G', 'g', 'A']) then Continue;
+      if not (aRows[row][col] in ['#', 'd', '*', 'O', 'G', 'g']) then Continue;
 
       piece := TKMHouseWall(gHands[aHand].AddHouse(htWall, P.X, P.Y, False));
       case aRows[row][col] of
@@ -271,21 +271,21 @@ begin
 end;
 
 
-// Lines and staircases of every length up to 60, in all 25 positions of the pattern: there is always a flag, never far away, and never two side by side
+// Lines and staircases of every length up to 60, in all 25 positions of the pattern: there is always a flag, never far away, and never two side by side.
+// Next to a gate there is one on both sides, but not on the pieces after them
 procedure WallsFlags;
 const
   LENGTH_MAX = 60;
   FARTHEST: array [0..3] of Integer = (5, 5, 7, 7);
   KINDS: array [0..3] of string = ('eastwards', 'southwards', 'staircase to the south-east', 'staircase to the north-east');
 var
-  kind, pos, I, K, last, farthestFlag, flags: Integer;
+  kind, pos, I, K, last, farthestFlag: Integer;
   P: array [1..LENGTH_MAX] of TKMPoint;
 begin
   StartArena;
   for kind := Low(KINDS) to High(KINDS) do
   begin
     farthestFlag := 0;
-    flags := 0;
     for pos := 0 to 24 do
     begin
       for I := 1 to LENGTH_MAX do
@@ -316,7 +316,6 @@ begin
             Check((last = 0) or (K - last > 1), '%s from %s, %d pieces: two flags side by side at %s', [KINDS[kind], P[1].ToString, I, P[K].ToString]);
             farthestFlag := Max(farthestFlag, K - Max(last, 1));
             last := K;
-            Inc(flags);
           end;
         Check(last > 0, '%s from %s, %d pieces: no flag', [KINDS[kind], P[1].ToString, I]);
         farthestFlag := Max(farthestFlag, I - last);
@@ -327,6 +326,18 @@ begin
     end;
     TestMeasure('%s: the next flag is at most %d pieces away', [KINDS[kind], farthestFlag]);
     Check(farthestFlag <= FARTHEST[kind], 'should be %d', [FARTHEST[kind]]);
+  end;
+
+  for pos := 0 to 4 do
+  begin
+    for I := -5 to 5 do
+      gTerrain.SetWallLock(KMPoint(20 + pos + I, 20), tlWall);
+    gTerrain.SetRoad(KMPoint(20 + pos, 20), 0);
+    for I := -2 to 2 do
+      Check(TKMRenderPool.HasWallFlag(20 + pos + I, 20) = (Abs(I) = 1), 'gate at %d:20: wrong at %d', [20 + pos, 20 + pos + I]);
+    gTerrain.RemRoad(KMPoint(20 + pos, 20));
+    for I := -5 to 5 do
+      gTerrain.SetWallLock(KMPoint(20 + pos + I, 20), tlNone);
   end;
 end;
 
