@@ -427,6 +427,7 @@
         <DCCReference Include="src\res\KM_ResTileset.pas"/>
         <DCCReference Include="src\res\KM_ResTilesetTypes.pas"/>
         <DCCReference Include="src\res\KM_ResUnits.pas"/>
+        <DCCReference Include="src\res\KM_ResWallSprites.pas"/>
         <DCCReference Include="src\res\KM_ResWares.pas"/>
         <DCCReference Include="src\res\KM_Saves.pas"/>
         <DCCReference Include="src\scripting\KM_ScriptFilesCollection.pas"/>

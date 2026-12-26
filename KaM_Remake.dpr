@@ -352,6 +352,7 @@ uses
   KM_ResTileset in 'src\res\KM_ResTileset.pas',
   KM_ResTilesetTypes in 'src\res\KM_ResTilesetTypes.pas',
   KM_ResUnits in 'src\res\KM_ResUnits.pas',
+  KM_ResWallSprites in 'src\res\KM_ResWallSprites.pas',
   KM_ResWares in 'src\res\KM_ResWares.pas',
   KM_Saves in 'src\res\KM_Saves.pas',
 

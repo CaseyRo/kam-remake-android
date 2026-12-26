@@ -285,6 +285,7 @@ uses
   KM_ResTileset,
   KM_ResTilesetTypes,
   KM_ResUnits,
+  KM_ResWallSprites,
   KM_ResWares,
   KM_Saves,
   KM_ScriptFilesCollection,

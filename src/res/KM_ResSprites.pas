@@ -132,6 +132,7 @@ type
     fStepCaption: TUnicodeStringEvent;
     fGenTexIdStartI: Integer;
     fGenTexIdStartILegacy: Integer;
+    fWallSprites: Integer;
     fGenTerrainToTerKind: array of TKMGenTerrainInfo;
     fGenTerrainToTerKindLegacy: array of TKMGenTerrainInfo;
 
@@ -179,6 +180,9 @@ type
     class function AllTilesOnOneAtlas: Boolean;
 
     procedure GenerateTerrainTransitions(aSprites: TKMSpritePack; aLegacyGeneration: Boolean = False);
+
+    // Id of the first picture of the walls that players build, see KM_ResWallSprites
+    property WallSprites: Integer read fWallSprites;
 
     function GetGenTerrainInfo(aTerrain: Integer): TKMGenTerrainInfo;
     function GetGenTerrainInfoLegacy(aTerrain: Integer): TKMGenTerrainInfo;
@@ -247,7 +251,7 @@ uses
   {$IFDEF LOAD_GAME_RES_ASYNC}
 
   {$ENDIF}
-  KM_SoftShadows, KM_Resource, KM_ResUnits,
+  KM_SoftShadows, KM_Resource, KM_ResUnits, KM_ResWallSprites,
   {$IFNDEF NO_OGL}
   KM_Render,
   {$ENDIF}
@@ -2122,6 +2126,11 @@ begin
   begin
     GenerateTerrainTransitions(fSprites[aRT]);
     GenerateTerrainTransitions(nil, True); //To get support for maps rev <= 10745
+
+    // Only after the transitions, because saved games refer to those by their id
+    fWallSprites := fSprites[aRT].RXData.Count + 1;
+    fSprites[aRT].Allocate(fSprites[aRT].RXData.Count + WALL_SPRITES_CNT);
+    GenerateWallSprites(@fSprites[aRT].fRXData, fWallSprites);
   end;
 end;
 

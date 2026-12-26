@@ -284,6 +284,7 @@ uses
   KM_ResTexts in 'src\res\KM_ResTexts.pas',
   KM_ResTileset in 'src\res\KM_ResTileset.pas',
   KM_ResUnits in 'src\res\KM_ResUnits.pas',
+  KM_ResWallSprites in 'src\res\KM_ResWallSprites.pas',
   KM_ResWares in 'src\res\KM_ResWares.pas',
 
   KM_Saves in 'src\KM_Saves.pas',
