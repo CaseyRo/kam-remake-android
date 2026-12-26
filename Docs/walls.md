@@ -146,6 +146,69 @@ characters.
 - **The words** are in English, Dutch and German, English for all other languages: `WallText` (`res/KM_ResWallTexts.pas`).
 - Plans of walls make no sound of their own in `TKMHand`. The tool makes one for all tiles of a movement.
 
+## Enemy towns that start with a wall
+
+Casey's choice, so that siege weapons have walls to break. Computer players never build one themselves.
+
+| Mission, hand | Pieces, gates among them | Where | Behind it |
+|---|---|---|---|
+| TSK 12, 2 | 12, 2 | From rock to rock over the watchtowers at 102:108 and 108:105, gate at 103:106 | The whole mining town |
+| TSK 15, 3 | 12, 3 | Across the pass, gate at 140:90, and two pieces on the river bank at 150:99 | The fort, and the whole town of hand 2 behind it |
+| TSK 18, 1 | 12, 6 | Both entrances of the stronghold, beside its watchtowers, gates at 60:23 and 119:23 | 24 of 69 houses, among them barracks and smithies |
+| TSK 20, 5 | 4, 2 | In the opening of the castle walls of the map, between two watchtowers, gate at 88:22 | The castle |
+
+- **`AddStartWalls`** (`game/KM_StartWalls.pas`, with the table of all pieces) runs when a new campaign game starts, directly after the siege workshops.
+  That is before the base save, so saves and replays contain the pieces and never get them twice, and before the mission script starts.
+- It looks at all tiles of a town first, with the rule for the player's walls, and nobody may stand there. If one is refused, for example because a
+  mission file was changed, the town gets no piece at all and a line goes to the log.
+- **Every line is closed** while the gates are shut, also with all trees felled, and it still was after 3 hours of game time. No guard post is on it, not even
+  with all its men, and it is at least 19 tiles away from the siege workshops.
+- In TSK 18 the mines and the farms are outside, so both supply roads go through the gates. In TSK 20 the doors of both watchtowers are outside.
+- **Repair:** in TSK 12 and 15 the mission has labourers and orders to repair. They made 11 damaged pieces whole within 10 minutes, for nothing. In
+  TSK 18 and 20 there is no labourer. A piece that fell never comes back in any of them.
+- To see them: `ios/play_mac.sh <dir> start "scene town 12"` (15, 18, 20), with 3 catapults and 24 soldiers of the player before the wall.
+
+**While nobody is before the gates** they stay open, and the towns do what they did. Averages of 6 random seeds, 3 hours of game time each, against a player
+who gets back his 32 houses every 5 minutes. In brackets the same games without the wall:
+
+| | TSK 12, hand 2 | TSK 15, hand 2 | TSK 18, hand 1 | TSK 20, hand 5 |
+|---|---|---|---|---|
+| Wares delivered | 1978 (1979) | 13009 (12982) | 13427 (13365) | 1866 (1842) |
+| Weapons made | none | 1637 (1633) | 1743 (1739) | 229 (227) |
+| Soldiers trained | 116 (116) | 170 (170) | 116 (116) | 73 (72) |
+| Citizens lost | 0.3 (0.2) | 8 (7) | 6 (7) | 0.2 (0.3) |
+| First army leaves after | 86 to 91 min (89 to 91) | 108 to 132 (108 to 118) | 115 to 116 (115 to 116) | 283 min (341) |
+| Its last man is outside after | 50 s (54) | 104 s (160) | 63 s (68) | 74 s (67) |
+
+The castle of TSK 20 only attacks when 70 men are free, so its two numbers are from one longer game and from an army that was put there.
+
+**Soldiers of the player before a gate** keep it shut. 12 riders before every gate for 100 minutes, replaced when they fell, 3 seeds:
+
+- The work inside goes on, and the wall protects it. The town of TSK 12 delivered 2325 wares by the end of the siege (2348 without the wall) and lost
+  7 citizens instead of 126. The stronghold of TSK 18 made 1215 weapons instead of 535. 3 seconds after the last rider was gone the gates were open, and
+  goods went through again.
+- Armies that want to attack wait inside, unless their gates open for them (see "Not built yet"). In TSK 15 those were 12 armies of 10 to 57 men in
+  3 games. Such an army drops its task, but keeps its order: when the gate was open again, some groups stood there for up to 5 minutes more, until
+  somebody else had destroyed their target.
+
+**The player can take every town, with and without siege weapons.** Averages of 5 seeds of the test `walls towns taken`: 96 sword fighters and 48 crossbowmen, a
+group that falls is replaced, from the first order until the stores, schools, barracks and soldiers of the town are gone. Its neighbours have no soldiers, except
+for hand 2 behind the fort of TSK 15:
+
+| Time and own men lost | No wall | With swords | And 3 catapults | First piece falls |
+|---|---|---|---|---|
+| TSK 12 | 2:53, 53 | 4:14, 55 | 4:47, 62 | after 50 s, with catapults 43 s |
+| TSK 15, the fort | 3:48, 111 | 7:25, 192 | 5:00, 123 | 64 s, 80 s |
+| TSK 18 | 9:09, 151 | 18:52, 220 | 13:46, 208 | 84 s with catapults |
+| TSK 20 | 3:21, 86 | 4:45, 81 | 4:00, 75 | 2:51, 81 s |
+
+- These times are from before walls had damage rules of their own, when a catapult needed 101 seconds for a piece. The test prints the new ones.
+- A breach of one piece is a trap, because everybody goes in one by one. With three pieces the army gets in.
+- Many also got in through a gate that could not shut, because a soldier of the town stood in it.
+
+`only:walls towns` checks all this (`android/pascal/KM_AndroidWallTownTests.pas`): the pieces, closed and joined, saves, the replay, the map editor, somebody on
+the line, work and a large attack with and without the wall, riders before the gates, repair, and the player who takes all four towns.
+
 ## Checks
 
 `ios/selftest_mac.sh <out dir> walls` plays small games on an empty map in the place of TSK 11 (`android/pascal/KM_AndroidWallTests.pas`): twelve pieces
@@ -167,4 +230,4 @@ To see them: `ios/play_mac.sh <dir> start "scene walls"`.
 
 - Damage and repair. For now a wall takes damage like any house (one militia man needs 98 seconds for a piece, a catapult 101, a ballista 150), and a
   piece with another one right below it is never repaired, because labourers only take a repair when they can walk to the tile below the house.
-- Computer opponents who break walls or come out of their gates, and enemy towns with a wall.
+- Computer opponents who break walls or come out of their gates.
