@@ -365,6 +365,21 @@ end;
 
 
 procedure TKMHouseWall.UpdateGate(aTick: Cardinal);
+
+  // Who has nothing to do would stand in the gate for ever. Soldiers stay, because their player has put them there
+  procedure SendIdlerHome;
+  var
+    U: TKMUnit;
+    store: TKMHouse;
+  begin
+    U := gTerrain.UnitsHitTest(Position.X, Position.Y);
+    if (U = nil) or (U is TKMUnitWarrior) or not U.IsIdle then Exit;
+
+    store := gHands[U.Owner].FindHouse(htStore, Position);
+    if (store <> nil) and U.CanWalkTo(store.PointBelowEntrance, tpWalk, 0) then
+      U.SetActionWalkToSpot(store.PointBelowEntrance);
+  end;
+
 var
   shut: Boolean;
 begin
@@ -385,7 +400,9 @@ begin
   else
   // Whoever is in the gate goes on first, he would be stuck in a wall
   if gTerrain.TileIsClear(Position) then
-    gTerrain.SetWallLock(Position, tlWall);
+    gTerrain.SetWallLock(Position, tlWall)
+  else
+    SendIdlerHome;
 end;
 
 

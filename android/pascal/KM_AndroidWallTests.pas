@@ -381,6 +381,35 @@ begin
 end;
 
 
+// A serf without work stands in the gate. He would never go by himself, and it could not shut
+procedure WallsIdler;
+const
+  WALL_X = 24;
+  MAX_TICKS = 50;
+var
+  start: Integer;
+  gate: TKMHouseWall;
+  serf: TKMUnit;
+begin
+  StartArena;
+  AddTown(0, 0, 0);
+  AddWalls(0, WALL_X, ROAD_Y - 4, WALL_X, ROAD_Y + 4);
+  gate := WallAt(WALL_X, ROAD_Y);
+  serf := gHands[0].AddUnit(utSerf, gate.Position);
+  PlayOn(100);
+  Check(not gate.IsShut and (serf.Position = gate.Position), 'he should stay there while there is no enemy, and not go to %s', [serf.Position.ToString]);
+
+  AddSoldier(1, WALL_X + GATE_GUARD_RADIUS, ROAD_Y);
+  start := Tick;
+  while not gate.IsShut do
+  begin
+    Check(Tick - start < MAX_TICKS, 'the gate stays open for the enemy because of a serf at %s', [serf.Position.ToString]);
+    PlayOn;
+  end;
+  TestMeasure('shut %d ticks after the enemy came, the serf is at %s', [Tick - start, serf.Position.ToString]);
+end;
+
+
 // Kept shut with nobody around, held open with the enemy in front of it
 procedure WallsSwitch;
 const
@@ -1077,6 +1106,7 @@ initialization
   AddTest('walls building', WallsBuilding);
   AddTest('walls gate', WallsGate);
   AddTest('walls enemy at the gate', WallsEnemy);
+  AddTest('walls idler in the gate', WallsIdler);
   AddTest('walls switch of the gate', WallsSwitch);
   AddTest('walls ring', WallsRing);
   AddTest('walls map edge', WallsMapEdge);
