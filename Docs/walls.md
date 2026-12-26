@@ -205,9 +205,9 @@ What must stay true:
 
 Measured on 26 Dec 2026 (Mac with M4, busy with other work): ten groups with 120 men before a wall of 255 pieces on the largest map take 0.09 to 0.20 ms
 per tick, 0.07 to 0.10 without the wall; the slowest tick 6 to 16 ms, that is a search. With 120 archers behind the wall it is the same. In the tick of
-the order all men look for their own way, as before: 32 to 47 ms, only 10 to 23 when the wall is closed. Nine sword fighters who come from 17 tiles away are through the wall after 1073 ticks. When the target is close
-behind the breach, 24 soldiers have gone in 313 ticks after the first piece fell. An army of 36 is out of its own gate after 701 ticks although a rider
-waits before it, and in TSK 15 87 men go through the gate of their ally in 1464.
+the order all men look for their own way, as before: 32 to 47 ms, only 10 to 23 when the wall is closed. Nine sword fighters who come from 17 tiles away
+are through the wall after 1073 ticks. When the target is close behind the breach, 24 soldiers have gone in 313 ticks after the first piece fell. An army
+of 36 is out of its own gate after 701 ticks although a rider waits before it, and in TSK 15 87 men go through the gate of their ally in 1464.
 
 The tests are in `android/pascal/KM_AndroidWallAITests.pas`, their names begin with "walls computer": all of the above on small maps, saves every 100 ticks
 of an attack that begins at the own gate and ends behind the wall of the enemy, and 20 games in which walls fall and come back, gates are switched and
