@@ -52,9 +52,10 @@ App icon: put a 1024 x 1024 `icon-1024.png` into `ios/host/Assets.xcassets/AppIc
   each difference, then copy `<out dir>/states.txt` of both runs into that file.
 - `ios/selftest_mac.sh <out dir> siege` only checks the siege weapons against `Docs/siege-weapons.md` and prints what it measured
   (`"only:siege melee"`: one of the tests). `walls` does the same for walls and gates and `Docs/walls.md`.
-- `ios/selftest_mac.sh <out dir> loads` breaks saves in about 800 ways and loads each of them. The player always has to end up in the menu with
-  the reason, and the next game has to play like in a fresh app. `KAM_LOADS=5000:200` in front, with `"only:loads random"`, tries the 200 random
-  cases from number 5000 on, for 3 saves and 5 kinds of damage. Each refused save keeps 2 to 3 MB of memory, so better run many small ranges than a large one.
+- `ios/selftest_mac.sh <out dir> loads` breaks saves in about 1,000 ways and loads each of them. The player always has to end up in the menu with
+  the reason, and the next game has to play like in a fresh app. `KAM_LOADS=5000:200` in front, with `"only:loads random"` or
+  `"only:loads header"`, tries the 200 random cases from number 5000 on, for each of 3 saves. A refused save keeps 2 to 3 MB of memory, so better
+  run many small ranges than a large one.
 - `ios/play_mac.sh <dir> start`, then `"tap X Y" "shot name"`, plays and photographs the game. `start scene` begins in front of an enemy
   tower, with catapults, ballistas and a siege workshop at work, `start "scene walls"` in a town that builds walls and gates. `KAM_LANG=ger`
   plays in German.

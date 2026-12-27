@@ -4,15 +4,15 @@ unit KM_AndroidLoadTests;
 // or from a build that wrote something else. None of them may end the app: the player gets to see the reason and is back in the menu,
 // the reason is in the log, and the next game plays like the first one of a fresh app.
 // The damage is done to the unpacked save. In the file the checksum of zlib would notice most of it, but not a mistake of the build that wrote it.
-// KAM_LOADS=5000:2000 lets 'loads random' try 2000 cases from number 5000 on, for each save and each kind of damage
+// KAM_LOADS=5000:200 lets 'loads random' and 'loads header' try the 200 cases from number 5000 on, for each save and each kind of damage
 interface
 
 implementation
 uses
   Classes, Math, StrUtils, SysUtils,
-  KM_AIFields, KM_AndroidExports, KM_AndroidSelfTest, KM_CommonClasses, KM_CommonTypes, KM_Controls, KM_ControlsBase, KM_Defaults, KM_FileIO, KM_Game, KM_GameApp,
-  KM_GameParams, KM_GameTypes, KM_GameUIDTracker, KM_HandsCollection, KM_Log, KM_Minimap, KM_MinimapMission, KM_Projectiles, KM_RenderPool, KM_ResTexts,
-  KM_Saves, KM_ScriptingEvents, KM_ScriptSound, KM_Terrain,
+  KM_AIFields, KM_AndroidExports, KM_AndroidSelfTest, KM_CommonClasses, KM_Controls, KM_ControlsBase, KM_Defaults, KM_Game, KM_GameApp, KM_GameParams,
+  KM_GameTypes, KM_GameUIDTracker, KM_HandsCollection, KM_Log, KM_MinimapMission, KM_Projectiles, KM_RenderPool, KM_ResTexts, KM_Saves, KM_ScriptingEvents,
+  KM_ScriptSound, KM_Terrain,
   KMAndroidHost, KMAndroidLog;
 
 const
@@ -262,7 +262,7 @@ begin
 end;
 
 
-// Loads the save like the player does. The host stays for the messages to the end, so the last one tells which case ended the app
+// Loads the save like the button in the menu. Its line in the output is written at once, so the last one tells which save ended the app
 procedure TryLoad(const aWhat: string; aMustFail: Boolean = False);
 var
   start: QWord;
@@ -464,6 +464,8 @@ begin
     whole := ReadBytes(SaveFile(EXTENSIONS[I]));
     for K := 0 to High(PARTS) do
     begin
+      if Odd(K) then
+        gGameApp.NewGameCampaignMap('TPR', 0); // The player can also load from the menu in a game
       WriteBytes(SaveFile(EXTENSIONS[I]), Copy(whole, 0, Min(Round(Length(whole) * PARTS[K]), Length(whole) - 1)));
       TryLoad(Format('.%s cut off after %d%%', [EXTENSIONS[I], Round(PARTS[K] * 100)]), True);
     end;
@@ -474,6 +476,40 @@ begin
 end;
 
 
+procedure RandomCases(aDefault: Integer; out aFirst, aCount: Integer);
+var
+  range: string;
+begin
+  aFirst := 0;
+  aCount := aDefault;
+  range := GetEnvironmentVariable('KAM_LOADS');
+  if range = '' then Exit;
+
+  aFirst := StrToInt(Copy(range, 1, Pos(':', range) - 1));
+  aCount := StrToInt(Copy(range, Pos(':', range) + 1, MaxInt));
+end;
+
+
+// Most of a save is terrain and fog. In every second case the damage is at the beginning of a section, whichever kind that is: there are the numbers
+// of items, and what tells one kind from another
+function RandomPlace(aCase: Integer; const aBytes: TBytes; const aSections: TArray<TKMSection>; aKinds: TStringList): Integer;
+const
+  BEGINNING = 40; // Bytes
+var
+  I: Integer;
+  name: string;
+begin
+  if Odd(aCase) then
+    Exit(Random(Length(aBytes) - 100));
+
+  name := aKinds[Random(aKinds.Count)];
+  I := Random(Length(aSections));
+  while aSections[I].Name <> name do
+    I := (I + 1) mod Length(aSections);
+  Result := Min(aSections[I].Position + Random(BEGINNING), Length(aBytes) - 100);
+end;
+
+
 procedure LoadsRandom;
 type
   TKMDamage = (dmBytes, dmNumber, dmZeros, dmShift, dmCut);
@@ -481,54 +517,56 @@ const
   DAMAGE_NAME: array [TKMDamage] of string = ('bytes', 'number', 'zeros', 'shift', 'cut off');
   CASES = 40;
 var
-  I, K, N, pos, first, count: Integer;
+  I, K, N, place, first, count: Integer;
   D: TKMDamage;
   good: TKMSaveParts;
   bad: TBytes;
-  more: string;
+  sections: TArray<TKMSection>;
+  section: TKMSection;
+  kinds: TStringList;
 begin
-  first := 0;
-  count := CASES;
-  more := GetEnvironmentVariable('KAM_LOADS');
-  if more <> '' then
-  begin
-    first := StrToInt(Copy(more, 1, System.Pos(':', more) - 1));
-    count := StrToInt(Copy(more, System.Pos(':', more) + 1, MaxInt));
-  end;
+  RandomCases(CASES, first, count);
 
   for I := 0 to High(SOURCES) do
   begin
     good := SaveOf(I);
+    sections := FindSections(good.Body);
+    kinds := TStringList.Create;
+    for section in sections do
+      if kinds.IndexOf(section.Name) = -1 then
+        kinds.Add(section.Name);
+
     for D := Low(TKMDamage) to High(TKMDamage) do
       for K := first to first + count - 1 do
       begin
         RandSeed := K;
         bad := Copy(good.Body, 0, Length(good.Body));
-        pos := Random(Length(bad) - 100);
+        place := RandomPlace(K, bad, sections, kinds);
         case D of
           dmBytes:  begin
-                      bad[pos] := Random(256);
+                      bad[place] := Random(256);
                       for N := 1 to Random(5) do
                         bad[Random(Length(bad))] := Random(256);
                     end;
           // As a number of items these ask for everything
           dmNumber: case Random(4) of
-                      0: SetInt(bad, pos, -1);
-                      1: SetInt(bad, pos, MaxInt);
-                      2: SetInt(bad, pos, Random(100000));
-                      3: SetInt(bad, pos, Random(MaxInt));
+                      0: SetInt(bad, place, -1);
+                      1: SetInt(bad, place, MaxInt);
+                      2: SetInt(bad, place, Random(100000));
+                      3: SetInt(bad, place, Random(MaxInt));
                     end;
-          dmZeros:  FillChar(bad[pos], 1 + Random(100), 0);
+          dmZeros:  FillChar(bad[place], 1 + Random(100), 0);
           // Something was added to the save, or taken out, and everything after it is in the wrong place
-          dmShift:  if Odd(K) then
-                      Delete(bad, pos, 1 + Random(8))
+          dmShift:  if Random(2) = 0 then
+                      Delete(bad, place, 1 + Random(8))
                     else
-                      Insert(Copy(bad, pos, 1 + Random(8)), bad, pos);
-          dmCut:    SetLength(bad, pos);
+                      Insert(Copy(bad, place, 1 + Random(8)), bad, place);
+          dmCut:    SetLength(bad, place);
         end;
         WriteSave(good.Header, bad);
-        TryLoad(Format('%s %d, %s %d at %d', [SOURCES[I].Campaign, SOURCES[I].Mission, DAMAGE_NAME[D], K, pos]), D = dmCut);
+        TryLoad(Format('%s %d, %s %d at %d', [SOURCES[I].Campaign, SOURCES[I].Mission, DAMAGE_NAME[D], K, place]), D = dmCut);
       end;
+    kinds.Free;
     CheckNextGame;
   end;
 
@@ -542,17 +580,19 @@ const
   CASES = 80;
   WITHOUT_MINIMAP = 300; // Bytes in which most of the values are
 var
-  I, K, listed: Integer;
+  I, K, first, count, listed: Integer;
   good: TKMSaveParts;
   bad: TBytes;
   save: TKMSaveInfo;
   minimap: TKMMinimapMission;
 begin
+  RandomCases(CASES, first, count);
+
   listed := 0;
   for I := 0 to High(SOURCES) do
   begin
     good := SaveOf(I);
-    for K := 0 to CASES - 1 do
+    for K := first to first + count - 1 do
     begin
       RandSeed := K;
       bad := Copy(good.Header, 0, Length(good.Header));
