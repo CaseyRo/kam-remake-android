@@ -105,6 +105,8 @@ end;
 
 destructor TKMUnitActionGoInOut.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit and fHouse are still UIDs
+
   if fUsedDoorway then
     DecDoorway;
 

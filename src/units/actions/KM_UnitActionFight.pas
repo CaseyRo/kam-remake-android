@@ -78,6 +78,8 @@ end;
 
 destructor TKMUnitActionFight.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   gHands.CleanUpUnitPointer(fOpponent);
 
   if not KMSamePoint(fVertexOccupied, KMPOINT_ZERO) then

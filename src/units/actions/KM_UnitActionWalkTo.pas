@@ -309,6 +309,8 @@ end;
 
 destructor TKMUnitActionWalkTo.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   if fDoExchange and (gGame <> nil) and not gGame.IsExiting then
     Assert(not fDoExchange, 'Oops, thats a very bad situation');
 

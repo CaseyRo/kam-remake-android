@@ -490,7 +490,13 @@ begin
   FreeThenNil(fTerrainPainter);
 
   FreeThenNil(fMapEditor);
-  FreeThenNil(gHands);
+
+  // A save that could not be read leaves half of the units and houses behind. Better let that memory go than follow what is in there
+  if (gHands <> nil) and gHands.IsLoading then
+    gHands := nil
+  else
+    FreeThenNil(gHands);
+
   FreeThenNil(gTerrain);
   FreeAndNil(gAIFields);
   FreeAndNil(gProjectiles);

@@ -56,6 +56,7 @@ type
                                  aDifficulty: TKMMissionDifficulty = mdNone; aAIType: TKMAIType = aitNone);
     procedure InstantiateGameSavePoint(aTick: Cardinal);
     procedure InstantiateGameFromScratch(aSizeX, aSizeY: Integer; aGameMode: TKMGameMode);
+    procedure LoadFailed(const aSavegamePath: string; aError: Exception);
 
     function SaveName(const aName, aExt: UnicodeString; aIsMultiplayer: Boolean): UnicodeString;
 
@@ -730,7 +731,6 @@ procedure TKMGameApp.InstantiateGameFromSave(const aSavegamePath: String; aGameM
 const
   SAVE_SUFFIX_DEBUG = '_dbg';
 var
-  loadError: String;
   savegamePath, replayPath: String;
 begin
   // Note that when strings (i.e. aSavegamePath, aReplayPath) come from the game they are passed by a reference,
@@ -740,26 +740,21 @@ begin
 
   InstantiateGame(aGameMode);
 
+  {$IFDEF DARWIN} HookSignal(RTL_SIGDEFAULT); {$ENDIF} // See LoadFailed
   try
-    gGame.CreateFromSavegame(savegamePath, replayPath);
-  except
-    on E: Exception do
-    begin
-      //Trap the exception and show it to the user in nicer form.
-      //Note: While debugging, Delphi will still stop execution for the exception,
-      //unless Tools > Debugger > Exception > "Stop on Delphi Exceptions" is unchecked.
-      //But to normal player the dialog won't show.
-      loadError := Format(gResTexts[TX_MENU_PARSE_ERROR], [savegamePath]) + '||' + E.ClassName + ': ' + E.Message;
-      // Log the error first, because we can crash while stopping the game
-      gLog.AddTime('Game creation Exception: ' + loadError
-        {$IFDEF WDC} + sLineBreak + E.StackTrace {$ENDIF}
-        );
-      StopGame(grError, loadError);
-      Exit;
+    try
+      gGame.CreateFromSavegame(savegamePath, replayPath);
+      gGame.AfterLoad;
+    except
+      on E: Exception do
+      begin
+        LoadFailed(ExtractRelativePath(ExeDir, savegamePath), E); // The full path of an iPad app is long and tells nobody anything
+        Exit;
+      end;
     end;
+  finally
+    {$IFDEF DARWIN} UnhookSignal(RTL_SIGDEFAULT); {$ENDIF}
   end;
-
-  gGame.AfterLoad; //Call after load separately, so errors in it could be sended in crashreport
 
   if SAVE_GAME_AFTER_LOAD then
     gGame.Save(gGame.Params.Name + SAVE_SUFFIX_DEBUG);
@@ -815,7 +810,6 @@ end;
 
 procedure TKMGameApp.InstantiateGameSavePoint(aTick: Cardinal);
 var
-  loadError: string;
   savedReplays: TKMSavePointCollection;
   gameMode: TKMGameMode;
   saveFile: UnicodeString;
@@ -835,39 +829,54 @@ begin
 
   InstantiateGame(gameMode);
 
+  {$IFDEF DARWIN} HookSignal(RTL_SIGDEFAULT); {$ENDIF} // See LoadFailed
   try
-    // SavedReplays have been just created, and we will reassign them in the next line.
-    // Then Free the newly created save replays object first
-    gGame.SavePoints.Free;
-    gGame.SavePoints := savedReplays;
-    gGame.LoadSavePoint(aTick, saveFile);
-    gGame.LastReplayTickLocal := Max(gGame.LastReplayTickLocal, savedReplays.LastTick);
-    // Free GIP, which was created on game creation
-    gGame.GameInputProcess.Free;
-    // Restore GIP
-    gGame.GameInputProcess := gameInputProcess;
-    // Move GIP cursor to the actual position
-    gGame.GameInputProcess.MoveCursorTo(gGame.SavePoints[aTick].Cursor);
-  except
-    on E: Exception do
-    begin
-      //Trap the exception and show it to the user in nicer form.
-      //Note: While debugging, Delphi will still stop execution for the exception,
-      //unless Tools > Debugger > Exception > "Stop on Delphi Exceptions" is unchecked.
-      //But to normal player the dialog won't show.
-      loadError := '||' + E.ClassName + ': ' + E.Message;
-      StopGame(grError, loadError);
-      gLog.AddTime('Game creation Exception: ' + loadError
-        {$IFDEF WDC} + sLineBreak + E.StackTrace {$ENDIF}
-        );
-      Exit;
+    try
+      // SavedReplays have been just created, and we will reassign them in the next line.
+      // Then Free the newly created save replays object first
+      gGame.SavePoints.Free;
+      gGame.SavePoints := savedReplays;
+      gGame.LoadSavePoint(aTick, saveFile);
+      gGame.LastReplayTickLocal := Max(gGame.LastReplayTickLocal, savedReplays.LastTick);
+      // Free GIP, which was created on game creation
+      gGame.GameInputProcess.Free;
+      // Restore GIP
+      gGame.GameInputProcess := gameInputProcess;
+      // Move GIP cursor to the actual position
+      gGame.GameInputProcess.MoveCursorTo(gGame.SavePoints[aTick].Cursor);
+      gGame.AfterLoad;
+    except
+      on E: Exception do
+      begin
+        LoadFailed(saveFile, E);
+        Exit;
+      end;
     end;
+  finally
+    {$IFDEF DARWIN} UnhookSignal(RTL_SIGDEFAULT); {$ENDIF}
   end;
-
-  gGame.AfterLoad; //Call after load separately, so errors in it could be sended in crashreport
 
   if Assigned(fOnStatusBarUpdate) then
     fOnStatusBarUpdate(spMapSize, gGame.MapSizeInfo);
+end;
+
+
+// The save (or a save point of the replay) can not be read. Tell the player why, and go back to the menu.
+// Bad data can end in a bad pointer. On Windows that is an exception as well, on the iPad it is a signal that ends the app, hence HookSignal
+// Note: While debugging, Delphi will still stop execution for the exception,
+// unless Tools > Debugger > Exception > "Stop on Delphi Exceptions" is unchecked.
+procedure TKMGameApp.LoadFailed(const aSavegamePath: string; aError: Exception);
+var
+  loadError: string;
+begin
+  loadError := Format(gResTexts[TX_MENU_PARSE_ERROR], [aSavegamePath]) + '||' + aError.ClassName + ': ' + aError.Message;
+  // Log the error first, because we can crash while stopping the game
+  gLog.AddTime('Game creation Exception: ' + loadError
+    {$IFDEF WDC} + sLineBreak + aError.StackTrace {$ENDIF}
+    );
+
+  gGame.GameResult := grError; // The save may be of a won game, StopGame would count that and save again
+  StopGame(grError, loadError);
 end;
 
 
@@ -972,10 +981,12 @@ begin
   //aFileName is the same for all players, but Path to it is different
   InstantiateGameFromSave(SaveName(aSaveName, EXT_SAVE_MAIN, True), gameMode);
 
+  if gGame = nil then Exit; // The save could not be read
+
   //Copy the chat and typed lobby message to the in-game chat
   gGame.GamePlayInterface.GameStarted;
 
-  if Assigned(fOnGameStart) and (gGame <> nil) then
+  if Assigned(fOnGameStart) then
     fOnGameStart(gGame.Params.Mode);
 end;
 
@@ -1116,7 +1127,7 @@ begin
   if not gGame.SavePoints.ContainsTick(aTick) then Exit;
 
   InstantiateGameSavePoint(aTick);
-  Result := True;
+  Result := gGame <> nil; // Otherwise the save point could not be read
 
   if Assigned(fOnGameStart) and (gGame <> nil) then
     fOnGameStart(gGame.Params.Mode);

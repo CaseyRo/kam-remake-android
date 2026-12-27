@@ -26,7 +26,7 @@ type
 implementation
 uses
   Math,
-  KM_Resource, KM_ResUnits;
+  KM_HandsCollection, KM_Resource, KM_ResUnits;
 
 
 { TKMUnitActionAbandonWalk }
@@ -42,6 +42,8 @@ end;
 
 destructor TKMUnitActionAbandonWalk.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   if (fUnit <> nil) and not KMSamePoint(fVertexOccupied, KMPOINT_ZERO) then
   begin
     fUnit.VertexRem(fVertexOccupied); //Unoccupy vertex

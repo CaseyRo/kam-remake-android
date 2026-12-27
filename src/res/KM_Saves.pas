@@ -771,7 +771,7 @@ begin
             fOnSaveAddDone(Self);
           except
             on E: Exception do
-              gLog.AddTime('Error loading save ''' + searchRec.Name + ''''); //Just silently log an exception
+              gLog.AddTime('Error loading save ''' + searchRec.Name + ''': ' + E.Message); //Just silently log an exception
           end;
         end;
       until (FindNext(searchRec) <> 0) or Terminated;

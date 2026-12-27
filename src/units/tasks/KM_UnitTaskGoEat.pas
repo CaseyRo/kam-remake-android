@@ -73,6 +73,8 @@ end;
 
 destructor TKMTaskGoEat.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fInn is still a UID
+
   //May happen when we die while desperatley trying to get some food
   if (fInn <> nil) and Eating then
     fInn.EatersGoesOut(fPlace);

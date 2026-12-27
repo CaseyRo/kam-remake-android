@@ -62,6 +62,8 @@ end;
 
 destructor TKMTaskMining.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   // Make sure we don't abandon and leave our house with "working" animations
   if (fUnit <> nil)
     and not fUnit.Home.IsDestroyed

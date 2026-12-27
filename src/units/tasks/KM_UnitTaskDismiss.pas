@@ -59,6 +59,8 @@ end;
 
 destructor TKMTaskDismiss.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   gHands.CleanUpHousePointer(fSchool);
   fUnit.DismissInProgress := False; //Reset dismissInProgress Flag to show proper UI
   gHands[fUnit.Owner].Stats.UnitDismissCanceled(fUnit.UnitType);

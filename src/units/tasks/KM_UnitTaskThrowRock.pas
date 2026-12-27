@@ -41,6 +41,8 @@ end;
 
 destructor TKMTaskThrowRock.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   if (fUnit <> nil)
   and not fUnit.Home.IsDestroyed
   and (fUnit.Home.GetState = hstWork) then

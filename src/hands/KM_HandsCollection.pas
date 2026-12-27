@@ -24,6 +24,7 @@ type
     //Not saved
     fTeams: TKMByteSetArray;
     fTeamsDirty: Boolean; //Need to recalc teams
+    fIsLoading: Boolean; // From Load till the end of SyncLoad there are UIDs in the place of pointers, nobody may follow them
 
     function GetTeams: TKMByteSetArray;
     function GetTeamsLazy: TKMByteSetArray;
@@ -38,6 +39,7 @@ type
     destructor Destroy; override;
 
     property Count: Byte read GetCount;
+    property IsLoading: Boolean read fIsLoading;
     property Hands[aIndex: Integer]: TKMHand read GetHand; default;
     property PlayerAnimals: TKMHandAnimals read fPlayerAnimals;
 
@@ -1052,7 +1054,7 @@ end;
 //destructor we must release all pointers. It is common that there are cross-pointers (units in fight f.e.) that cant be cross-freed
 procedure TKMHandsCollection.CleanUpUnitPointer(var aUnit: TKMUnit);
 begin
-  if (aUnit <> nil) and (gGame <> nil) and not gGame.IsExiting then
+  if (aUnit <> nil) and (gGame <> nil) and not gGame.IsExiting and not fIsLoading then
     aUnit.ReleasePointer;
   aUnit := nil;
 end;
@@ -1060,7 +1062,7 @@ end;
 
 procedure TKMHandsCollection.CleanUpGroupPointer(var aGroup: TKMUnitGroup);
 begin
-  if (aGroup <> nil) and (gGame <> nil) and not gGame.IsExiting then
+  if (aGroup <> nil) and (gGame <> nil) and not gGame.IsExiting and not fIsLoading then
     aGroup.ReleasePointer;
   aGroup := nil;
 end;
@@ -1068,7 +1070,7 @@ end;
 
 procedure TKMHandsCollection.CleanUpHousePointer(var aHouse: TKMHouse);
 begin
-  if (aHouse <> nil) and (gGame <> nil) and not gGame.IsExiting then
+  if (aHouse <> nil) and (gGame <> nil) and not gGame.IsExiting and not fIsLoading then
     aHouse.ReleasePointer;
   aHouse := nil;
 end;
@@ -1196,6 +1198,8 @@ procedure TKMHandsCollection.Load(LoadStream: TKMemoryStream);
 var
   I: Integer;
 begin
+  fIsLoading := True;
+
   LoadStream.CheckMarker('Players');
   LoadStream.Read(fCount);
   LoadStream.Read(fCheckGoals);
@@ -1226,6 +1230,8 @@ begin
   PlayerAnimals.SyncLoad;
 
   GetTeamsLazy;
+
+  fIsLoading := False;
 end;
 
 

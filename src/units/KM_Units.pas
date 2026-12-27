@@ -1325,6 +1325,8 @@ end;
 
 destructor TKMUnit.Destroy;
 begin
+  if gHands.IsLoading then Exit; // Everything below follows pointers
+
   if not IsDead then gTerrain.UnitRem(PositionNext); //Happens only when removing player from map on GameStart (network)
 
   fHome.SetWorker(nil);
@@ -2836,6 +2838,8 @@ end;
 
 destructor TKMUnitTask.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   fUnit.Thought := thNone; //Stop any thoughts
   gHands.CleanUpUnitPointer(fUnit);
   fPhase        := High(Byte) - 1; //-1 so that if it is increased on the next run it won't overrun before exiting

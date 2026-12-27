@@ -29,7 +29,7 @@ type
 implementation
 uses
   Math,
-  KM_CommonUtils, KM_Resource, KM_ResUnits;
+  KM_CommonUtils, KM_HandsCollection, KM_Resource, KM_ResUnits;
 
 
 { TKMUnitActionSteer }
@@ -45,6 +45,8 @@ end;
 
 destructor TKMUnitActionSteer.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   if not KMSamePoint(fVertexOccupied, KMPOINT_ZERO) then
     DecVertex;
 

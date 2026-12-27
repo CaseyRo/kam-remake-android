@@ -55,6 +55,8 @@ end;
 
 destructor TKMTaskSelfTrain.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fSchool is still a UID
+
   if (gGame = nil) or gGame.IsExiting then Exit; //fSchool will already be freed
 
   // If we abandon for some reason, clear the school animation

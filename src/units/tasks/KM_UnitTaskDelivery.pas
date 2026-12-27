@@ -147,6 +147,8 @@ end;
 
 destructor TKMTaskDeliver.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   if gLog.CanLogDelivery then
     gLog.LogDelivery('Serf ' + IntToStr(fUnit.UID) + ' abandoned delivery task ' + IntToStr(fDeliverID) + ' at phase ' + IntToStr(fPhase));
 

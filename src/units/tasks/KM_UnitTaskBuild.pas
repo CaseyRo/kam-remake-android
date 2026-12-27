@@ -202,6 +202,8 @@ end;
 
 destructor TKMTaskBuildRoad.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   if (fUnit <> nil) and fDemandSet then
     gHands[fUnit.Owner].Deliveries.Queue.RemDemand(fUnit);
 
@@ -358,6 +360,8 @@ end;
 
 destructor TKMTaskBuildWine.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   //Yet unstarted
   if fBuildID <> -1 then
     if gTerrain.CanAddField(fLoc.X, fLoc.Y, ftWine) then
@@ -502,6 +506,8 @@ end;
 
 destructor TKMTaskBuildField.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   //Yet unstarted
   if fBuildID <> -1 then
     if gTerrain.CanAddField(fLoc.X, fLoc.Y, ftCorn) then
@@ -620,6 +626,8 @@ end;
 
 destructor TKMTaskBuildWall.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   if (fUnit <> nil) and fDemandSet then
     gHands[fUnit.Owner].Deliveries.Queue.RemDemand(fUnit);
 
@@ -888,6 +896,8 @@ end;
 { We need to revert all changes made }
 destructor TKMTaskBuildHouseArea.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   //Don't demolish the house when the game is exiting (causes wrong stats and errors in script)
   if (gGame = nil) or gGame.IsExiting then
 	  Exit;
@@ -1098,6 +1108,8 @@ end;
 
 destructor TKMTaskBuildHouse.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   //We are no longer connected to the House (it's either done or we died)
   gHands[fUnit.Owner].Constructions.HouseList.RemWorker(fBuildID);
   gHands.CleanUpHousePointer(fHouse);
@@ -1232,6 +1244,8 @@ end;
 
 destructor TKMTaskBuildHouseRepair.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   gHands[fUnit.Owner].Constructions.RepairList.RemWorker(fRepairID);
   gHands.CleanUpHousePointer(fHouse);
   FreeAndNil(fCells);

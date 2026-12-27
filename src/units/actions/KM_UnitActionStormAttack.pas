@@ -32,7 +32,7 @@ type
 implementation
 uses
   Classes, Math,
-  KM_CommonUtils, KM_Resource, KM_ResUnits, KM_UnitWarrior;
+  KM_CommonUtils, KM_HandsCollection, KM_Resource, KM_ResUnits, KM_UnitWarrior;
 
 
 { TKMUnitActionStormAttack }
@@ -54,6 +54,8 @@ end;
 
 destructor TKMUnitActionStormAttack.Destroy;
 begin
+  if gHands.IsLoading then Exit; // fUnit is still a UID
+
   if not KMSamePoint(fVertexOccupied, KMPOINT_ZERO) then
     DecVertex;
   inherited;

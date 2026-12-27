@@ -461,6 +461,8 @@ end;
 
 destructor TKMUnitGroup.Destroy;
 begin
+  if gHands.IsLoading then Exit; // The lists may not exist yet
+
   //We don't release unit pointers from fMembers, because the group is only destroyed when fMembers.Count = 0
   //or when the game is canceled (then it doesn't matter)
   fMembers.Free;
