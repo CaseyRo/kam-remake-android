@@ -372,6 +372,7 @@ uses
   KM_MethodParser,
   KM_MethodParserParams,
 
+  KM_AndroidLoadTests,
   KM_AndroidWallToolTests,
   KM_AndroidWallCombatTests,
   KM_AndroidWallTests,

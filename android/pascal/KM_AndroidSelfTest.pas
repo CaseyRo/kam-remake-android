@@ -11,6 +11,7 @@ unit KM_AndroidSelfTest;
 //   long:<text>    - the same with 6000 ticks per item, enough for the computer players to build, train and attack
 //   siege          - the siege workshop, the catapult and the ballista against Docs/siege-weapons.md; one of them: only:siege melee
 //   walls          - walls and gates against Docs/walls.md (KM_AndroidWallTests); one of them: only:walls gate
+//   loads          - saves, replays and save points that can not be read (KM_AndroidLoadTests); one of them: only:loads cut off
 //   scene          - no test: puts you in front of an enemy tower with a siege workshop and both machines, to play and to take pictures
 //   scene walls    - no test: a town with walls and gates, finished and planned ones (KM_AndroidWallTests)
 interface
@@ -1523,6 +1524,8 @@ begin
           AddSiegeItems;
         if fMode = 'walls' then
           AddOtherItems('walls ');
+        if fMode = 'loads' then
+          AddOtherItems('loads ');
         Report(Format('KAMTEST items=%d', [Length(fItems)]));
         fIndex := 0;
         fState := tsNextItem;
