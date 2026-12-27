@@ -34,6 +34,10 @@ way). With the account of Xcode the upload can stop with `exportArchive Failed t
 the archive in Xcode (`open -a Xcode ios/build/KaM.xcarchive`) and upload it from the Organizer (Distribute App > TestFlight & App Store), as for build 6.
 A group with automatic distribution gets every upload at once, so try a build on an iPad first.
 
+Before an upload: does this build write something else into a save than the last one, or does it accept other mission scripts? Then raise the number
+in `KM_Revision.inc`. The game marks saves with another number as unsupported. Without that it offers saves it can not read: build 6 ended on
+saves of build 2, because the scripts of 55 missions compiled for the first time in between.
+
 Videos: the game's `.avi` clips are played from `.mp4` files of the same name next to them (convert with ffmpeg).
 
 App icon: put a 1024 x 1024 `icon-1024.png` into `ios/host/Assets.xcassets/AppIcon.appiconset/` (not tracked).
