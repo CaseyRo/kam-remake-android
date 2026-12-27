@@ -29,10 +29,10 @@ PascalScript on ARM64: the `src/ext/pascalscript_submodule` checkout carries loc
 and script method thunk). They are saved in `ios/patches/pascalscript-aarch64.patch`; on a fresh checkout apply it
 inside the submodule with `git apply ../../../ios/patches/pascalscript-aarch64.patch`.
 
-TestFlight upload: if `testflight.sh` archives fine but the upload stops with `exportArchive Failed to Use Accounts`
-("App Store Connect access ... is required"), open the archive in Xcode (`open -a Xcode ios/build/KaM.xcarchive`)
-and upload it from the Organizer (Distribute App > TestFlight & App Store). That worked for build 6 while the
-command-line upload kept failing.
+TestFlight upload: give `testflight.sh` an App Store Connect API key (`KAM_ASC_KEY`, `KAM_ASC_KEY_ID`, `KAM_ASC_ISSUER`; build 7 went up that
+way). With the account of Xcode the upload can stop with `exportArchive Failed to Use Accounts` ("App Store Connect access ... is required"). Then open
+the archive in Xcode (`open -a Xcode ios/build/KaM.xcarchive`) and upload it from the Organizer (Distribute App > TestFlight & App Store), as for build 6.
+A group with automatic distribution gets every upload at once, so try a build on an iPad first.
 
 Videos: the game's `.avi` clips are played from `.mp4` files of the same name next to them (convert with ffmpeg).
 
