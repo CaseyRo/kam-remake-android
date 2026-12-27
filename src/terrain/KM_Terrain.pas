@@ -5425,6 +5425,7 @@ begin
   LoadStream.CheckMarker('Terrain');
   LoadStream.Read(fMapX);
   LoadStream.Read(fMapY);
+  Assert((fMapX <= MAX_MAP_SIZE) and (fMapY <= MAX_MAP_SIZE), 'Map too large');
   LoadStream.Read(fMapRect);
   LoadStream.Read(fAnimStep);
 

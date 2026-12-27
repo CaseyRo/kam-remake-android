@@ -648,6 +648,7 @@ begin
   LoadStream.Read(Resource2, SizeOf(Resource2));
   LoadStream.Read(Count2);
   LoadStream.Read(ActCount);
+  Assert(ActCount <= MAX_WORKPLAN, 'Too many steps in a work plan');
   for I := 0 to ActCount - 1 do //Write only assigned
   begin
     LoadStream.Read(HouseAct[I].Act, SizeOf(HouseAct[I].Act));

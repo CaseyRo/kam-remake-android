@@ -26,11 +26,15 @@ type
   TKMemoryStream = class(TMemoryStream)
   private
     fShouldBeCompressed: Boolean; // Flag to show if current stream should be compressed (either while save or load operations)
+    fFailAtEnd: Boolean;
 
     procedure AppendNotCompressedStream(aStream: TKMemoryStream; const aMarker: string);
     procedure CompressAndAppendStream(aStream: TKMemoryStream; const aMarker: string);
   public
     constructor Create(aShouldBeCompressed: Boolean = False);
+
+    // Reading more than there is raises an exception. By default the variable just keeps what was in it, and a broken save is read on with that
+    property FailAtEnd: Boolean read fFailAtEnd write fFailAtEnd;
 
     // Assert savegame sections
     procedure CheckMarker(const aTitle: string); virtual; abstract;
@@ -61,6 +65,7 @@ type
     procedure ReadW(out Value: UnicodeString); reintroduce; overload; virtual; abstract;
     procedure WriteW(const Value: UnicodeString); reintroduce; overload; virtual; abstract;
 
+    function Read(var Buffer; Count: Longint): Longint; overload; override;
     function Write(const Buffer; Count: Longint): Longint; overload; override;
 
     procedure Write(const Value: TKMDirection  ); reintroduce; overload; virtual; abstract;
@@ -459,6 +464,15 @@ constructor TKMemoryStream.Create(aShouldBeCompressed: Boolean = False);
 begin
   inherited Create;
   fShouldBeCompressed := aShouldBeCompressed;
+end;
+
+
+function TKMemoryStream.Read(var Buffer; Count: Longint): Longint;
+begin
+  Result := inherited Read(Buffer, Count);
+
+  if fFailAtEnd and (Result < Count) then
+    raise EReadError.Create('The data ends too early');
 end;
 
 

@@ -155,14 +155,17 @@ end;
 
 procedure TKMMessageStack.Load(LoadStream: TKMemoryStream);
 var
-  I: Integer;
+  I, newCount: Integer;
 begin
   LoadStream.CheckMarker('MessageStack');
-  LoadStream.Read(fCountStack);
-  SetLength(fListStack, fCountStack);
+  LoadStream.Read(newCount);
+  SetLength(fListStack, newCount);
 
-  for I := 0 to fCountStack - 1 do
+  for I := 0 to newCount - 1 do
+  begin
     fListStack[I] := TKMStackMessage.Load(LoadStream);
+    fCountStack := I + 1; // Destroy goes by it, also when the next message can not be read
+  end;
 end;
 
 

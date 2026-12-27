@@ -181,6 +181,7 @@ begin
   LoadStream.Read(fMapX);
   LoadStream.Read(fMapY);
   LoadStream.Read(L);
+  Assert((fMapX <= MAX_MAP_SIZE) and (fMapY <= MAX_MAP_SIZE) and (L = fMapX * fMapY), 'Wrong size of the minimap');
   SetLength(fBase, L);
   if L > 0 then
     LoadStream.Read(fBase[0], L * SizeOf(Cardinal));

@@ -131,6 +131,7 @@ procedure TKMGameInfo.Load(LoadStream: TKMemoryStream);
     LoadStream.Read(MapSizeY);
 
     LoadStream.Read(PlayerCount);
+    Assert(PlayerCount <= MAX_HANDS, 'Too many players');
     for I := 0 to PlayerCount - 1 do
     begin
       LoadStream.Read(CanBeHuman[I]);

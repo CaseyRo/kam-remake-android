@@ -350,7 +350,7 @@ end;
 constructor TKMTaskBuildWine.Load(LoadStream: TKMemoryStream);
 begin
   inherited;
-  LoadStream.PlaceMarker('TaskBuildWine');
+  LoadStream.CheckMarker('TaskBuildWine');
   LoadStream.Read(fLoc);
   LoadStream.Read(fBuildID);
   LoadStream.Read(fDemandSet);

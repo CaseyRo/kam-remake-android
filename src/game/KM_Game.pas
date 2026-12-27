@@ -2603,6 +2603,9 @@ begin
     bodyStream := LoadStream;
   end;
 
+  headerStream.FailAtEnd := True;
+  bodyStream.FailAtEnd := True;
+
   // ----------------------------------------------------------------
   // Load from HeaderStream at first
   // ----------------------------------------------------------------
