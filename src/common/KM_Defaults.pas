@@ -277,6 +277,7 @@ var
 
   {Gameplay cheats}
   UNLOCK_CAMPAIGN_MAPS              :Boolean = False; //Unlock more maps for debug
+  ALL_MISSIONS_OPEN                 :Boolean = False; //The player can choose any mission of a campaign, the progress stays as it is (for testers)
   DBG_REDUCE_SHOOTING_RANGE         :Boolean = False; //Reduce shooting range for debug
   MULTIPLAYER_CHEATS                :Boolean = DEBUG_CFG; //Allow cheats and debug overlays (e.g. CanWalk) in Multiplayer
   DEBUG_CHEATS                      :Boolean = DEBUG_CFG; //Cheats for debug (place scout and reveal map) which can be turned On from menu

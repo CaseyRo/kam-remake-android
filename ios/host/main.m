@@ -39,6 +39,7 @@ extern void kam_char(int ch);
 extern int kam_text_input_active(void);
 extern void kam_video_finished(void);
 extern void kam_selftest(const char *mode);
+extern void kam_open_all_missions(void);
 extern void kam_set_achievement_callback(void (*callback)(const char *identifier));
 extern void kam_set_display_callback(void (*callback)(int fullScreen));
 
@@ -764,6 +765,7 @@ static NSArray<NSString *> *data_folders(void) {
   static kam_host_callbacks cb = {cb_show_message, cb_clipboard_set, cb_clipboard_get, cb_open_url, cb_quit, cb_play_video, cb_stop_video};
   kam_set_callbacks(&cb);
   kam_set_achievement_callback(cb_achievement);
+  if ([[NSBundle.mainBundle objectForInfoDictionaryKey:@"KAMAllMissions"] boolValue]) kam_open_all_missions(); // set by testflight.sh
   if (NSProcessInfo.processInfo.isiOSAppOnMac) {
     kam_set_display_callback(cb_set_display);
   }

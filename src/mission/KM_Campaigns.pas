@@ -148,6 +148,7 @@ type
     // Mission the campaign map selects next time it opens (after a win), -1 = furthest unlocked
     MissionToSelect: Integer;
 
+    function IsMissionOpen(aMission: Integer): Boolean; // Can the player choose it?
     procedure UnlockNextMission(aCurrentMission: Word);
     procedure UnlockAllMissions;
   end;
@@ -1028,11 +1029,18 @@ begin
 end;
 
 
+function TKMCampaign.IsMissionOpen(aMission: Integer): Boolean;
+begin
+  Result := InRange(aMission, 0, fSpec.MissionsCount - 1) and (ALL_MISSIONS_OPEN or (aMission <= fSavedData.UnlockedMission));
+end;
+
+
 procedure TKMCampaign.UnlockNextMission(aCurrentMission: Word);
 begin
   if Self = nil then Exit;
 
-  fSavedData.UnlockedMission := aCurrentMission + 1;
+  if aCurrentMission <= fSavedData.UnlockedMission then // One that only ALL_MISSIONS_OPEN gave the player is no progress
+    fSavedData.UnlockedMission := aCurrentMission + 1;
   // Continue goes to the mission after the one just won, also when replaying an earlier one
   MissionToSelect := Min(aCurrentMission + 1, fSpec.MissionsCount - 1);
   fSavedData.MapsProgressData[aCurrentMission].Completed := True;

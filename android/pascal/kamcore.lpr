@@ -405,6 +405,7 @@ exports
   kam_text_input_bottom,
   kam_text_field_tapped,
   kam_selftest,
+  kam_open_all_missions,
   kam_set_achievement_callback,
   kam_set_display_callback;
 

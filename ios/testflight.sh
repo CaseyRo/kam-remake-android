@@ -8,6 +8,7 @@ cd "$(dirname "$0")"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 . ./local.env
 export KAM_BUILD_NUMBER="${1:?build number, higher than the last upload}"
+export KAM_ALL_MISSIONS=YES # Testers can choose any mission, their progress stays as it is
 # The archive takes the engine that lies in build/ios. Build 8 went up with an old one, without the fix it was meant to bring
 KAM_TARGET=ios ./build_engine.sh > build/engine.txt 2>&1 || { tail -20 build/engine.txt; echo "engine build failed"; exit 1; }
 rm -rf build/gamedata && mkdir -p build/gamedata

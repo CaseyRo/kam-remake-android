@@ -32,6 +32,7 @@ extern void kam_key(int action, int vk, int shift);
 extern void kam_wheel(int steps, int x, int y);
 extern void kam_video_finished(void);
 extern void kam_selftest(const char *mode);
+extern void kam_open_all_missions(void);
 
 static const char *g_selftest;
 static int g_frames, g_max_frames, g_stdin, g_w = 1280, g_h = 800;
@@ -140,6 +141,7 @@ int main(int argc, char **argv) {
   glutCreateWindow("KaM Remake engine smoke test");
   static kam_host_callbacks cb = {cb_msg, cb_clip_set, cb_clip_get, cb_url, cb_quit, cb_video, cb_video_stop};
   kam_set_callbacks(&cb);
+  if (getenv("KAM_ALL_MISSIONS")) kam_open_all_missions();
   if (!kam_init(argv[1], g_w, g_h)) { fprintf(stderr, "kam_init failed\n"); return 1; }
   glutDisplayFunc(display);
   glutIdleFunc(idle);

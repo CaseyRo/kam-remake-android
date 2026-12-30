@@ -178,9 +178,9 @@ begin
   for I := 0 to High(Image_CampaignFlags) do
   begin
     Image_CampaignFlags[I].Visible := I < fCampaign.Spec.MissionsCount;
-    Image_CampaignFlags[I].TexID   := MAP_PIC[I <= fCampaign.SavedData.UnlockedMission];
-    Image_CampaignFlags[I].HighlightOnMouseOver := I <= fCampaign.SavedData.UnlockedMission;
-    Label_CampaignFlags[I].Visible := (I < fCampaign.Spec.MissionsCount) and (I <= fCampaign.SavedData.UnlockedMission);
+    Image_CampaignFlags[I].TexID   := MAP_PIC[fCampaign.IsMissionOpen(I)];
+    Image_CampaignFlags[I].HighlightOnMouseOver := fCampaign.IsMissionOpen(I);
+    Label_CampaignFlags[I].Visible := fCampaign.IsMissionOpen(I);
   end;
 
   //Place sites
@@ -196,7 +196,7 @@ begin
 
   //Select last map, no brifing will be played, since its set as
   //After a win: the next mission rather than the furthest unlocked one (once)
-  if InRange(fCampaign.MissionToSelect, 0, fCampaign.SavedData.UnlockedMission) then
+  if fCampaign.IsMissionOpen(fCampaign.MissionToSelect) then
     SelectMap(fCampaign.MissionToSelect)
   else
     SelectMap(fCampaign.SavedData.UnlockedMission);
@@ -312,7 +312,7 @@ end;
 // Flag was clicked on the Map
 procedure TKMMenuCampaign.Campaign_SelectMap(Sender: TObject);
 begin
-  if TKMControl(Sender).Tag > fCampaign.SavedData.UnlockedMission then Exit; //Skip closed maps
+  if not fCampaign.IsMissionOpen(TKMControl(Sender).Tag) then Exit; //Skip closed maps
 
   SelectMap(TKMControl(Sender).Tag);
 

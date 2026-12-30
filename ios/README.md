@@ -34,6 +34,9 @@ way). With the account of Xcode the upload can stop with `exportArchive Failed t
 the archive in Xcode (`open -a Xcode ios/build/KaM.xcarchive`) and upload it from the Organizer (Distribute App > TestFlight & App Store), as for build 6.
 A group with automatic distribution gets every upload at once, so try a build on an iPad first.
 
+In TestFlight builds every mission on the campaign map is open (`KAM_ALL_MISSIONS`, set by `testflight.sh`), because siege weapons and walls only begin
+in mission 11. The progress of the player stays as it is. `KAM_ALL_MISSIONS=1` does the same for `mactest` and `play_mac.sh`.
+
 Before an upload: does this build write something else into a save than the last one, or does it accept other mission scripts? Then raise the number
 in `KM_Revision.inc`. The game marks saves with another number as unsupported. Without that it offers saves it can not read: build 6 ended on
 saves of build 2, because the scripts of 55 missions compiled for the first time in between.

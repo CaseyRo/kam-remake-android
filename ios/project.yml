@@ -35,6 +35,7 @@ targets:
         CFBundleDisplayName: KaM Remake
         CFBundleShortVersionString: "1.0"
         CFBundleVersion: ${KAM_BUILD_NUMBER}
+        KAMAllMissions: ${KAM_ALL_MISSIONS}
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UIApplicationSceneManifest:

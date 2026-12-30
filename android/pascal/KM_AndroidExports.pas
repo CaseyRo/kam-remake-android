@@ -57,6 +57,8 @@ function kam_in_game: Integer; cdecl;
 function kam_text_input_bottom: Integer; cdecl;
 function kam_text_field_tapped: Integer; cdecl;
 procedure kam_selftest(aMode: PAnsiChar); cdecl;
+// For testers: any mission can be chosen on the campaign map, their progress stays as it is. Can be called before kam_init
+procedure kam_open_all_missions; cdecl;
 
 type
   TKMHostAchievementProc = procedure(aId: PAnsiChar); cdecl;
@@ -1222,6 +1224,12 @@ function kam_text_field_tapped: Integer; cdecl;
 begin
   Result := Ord(fTextFieldTapped);
   fTextFieldTapped := False;
+end;
+
+
+procedure kam_open_all_missions; cdecl;
+begin
+  ALL_MISSIONS_OPEN := True;
 end;
 
 

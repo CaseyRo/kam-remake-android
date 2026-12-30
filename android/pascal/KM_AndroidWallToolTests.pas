@@ -7,9 +7,9 @@ interface
 implementation
 uses
   Math, SysUtils,
-  KM_AndroidExports, KM_AndroidSelfTest, KM_AndroidWallTests, KMAndroidHost,
+  KM_AndroidExports, KM_AndroidSelfTest, KM_AndroidWallTests, KM_Campaigns, KMAndroidHost,
   KM_Controls, KM_ControlsBase, KM_Cursor, KM_Defaults, KM_Game, KM_GameApp, KM_GameInputProcess, KM_Hand, KM_HandsCollection, KM_HandTypes, KM_Houses, KM_HouseWall,
-  KM_InterfaceGame, KM_Points, KM_ResFonts, KM_ResHouses, KM_ResKeys, KM_ResLocales, KM_ResMapElements, KM_Resource, KM_ResTexts, KM_ResTypes,
+  KM_InterfaceGame, KM_InterfaceTypes, KM_Points, KM_ResFonts, KM_ResHouses, KM_ResKeys, KM_ResLocales, KM_ResMapElements, KM_Resource, KM_ResTexts, KM_ResTypes,
   KM_ResWallTexts, KM_Terrain, KM_TerrainTypes, KM_Units, KM_Utils, KM_WallTool;
 
 
@@ -1042,6 +1042,71 @@ begin
 end;
 
 
+// Taps a button of the main menu by its text, or with aFlag the flag of that mission on the campaign map
+procedure TapMenu(const aCaption: UnicodeString; aFlag: Integer = 0);
+const
+  STEP = 8;
+var
+  X, Y: Integer;
+  C: TKMControl;
+begin
+  for Y := 0 to gHostScreenHeight div STEP do
+    for X := 0 to gHostScreenWidth div STEP do
+    begin
+      C := gGameApp.MainMenuInterface.MyControls.HitControl(X * STEP, Y * STEP);
+      if ((aFlag = 0) and (C is TKMButton) and (TKMButton(C).Caption = aCaption))
+        or ((aFlag > 0) and (C is TKMImage) and (C.Tag = aFlag - 1)) then
+      begin
+        DragTo([KMPointF(X * STEP * gHostUIScale, Y * STEP * gHostUIScale)]);
+        Exit;
+      end;
+    end;
+  Check(False, 'nothing to tap in the menu: "%s", flag %d', [aCaption, aFlag]);
+end;
+
+
+// Walls begin in mission 11. Testers can choose any mission (kam_open_all_missions), and that never counts as progress
+procedure MissionsOpen;
+var
+  C: TKMCampaign;
+
+  function Started(aFlag: Integer): Integer;
+  begin
+    gGameApp.StopGame(grSilent);
+    gGameApp.MainMenuInterface.PageChange(gpCampaign, 'TSK');
+    if aFlag > 0 then
+      TapMenu('', aFlag);
+    TapMenu(gResTexts[TX_MENU_START_MISSION]);
+    Check(gGame <> nil, 'no mission started', []);
+    Result := gGame.CampaignMap + 1;
+  end;
+
+begin
+  C := gGameApp.Campaigns.CampaignById('TSK');
+  Check(C.SavedData.UnlockedMission = 0, 'this test needs a new player', []);
+  try
+    Check(Started(11) = 1, 'a new player can choose mission 11', []);
+
+    ALL_MISSIONS_OPEN := True;
+    Check(Started(0) = 1, 'the campaign map does not begin where the player is', []);
+    Check(Started(11) = 11, 'a tester can not choose mission 11', []);
+    C.UnlockNextMission(10);
+    Check(Started(0) = 12, 'the mission after the one just won is not chosen', []);
+    C.SavedData.SaveProgress;
+    C.SavedData.LoadProgress;
+    Check(C.SavedData.UnlockedMission = 0, 'winning mission 11 counts as progress: %d', [C.SavedData.UnlockedMission]);
+
+    ALL_MISSIONS_OPEN := False;
+    Check(Started(11) = 1, 'mission 11 stays open without the switch', []);
+    C.UnlockNextMission(0);
+    Check(C.SavedData.UnlockedMission = 1, 'winning mission 1 does not open mission 2', []);
+    Check(Started(2) = 2, 'mission 2 can not be chosen', []);
+  finally
+    ALL_MISSIONS_OPEN := False;
+  end;
+end;
+
+
 initialization
   AddTest('walls tool lines', WallsToolLines);
   AddTest('walls tool outside the map', WallsToolOutside);
@@ -1056,6 +1121,5 @@ initialization
   AddTest('walls tool words', WallsToolWords);
   AddTest('walls tool replay', WallsToolReplay);
   AddTest('walls tool chaos', WallsToolChaos);
-
-
+  AddTest('walls missions open for testers', MissionsOpen);
 end.
